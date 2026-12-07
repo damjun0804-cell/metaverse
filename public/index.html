@@ -727,9 +727,35 @@ function renderPanel(list){
     var a = document.createElement('span'), c = document.createElement('span');
     a.textContent = r.name; c.textContent = here ? '현재' : (full ? '가득 참' : r.count + '/' + r.max);
     b.appendChild(a); b.appendChild(c); b.disabled = here || full;
-    b.addEventListener('click', function(){ p.style.display = 'none'; enter(r.id); });
+    b.addEventListener('click', function(){ p.style.display = 'none'; clearInterval(panelTimer); if (curId === 'secret') askExitQuiz(function(){ enter(r.id); }); else enter(r.id); });
     p.appendChild(b);
   });
+}
+// 비밀방에서 나갈 때는 퀴즈를 맞혀야 해요
+var QUIZ_Q = '이 방에 채워진 글씨는?', QUIZ_A = '하도담바보';
+function askExitQuiz(onOk){
+  keys = {}; uiOpen = true;
+  var ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
+  var box = document.createElement('div');
+  box.style.cssText = 'background:var(--panel);color:var(--fg);padding:22px;border-radius:16px;width:min(320px,88vw);display:flex;flex-direction:column;gap:12px;text-align:center';
+  var t = h('div', '', '🔒 비밀방 탈출 퀴즈'); t.style.cssText = 'font-size:18px;font-weight:600';
+  var q = h('div', '', QUIZ_Q); q.style.fontSize = '15px';
+  var inp = document.createElement('input'); inp.maxLength = 20; inp.placeholder = '정답 입력'; inp.autocomplete = 'off';
+  inp.style.cssText = 'font-size:16px;padding:10px;border-radius:10px;border:1px solid rgba(128,128,128,.5);background:transparent;color:var(--fg);text-align:center';
+  var err = h('div', '', ''); err.style.cssText = 'font-size:13px;min-height:1.2em;color:#d8343a';
+  var ok = h('button', '', '확인'), no = h('button', '', '취소');
+  ok.style.cssText = 'font:inherit;font-size:16px;padding:10px;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer';
+  no.style.cssText = 'font:inherit;font-size:15px;padding:10px;border-radius:10px;border:1px solid rgba(128,128,128,.5);background:transparent;color:var(--fg);cursor:pointer';
+  function close(){ document.body.removeChild(ov); uiOpen = false; keys = {}; }
+  function submit(){
+    if (inp.value.replace(/\s+/g, '') === QUIZ_A){ close(); onOk(); }
+    else { err.textContent = '틀렸어요! 다시 생각해 보세요 🤔'; inp.select(); }
+  }
+  ok.addEventListener('click', submit); no.addEventListener('click', close);
+  inp.addEventListener('keydown', function(e){ e.stopPropagation(); if (e.key === 'Enter') submit(); else if (e.key === 'Escape') close(); });
+  [t, q, inp, err, ok, no].forEach(function(e){ box.appendChild(e); });
+  ov.appendChild(box); document.body.appendChild(ov); inp.focus();
 }
 function refreshPanel(){ fetch('/api/rooms').then(function(r){ return r.json(); }).then(renderPanel).catch(function(){}); }
 $('roomBtn').addEventListener('click', function(){

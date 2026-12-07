@@ -238,7 +238,7 @@ function snowmound(x, z, s){ var m = sph(s, 0xffffff, x, 0, z); m.scale.y = .5; 
 function buildRoom(id){
   var th = THEMES[id] || THEMES.plaza;
   clearWorld(); CM = {};
-  giant = null; papers = []; giftCols = []; rectCols = []; chairs = []; chairGroup = null; mailGroup = null;
+  giant = null; papers = []; giftCols = []; rectCols = []; chairs = []; chairGroup = null; mailGroup = null; house = null;
   roomBounds = {c: 87};
   scene.background = new THREE.Color(th.sky);
   scene.fog = th.indoor ? null : new THREE.Fog(th.sky, 35, 115);
@@ -263,8 +263,10 @@ function buildPlaza(leafM){
 
 
 // ---- 트리 옆에 room.fbx 를 그대로 넣기 (파일은 public/room.fbx) ----
-var FBX_URL = 'room.fbx', FBX_SIZE = 12;             // FBX_SIZE: 가로·세로 중 큰 쪽이 월드에서 몇 칸이 될지
-var FBX_POS = {x: 24, z: -12}, FBX_ROT = 0;              // 트리 오른쪽 옆 (위치/회전(라디안) 바꾸려면 여기)
+// 벽(Wall_*)은 파일 안의 메시 위치를 읽어서 자동으로 막혀요. 남쪽 벽 가운데 문으로 들어갈 수 있어요.
+var FBX_URL = 'room.fbx', FBX_SIZE = 26;             // FBX_SIZE: 집 가로·세로(바깥 크기)가 월드에서 몇 칸이 될지 (캐릭터가 편히 지나다니도록 넉넉하게)
+var FBX_POS = {x: 36, z: -12}, FBX_ROT = 0;              // 트리 오른쪽 옆. 회전은 0 / π/2 / π / 3π/2 (90° 단위)만 벽 충돌이 정확해요
+var house = null;                                        // 로드되면 {바깥/안쪽 범위, 천장}이 들어가요
 function loadDoasroom(){
   if (!THREE.FBXLoader){ console.error('FBXLoader 로드 실패'); return; }
   var room = curId;
@@ -276,7 +278,21 @@ function loadDoasroom(){
     obj.position.set(-ctr.x, -box.min.y, -ctr.z);         // 가운데 정렬 + 바닥에 붙이기
     g.scale.setScalar(k); g.rotation.y = FBX_ROT; g.position.set(FBX_POS.x, 0, FBX_POS.z);
     g.userData.keep = true; world.add(g);
-    giftCols.push({x: FBX_POS.x, z: FBX_POS.z, r: Math.max(size.x, size.z) * k / 2});
+    g.updateMatrixWorld(true);
+
+    // 벽 메시마다 바닥 영역(상자)을 구해서 막아요. 문 위 가로대처럼 공중에 뜬 조각은 건너뛰어요 → 문이 열려 있어요
+    var ceil = null, ox0 = 1e9, ox1 = -1e9, oz0 = 1e9, oz1 = -1e9, thick = 1e9;
+    obj.traverse(function(o){
+      if (!o.isMesh) return;
+      if (/^ceiling/i.test(o.name)){ ceil = o; return; }
+      if (!/^wall/i.test(o.name)) return;
+      var b = new THREE.Box3().setFromObject(o);
+      ox0 = Math.min(ox0, b.min.x); ox1 = Math.max(ox1, b.max.x); oz0 = Math.min(oz0, b.min.z); oz1 = Math.max(oz1, b.max.z);
+      thick = Math.min(thick, b.max.x - b.min.x, b.max.z - b.min.z);
+      if (b.min.y > 2.2) return;                          // 캐릭터 키보다 높이 떠 있으면 지나갈 수 있어요
+      rectCols.push({x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z});
+    });
+    if (ox1 > ox0) house = {ox0: ox0, ox1: ox1, oz0: oz0, oz1: oz1, ix0: ox0 + thick, ix1: ox1 - thick, iz0: oz0 + thick, iz1: oz1 - thick, ceil: ceil};
   }, undefined, function(e){ console.error('room.fbx 로드 실패', e); });
 }
 
@@ -1666,6 +1682,14 @@ function loop(){
   var eyeLift = player.userData.rig.position.y * fpW;   // 앉아 있으면 눈높이도 올라가요
   var cp = Math.cos(pitch), cdx3 = Math.sin(yaw)*cp, cdy3 = Math.sin(pitch), cdz3 = Math.cos(yaw)*cp;
   camera.position.set(tx + cdx3*camD, camLook + .2 + eyeLift + cdy3*camD, tz + cdz3*camD);
+  if (house){   // 집 안에 들어오면 천장을 숨기고, 카메라가 벽 밖으로 나가지 않게
+    var hpx = player.position.x, hpz = player.position.z;
+    if (house.ceil) house.ceil.visible = !(hpx > house.ox0 && hpx < house.ox1 && hpz > house.oz0 && hpz < house.oz1);
+    if (hpx > house.ix0 && hpx < house.ix1 && hpz > house.iz0 && hpz < house.iz1){
+      camera.position.x = Math.max(house.ix0 + .3, Math.min(house.ix1 - .3, camera.position.x));
+      camera.position.z = Math.max(house.iz0 + .3, Math.min(house.iz1 - .3, camera.position.z));
+    }
+  }
   if (roomBounds.hx){   // 건물 안에서는 카메라가 벽 밖으로 나가지 않게
     camera.position.x = Math.max(-roomBounds.cx, Math.min(roomBounds.cx, camera.position.x));
     camera.position.z = Math.max(-roomBounds.cz, Math.min(roomBounds.cz, camera.position.z));

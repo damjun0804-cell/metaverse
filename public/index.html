@@ -262,8 +262,8 @@ function buildPlaza(leafM){
 }
 
 
-// ---- 트리 옆에 Doasroom.fbx 를 그대로 넣기 (파일은 public/Doasroom.fbx) ----
-var FBX_URL = 'Doasroom.fbx', FBX_SIZE = 12;             // FBX_SIZE: 가로·세로 중 큰 쪽이 월드에서 몇 칸이 될지
+// ---- 트리 옆에 room.fbx 를 그대로 넣기 (파일은 public/room.fbx) ----
+var FBX_URL = 'room.fbx', FBX_SIZE = 12;             // FBX_SIZE: 가로·세로 중 큰 쪽이 월드에서 몇 칸이 될지
 var FBX_POS = {x: 24, z: -12}, FBX_ROT = 0;              // 트리 오른쪽 옆 (위치/회전(라디안) 바꾸려면 여기)
 function loadDoasroom(){
   if (!THREE.FBXLoader){ console.error('FBXLoader 로드 실패'); return; }
@@ -277,7 +277,7 @@ function loadDoasroom(){
     g.scale.setScalar(k); g.rotation.y = FBX_ROT; g.position.set(FBX_POS.x, 0, FBX_POS.z);
     g.userData.keep = true; world.add(g);
     giftCols.push({x: FBX_POS.x, z: FBX_POS.z, r: Math.max(size.x, size.z) * k / 2});
-  }, undefined, function(e){ console.error('Doasroom.fbx 로드 실패', e); });
+  }, undefined, function(e){ console.error('room.fbx 로드 실패', e); });
 }
 
 // ---------- 2. 우체통 ----------

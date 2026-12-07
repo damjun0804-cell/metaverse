@@ -13,9 +13,9 @@ const SB_URL = process.env.SUPABASE_URL, SB_KEY = process.env.SUPABASE_SECRET_KE
 const db = createClient && SB_URL && SB_KEY ? createClient(SB_URL, SB_KEY, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
 console.log(db ? "저장소 연결됨: 눈덩이 기록과 채팅을 저장해요" : "저장소 없음: 눈덩이 기록과 채팅이 서버를 다시 켜면 초기화돼요 (SUPABASE_URL, SUPABASE_SECRET_KEY 설정 필요)");
 
-const LIMIT = 30; // 이동 가능한 최대 반지름(방별 세부 경계는 화면에서 처리)
+const LIMIT = 90; // 이동 가능한 최대 반지름(방별 세부 경계는 화면에서 처리)
 const MAX = 40; // 방 하나당 최대 인원
-const NCH = 16; // 카페 의자 개수 (화면의 카페 배치와 같아야 해요)
+const NCH = 64; // 카페 의자 개수 상한 (화면의 카페 의자 51개 이상을 담을 수 있어야 해요)
 const PALETTE = ["#4a90e2", "#e24a6f", "#4ae29a", "#e2b84a", "#9b4ae2", "#e27a4a", "#4ac8e2", "#7ae24a", "#f2f2f2", "#2b2f3a", "#ff8fb1", "#2f7d4f"];
 const MAX_IDX = { h: 6, f: 5, a: 6 };
 const ROOMS = [
@@ -101,7 +101,7 @@ function cleanLook(l, base) {
 // 방마다 처음 서는 자리 (카페·비밀방은 벽 안쪽이어야 해요)
 function spawn(room) {
   if (room === "secret") return { x: (Math.random() - 0.5) * 5, z: 1 + Math.random() * 4 };
-  if (room === "cafe") return { x: (Math.random() - 0.5) * 6, z: 7.8 + Math.random() * 1.8 };
+  if (room === "cafe") return { x: (Math.random() - 0.5) * 6, z: 29.8 + Math.random() * 1.8 };
   return { x: (Math.random() - 0.5) * 8, z: 4 + Math.random() * 4 };
 }
 const pub = (p) => ({ id: p.id, i: p.i, x: p.x, z: p.z, r: p.r, n: p.n, l: p.l, s: p.sit, b: p.rolling ? +ballR(p.dist).toFixed(2) : 0 });

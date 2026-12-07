@@ -462,7 +462,7 @@ function buildSecret(){
 var PALETTE = ['#4a90e2','#e24a6f','#4ae29a','#e2b84a','#9b4ae2','#e27a4a','#4ac8e2','#7ae24a','#f2f2f2','#2b2f3a','#ff8fb1','#2f7d4f'];
 var LABELS = {
   h: ['없음','🎅 산타 모자','🦌 루돌프 뿔','🎩 눈사람 모자','🧝 요정 모자','🧢 비니','👑 별 왕관'],
-  f: ['기본','볼터치','웃는 눈','선글라스','루돌프 코','👓 동그란 안경'],
+  f: ['기본','😊 볼터치','😄 웃는 눈','😎 선글라스','🔴 루돌프 코','👓 동그란 안경'],
   a: ['없음','🧣 빨간 목도리','🧣 초록 목도리','🍬 지팡이 사탕','🎁 선물 상자','🎄 미니 트리','🔔 방울 목걸이']
 };
 var RED=0xd8343a, WHITE=0xffffff, GREEN=0x2f7d4f, GOLD=0xf2c230, BLACK=0x222222, BROWN=0x7b4a2a, PINK=0xff9ab0, BLUE=0x3a6fd8, SKIN=0xffdcb8, PI=Math.PI;
@@ -474,12 +474,12 @@ var GE = {
   leg:new THREE.CylinderGeometry(.15,.13,.46,8).translate(0,-.23,0), foot:new THREE.SphereGeometry(.17,8,6).scale(1,.55,1.4),
   eye:new THREE.SphereGeometry(.06,6,6), smile:new THREE.TorusGeometry(.1,.025,6,10,PI), arc:new THREE.TorusGeometry(.08,.025,6,8,PI),
   lens:new THREE.BoxGeometry(.28,.17,.08), bridge:new THREE.BoxGeometry(.1,.03,.06), cheek:new THREE.SphereGeometry(.09,8,6), nose:new THREE.SphereGeometry(.1,8,8),
-  santa:new THREE.ConeGeometry(.5,.8,10), pom:new THREE.SphereGeometry(.14,8,8), brimS:new THREE.CylinderGeometry(.55,.55,.16,12),
+  santa:new THREE.ConeGeometry(.44,.8,10), pom:new THREE.SphereGeometry(.14,8,8), brimS:new THREE.CylinderGeometry(.48,.48,.14,12),
   antA:new THREE.CylinderGeometry(.04,.05,.7,6), antB:new THREE.CylinderGeometry(.03,.04,.35,6),
-  topH:new THREE.CylinderGeometry(.33,.33,.7,12), topBrim:new THREE.CylinderGeometry(.55,.55,.08,12), topBand:new THREE.CylinderGeometry(.335,.335,.12,12),
+  topH:new THREE.CylinderGeometry(.33,.33,.7,12), topBrim:new THREE.CylinderGeometry(.5,.5,.08,12), topBand:new THREE.CylinderGeometry(.335,.335,.12,12),
   elf:new THREE.ConeGeometry(.5,1,10), rim:new THREE.CylinderGeometry(.52,.52,.14,12), bell:new THREE.SphereGeometry(.1,8,8),
   beanie:new THREE.SphereGeometry(.52,12,8,0,PI*2,0,PI/2), cuff:new THREE.CylinderGeometry(.54,.54,.18,12), pom2:new THREE.SphereGeometry(.15,8,8),
-  crown:new THREE.CylinderGeometry(.4,.47,.24,12,1,true), spike:new THREE.ConeGeometry(.1,.3,4),
+  crown:new THREE.CylinderGeometry(.33,.39,.22,12,1,true), spike:new THREE.ConeGeometry(.1,.3,4),
   scarf:new THREE.TorusGeometry(.46,.12,8,14), tail:new THREE.BoxGeometry(.22,.6,.09),
   stick:new THREE.CylinderGeometry(.05,.05,1.1,6), stripe:new THREE.CylinderGeometry(.056,.056,.14,6), hook:new THREE.TorusGeometry(.17,.05,6,10,PI),
   gift:new THREE.BoxGeometry(.5,.45,.5), rib1:new THREE.BoxGeometry(.52,.47,.1), rib2:new THREE.BoxGeometry(.1,.47,.52), bow:new THREE.SphereGeometry(.1,8,8),
@@ -524,12 +524,12 @@ function applyLook(g, look){
   P(rig, GE.smile, BLACK, 0,1.8,.47, [0,0,PI], true);
   // 모자
   switch (look.h){
-    case 1: P(rig,GE.santa,RED,0,2.45,0); P(rig,GE.pom,WHITE,0,2.85,0); P(rig,GE.brimS,WHITE,0,2.2,0); break;
+    case 1: P(rig,GE.santa,RED,0,2.6,0); P(rig,GE.pom,WHITE,0,3.0,0); P(rig,GE.brimS,WHITE,0,2.2,0); break;
     case 2: [-1,1].forEach(function(s){ P(rig,GE.antA,BROWN,s*.28,2.65,0,[0,0,-s*.45]); P(rig,GE.antB,BROWN,s*.52,2.9,0,[0,0,-s*1.0]); }); break;
-    case 3: P(rig,GE.topH,BLACK,0,2.55,0); P(rig,GE.topBrim,BLACK,0,2.2,0); P(rig,GE.topBand,RED,0,2.35,0); break;
+    case 3: P(rig,GE.topH,BLACK,0,2.65,0); P(rig,GE.topBrim,BLACK,0,2.3,0); P(rig,GE.topBand,RED,0,2.45,0); break;
     case 4: P(rig,GE.elf,GREEN,0,2.6,0); P(rig,GE.rim,RED,0,2.1,0); P(rig,GE.bell,GOLD,0,3.15,0); break;
     case 5: P(rig,GE.beanie,BLUE,0,2.1,0); P(rig,GE.cuff,WHITE,0,2.14,0); P(rig,GE.pom2,WHITE,0,2.72,0); break;
-    case 6: P(rig,GE.crown,GOLD,0,2.13,0); for (i=0;i<5;i++){ var an = i*PI*2/5; P(rig,GE.spike,GOLD,Math.cos(an)*.37,2.4,Math.sin(an)*.37); } break;
+    case 6: P(rig,GE.crown,GOLD,0,2.31,0); for (i=0;i<5;i++){ var an = i*PI*2/5; P(rig,GE.spike,GOLD,Math.cos(an)*.34,2.58,Math.sin(an)*.34); } break;
   }
   // 소품
   switch (look.a){

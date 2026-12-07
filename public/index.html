@@ -453,8 +453,11 @@ function buildSecret(){
   c.fillStyle = '#fff0f6'; c.fillRect(0, 0, 512, 512);
   var rnd = seeded(99), COL = ['#ff5c8a', '#5c7cff', '#ffa534', '#29b36b', '#9b59ff', '#222222'];
   for (var i = 0; i < 26; i++){
-    c.save(); c.translate(rnd() * 512, rnd() * 512); c.rotate((rnd() - .5) * .9);
-    c.font = '900 ' + (30 + Math.floor(rnd() * 54)) + 'px ' + FONT_KO; c.fillStyle = COL[i % COL.length]; c.textAlign = 'center'; c.fillText('하도담 바보', 0, 0); c.restore();
+    var tx = rnd() * 512, ty = rnd() * 512, rot = (rnd() - .5) * .9, fs = 30 + Math.floor(rnd() * 54);
+    for (var ox = -512; ox <= 512; ox += 512) for (var oy = -512; oy <= 512; oy += 512){   // 타일 가장자리에 걸친 글씨는 반대편에도 그려서 안 잘려요
+      c.save(); c.translate(tx + ox, ty + oy); c.rotate(rot);
+      c.font = '900 ' + fs + 'px ' + FONT_KO; c.fillStyle = COL[i % COL.length]; c.textAlign = 'center'; c.fillText('하도담 바보', 0, 0); c.restore();
+    }
   }
   function face(w, h, x, y, z, rx, ry, rep){
     var t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]);

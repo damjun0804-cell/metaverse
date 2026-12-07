@@ -231,10 +231,8 @@ function mergeWorld(){
 function lamp(x, z){ cyl(.1, .14, 3.6, 0x3a3a3a, x, 1.8, z); cyl(.5, .2, .25, 0x3a3a3a, x, 4.2, z); sph(.38, 0xfff0b0, x, 3.85, z, undefined, true); }
 function snowmound(x, z, s){ var m = sph(s, 0xffffff, x, 0, z); m.scale.y = .5; return m; }
 
-var buildSeq = 0, houseInfo = null, houseLoading = null;
 function buildRoom(id){
   var th = THEMES[id] || THEMES.plaza;
-  buildSeq++; houseInfo = null;
   clearWorld(); CM = {};
   giant = null; papers = []; giftCols = []; rectCols = []; chairs = []; chairGroup = null; mailGroup = null;
   roomBounds = {c: 87};
@@ -255,76 +253,7 @@ function buildRoom(id){
 // ---------- 1. 로비 ----------
 function buildPlaza(leafM){
   buildGiantTree(leafM);
-  loadHouse(buildSeq);
   for (var i = 0; i < 30; i++){ var a = i / 30 * Math.PI * 2 + .15; lamp(Math.cos(a) * 75, Math.sin(a) * 75); }
-}
-
-// ---------- 로비 한쪽의 방 모델 (FBX) ----------
-// 파일: public/models/Doasroom.fbx  (없거나 못 불러오면 그냥 건너뛰어요)
-var HOUSE_URL = 'models/Doasroom.fbx', HOUSE_W = 16, HOUSE_POS = {x: -42, z: 0};   // 방 한 변 길이(월드 단위) / 놓을 자리 (문이 가운데 쪽을 봐요)
-function loadScript(src){ return new Promise(function(res){ var el = document.createElement('script'); el.src = src; el.onload = function(){ res(true); }; el.onerror = function(){ res(false); }; document.head.appendChild(el); }); }
-function ensureFBX(){
-  if (THREE.FBXLoader) return Promise.resolve(true);
-  var B = 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/';
-  return loadScript(B + 'libs/fflate.min.js').then(function(){ return loadScript(B + 'libs/inflate.min.js'); })
-    .then(function(){ return loadScript(B + 'loaders/FBXLoader.js'); }).then(function(ok){ return ok && !!THREE.FBXLoader; });
-}
-// 불러온 모델을 한 번만 가공해요: 천장 빼기, 단위 맞추기, 재질별로 합치기, 충돌 상자 만들기
-function processHouse(obj){
-  obj.updateMatrixWorld(true);
-  var meshes = []; obj.traverse(function(o){ if (o.isMesh) meshes.push(o); });
-  var floor = meshes.filter(function(m){ return /^floor/i.test(m.name); })[0];
-  var fb = new THREE.Box3().setFromObject(floor || obj), fs = fb.getSize(new THREE.Vector3());
-  var cx = (fb.min.x + fb.max.x) / 2, cz = (fb.min.z + fb.max.z) / 2, k = HOUSE_W / Math.max(fs.x, fs.z), pad = Math.max(fs.x, fs.z) * .1;
-  var M = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(-cx, -fb.max.y, -cz));
-  var buckets = new Map(), mats = {}, rects = [], top = 0, wallT = .45;
-  function lamb(m){
-    var key = m.color.getHex() + '|' + (m.transparent ? m.opacity : 1);
-    return mats[key] || (mats[key] = new THREE.MeshLambertMaterial({color: m.color.getHex(), side: THREE.DoubleSide, transparent: !!m.transparent, opacity: m.transparent ? m.opacity : 1}));
-  }
-  meshes.forEach(function(m){
-    var nm = m.name || '';
-    if (/ceiling/i.test(nm)) return;                                   // 위에서 안이 보이게 천장은 빼요
-    var bb = new THREE.Box3().setFromObject(m), c = bb.getCenter(new THREE.Vector3());
-    if (c.x < fb.min.x - pad || c.x > fb.max.x + pad || c.z < fb.min.z - pad || c.z > fb.max.z + pad) return;   // 방 밖에 떨어진 물건
-    var g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
-    if (!g.attributes.normal) g.computeVertexNormals();
-    g.applyMatrix4(new THREE.Matrix4().copy(M).multiply(m.matrixWorld));
-    var ms = Array.isArray(m.material) ? m.material : [m.material];
-    var groups = g.groups && g.groups.length ? g.groups : [{start: 0, count: g.attributes.position.count, materialIndex: 0}];
-    var pa = g.attributes.position.array, na = g.attributes.normal.array;
-    groups.forEach(function(gr){
-      var mt = lamb(ms[gr.materialIndex] || ms[0]), b = buckets.get(mt); if (!b){ b = {pos: [], nor: []}; buckets.set(mt, b); }
-      for (var i = gr.start * 3; i < (gr.start + gr.count) * 3; i++){ b.pos.push(pa[i]); b.nor.push(na[i]); }
-    });
-    g.dispose();
-    var w = bb.clone().applyMatrix4(M), sz = w.getSize(new THREE.Vector3());
-    var wall = /^wall_/i.test(nm) && !/upper/i.test(nm);               // 문 위쪽 벽(Upper)은 막지 않아요
-    var furn = !/^wall_/i.test(nm) && sz.y > 1 && sz.x > .9 && sz.z > .9 && w.min.y < .6;   // 바닥에 놓인 큰 가구
-    if (wall || furn) rects.push({x0: w.min.x, x1: w.max.x, z0: w.min.z, z1: w.max.z});
-    if (wall) top = Math.max(top, w.max.y);
-  });
-  var group = new THREE.Group();
-  buckets.forEach(function(b, mt){
-    var geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b.pos), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(b.nor), 3));
-    group.add(new THREE.Mesh(geo, mt));
-  });
-  return {group: group, rects: rects, half: HOUSE_W / 2 - wallT, top: top || 8};
-}
-function placeHouse(info){
-  var g = info.group.clone(); g.rotation.y = Math.PI / 2; g.position.set(HOUSE_POS.x, .02, HOUSE_POS.z); world.add(g);
-  info.rects.forEach(function(r){   // 90도 돌렸으니 (x, z) -> (z, -x)
-    rectCols.push({x0: r.z0 + HOUSE_POS.x, x1: r.z1 + HOUSE_POS.x, z0: -r.x1 + HOUSE_POS.z, z1: -r.x0 + HOUSE_POS.z});
-  });
-  houseInfo = {x: HOUSE_POS.x, z: HOUSE_POS.z, half: info.half, top: info.top};
-}
-function loadHouse(seq){
-  if (!houseLoading) houseLoading = ensureFBX().then(function(ok){
-    if (!ok) throw new Error('FBXLoader를 불러오지 못했어요');
-    return new Promise(function(res, rej){ new THREE.FBXLoader().load(HOUSE_URL, res, undefined, rej); });
-  }).then(processHouse).catch(function(e){ console.warn('방 모델을 못 불러왔어요:', e); houseLoading = null; return null; });
-  houseLoading.then(function(info){ if (info && seq === buildSeq) placeHouse(info); });   // 방을 바꿨으면 놓지 않아요
 }
 
 // ---------- 2. 우체통 ----------
@@ -1715,14 +1644,6 @@ function loop(){
     camera.position.x = Math.max(-roomBounds.cx, Math.min(roomBounds.cx, camera.position.x));
     camera.position.z = Math.max(-roomBounds.cz, Math.min(roomBounds.cz, camera.position.z));
     camera.position.y = Math.min(camera.position.y, roomBounds.cy);
-  }
-  if (houseInfo){   // 로비의 방 안에 있을 땐 카메라가 벽 밖으로 나가 벽에 가려지지 않게
-    var hdx = player.position.x - houseInfo.x, hdz = player.position.z - houseInfo.z;
-    if (Math.abs(hdx) < houseInfo.half && Math.abs(hdz) < houseInfo.half && camera.position.y < houseInfo.top){
-      var hl = houseInfo.half - .6;
-      camera.position.x = houseInfo.x + Math.max(-hl, Math.min(hl, camera.position.x - houseInfo.x));
-      camera.position.z = houseInfo.z + Math.max(-hl, Math.min(hl, camera.position.z - houseInfo.z));
-    }
   }
   camera.position.y = Math.max(camera.position.y, .3);
   if (camD >= .5) camera.lookAt(tx, camLook + .2 + eyeLift, tz);

@@ -262,36 +262,54 @@ function buildPlaza(leafM){
 }
 
 
-// ---- 트리 옆에 room.fbx 를 그대로 넣기 (파일은 public/room.fbx) ----
-// 벽(Wall_*)은 파일 안의 메시 위치를 읽어서 자동으로 막혀요. 남쪽 벽 가운데 문으로 들어갈 수 있어요.
-var FBX_URL = 'room.fbx', FBX_SIZE = 26;             // FBX_SIZE: 집 가로·세로(바깥 크기)가 월드에서 몇 칸이 될지 (캐릭터가 편히 지나다니도록 넉넉하게)
-var FBX_POS = {x: 36, z: -12}, FBX_ROT = 0;              // 트리 오른쪽 옆. 회전은 0 / π/2 / π / 3π/2 (90° 단위)만 벽 충돌이 정확해요
+// ---- 트리 옆에 room.fbx 를 원본 크기 그대로 넣기 (파일은 public/room.fbx) ----
+// 크기 조절 없음: FBX 파일 단위(cm)를 월드 단위(1칸 = 1m)로만 바꿔요 → 방 바깥 크기 약 5.15칸. 비율은 그대로예요.
+// 벽(Wall_*)과 가구(침대·책상·식탁·냉장고·싱크대·벽난로·선반·의자 등)는 파일 안의 메시 위치를 읽어서 자동으로 막혀요.
+// 남쪽 벽 가운데 문으로 들어갈 수 있어요.
+var FBX_URL = 'room.fbx', FBX_SCALE = 0.01;             // 0.01 = 원본(cm→m). 1로 두면 FBX 숫자 그대로(515칸)라 월드보다 훨씬 커져요
+var FBX_POS = {x: 36, z: -12}, FBX_ROT = 0;              // 트리 오른쪽 옆. 회전은 0 / π/2 / π / 3π/2 (90° 단위)만 충돌이 정확해요
+var HOUSE_MARGIN = .25;                                  // 벽·가구에서 캐릭터가 떨어지는 거리 (문 폭 1칸을 지나갈 수 있게 작게)
 var house = null;                                        // 로드되면 {바깥/안쪽 범위, 천장}이 들어가요
 function loadDoasroom(){
   if (!THREE.FBXLoader){ console.error('FBXLoader 로드 실패'); return; }
   var room = curId;
   new THREE.FBXLoader().load(FBX_URL, function(obj){
     if (curId !== room || !giant) return;                 // 로딩 중 다른 방으로 이동했으면 버려요
-    var box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
-    var k = FBX_SIZE / Math.max(size.x, size.z, .001);
+    var k = FBX_SCALE, box = new THREE.Box3().setFromObject(obj), ctr = box.getCenter(new THREE.Vector3());
     var g = new THREE.Group(); g.add(obj);
-    obj.position.set(-ctr.x, -box.min.y, -ctr.z);         // 가운데 정렬 + 바닥에 붙이기
+    obj.position.set(-ctr.x, -box.min.y, -ctr.z);         // 가운데 정렬 + 바닥에 붙이기 (크기는 그대로)
     g.scale.setScalar(k); g.rotation.y = FBX_ROT; g.position.set(FBX_POS.x, 0, FBX_POS.z);
     g.userData.keep = true; world.add(g);
     g.updateMatrixWorld(true);
 
-    // 벽 메시마다 바닥 영역(상자)을 구해서 막아요. 문 위 가로대처럼 공중에 뜬 조각은 건너뛰어요 → 문이 열려 있어요
-    var ceil = null, ox0 = 1e9, ox1 = -1e9, oz0 = 1e9, oz1 = -1e9, thick = 1e9;
+    // 1) 벽 메시마다 바닥 영역(상자)을 구해서 막아요. 문 위 가로대처럼 공중에 뜬 조각은 건너뛰어요 → 문이 열려 있어요
+    // 2) 가구 메시도 같은 방식으로 막아요. (바닥 카펫, 벽에 걸린 액자·조명, 식탁 위 소품은 건너뛰어요)
+    var ceil = null, ox0 = 1e9, ox1 = -1e9, oz0 = 1e9, oz1 = -1e9, thick = 1e9, furn = [], kept = [];
     obj.traverse(function(o){
       if (!o.isMesh) return;
       if (/^ceiling/i.test(o.name)){ ceil = o; return; }
-      if (!/^wall/i.test(o.name)) return;
       var b = new THREE.Box3().setFromObject(o);
-      ox0 = Math.min(ox0, b.min.x); ox1 = Math.max(ox1, b.max.x); oz0 = Math.min(oz0, b.min.z); oz1 = Math.max(oz1, b.max.z);
-      thick = Math.min(thick, b.max.x - b.min.x, b.max.z - b.min.z);
-      if (b.min.y > 2.2) return;                          // 캐릭터 키보다 높이 떠 있으면 지나갈 수 있어요
-      rectCols.push({x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z});
+      if (/^wall/i.test(o.name)){
+        ox0 = Math.min(ox0, b.min.x); ox1 = Math.max(ox1, b.max.x); oz0 = Math.min(oz0, b.min.z); oz1 = Math.max(oz1, b.max.z);
+        thick = Math.min(thick, b.max.x - b.min.x, b.max.z - b.min.z);
+        if (b.min.y > 220 * k) return;                    // 캐릭터 키보다 높이 떠 있으면 지나갈 수 있어요
+        rectCols.push({x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z, m: HOUSE_MARGIN});
+        return;
+      }
+      var w = b.max.x - b.min.x, d = b.max.z - b.min.z;
+      if (b.max.y < 16 * k) return;                       // 바닥에 깔린 카펫·그릇
+      if (b.min.y > 100 * k) return;                      // 벽에 걸린 액자·조명·선반 위쪽 소품
+      if (b.min.y > 60 * k && w * d < 1600 * k * k) return; // 식탁·책상 위에 올려둔 작은 물건
+      furn.push({x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z});
     });
+    // 큰 가구 안에 통째로 들어가는 작은 조각(의자 다리, 선반 위 병 등)은 합쳐서 하나로 둬요
+    furn.sort(function(a, c){ return (c.x1 - c.x0) * (c.z1 - c.z0) - (a.x1 - a.x0) * (a.z1 - a.z0); });
+    furn.forEach(function(f){
+      var e = 2 * k;
+      for (var i = 0; i < kept.length; i++){ var c = kept[i]; if (f.x0 >= c.x0 - e && f.x1 <= c.x1 + e && f.z0 >= c.z0 - e && f.z1 <= c.z1 + e) return; }
+      kept.push(f);
+    });
+    kept.forEach(function(f){ rectCols.push({x0: f.x0, x1: f.x1, z0: f.z0, z1: f.z1, m: HOUSE_MARGIN}); });
     if (ox1 > ox0) house = {ox0: ox0, ox1: ox1, oz0: oz0, oz1: oz1, ix0: ox0 + thick, ix1: ox1 - thick, iz0: oz0 + thick, iz1: oz1 - thick, ceil: ceil};
   }, undefined, function(e){ console.error('room.fbx 로드 실패', e); });
 }
@@ -1507,7 +1525,8 @@ function collide(pos){
     if (gd < gc.r){ var gk = gc.r / (gd || 1); pos.x = gc.x + gx * gk; pos.z = gc.z + gz * gk; }
   });
   rectCols.forEach(function(rc){
-    var x0 = rc.x0 - .45, x1 = rc.x1 + .45, z0 = rc.z0 - .45, z1 = rc.z1 + .45;
+    var m = rc.m === undefined ? .45 : rc.m;
+    var x0 = rc.x0 - m, x1 = rc.x1 + m, z0 = rc.z0 - m, z1 = rc.z1 + m;
     if (pos.x > x0 && pos.x < x1 && pos.z > z0 && pos.z < z1){
       var dl = pos.x - x0, dr = x1 - pos.x, dt = pos.z - z0, db = z1 - pos.z, mn = Math.min(dl, dr, dt, db);
       if (mn === dl) pos.x = x0; else if (mn === dr) pos.x = x1; else if (mn === dt) pos.z = z0; else pos.z = z1;
@@ -1623,8 +1642,8 @@ function loop(){
   } else if (len > .05){
     var mx = -Math.sin(yaw)*iy + Math.cos(yaw)*ix, mz = -Math.cos(yaw)*iy - Math.sin(yaw)*ix;
     var spd = SPEED * (rolling ? Math.max(.45, 1 - (myR - .5) * .2) : 1) * (canMove && (keys.ShiftLeft || keys.ShiftRight || runOn) ? 1.8 : 1);
-    player.position.x += mx*spd*dt; player.position.z += mz*spd*dt;
-    collide(player.position);
+    var nSub = Math.max(1, Math.ceil(spd*dt/.12));   // 얇은 벽을 빠르게 뚫고 지나가지 않게 잘게 나눠서 이동
+    for (var si = 0; si < nSub; si++){ player.position.x += mx*spd*dt/nSub; player.position.z += mz*spd*dt/nSub; collide(player.position); }
     facing = angleLerp(facing, Math.atan2(mx,mz), Math.min(1,dt*12)); player.rotation.y = facing;
     walk += dt*10*len; player.position.y = Math.abs(Math.sin(walk))*.07;
   } else player.position.y = (player.position.y - jy) * .85;

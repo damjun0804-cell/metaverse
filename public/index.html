@@ -650,7 +650,7 @@ var others = {}, idMap = {};   // idMap: 서버가 위치를 보낼 때 쓰는 �
 function addOther(p){
   if (others[p.id]) return;
   var g = makeAvatar(p.l, p.n); g.position.set(p.x,0,p.z); g.rotation.y = p.r;
-  others[p.id] = {g:g, n:p.n, i:p.i, tx:p.x, tz:p.z, tr:p.r, bs:{m:null, r:.5}, bR:p.b || 0}; idMap[p.i] = p.id;
+  others[p.id] = {g:g, n:p.n, i:p.i, tx:p.x, tz:p.z, tr:p.r, ty:p.y || 0, jy:p.y || 0, by:0, bs:{m:null, r:.5}, bR:p.b || 0}; idMap[p.i] = p.id;
   if (p.s >= 0){ g.userData.sitTarget = 1; g.userData.sitS = 1; g.userData.sitY = chairs[p.s] ? chairs[p.s].sy : .47; }
 }
 function removeOther(id){ var o = others[id]; if (!o) return; if (o.bs && o.bs.m) scene.remove(o.bs.m); scene.remove(o.g); delete idMap[o.i]; delete others[id]; }
@@ -901,9 +901,9 @@ function enter(id){
     r.onMessage('look', function(m){ if (room!==r) return; var o = others[m.id]; if (o) applyLook(o.g, m.l); });
     r.onMessage('snap', function(a){
       if (room !== r) return;
-      for (var j=0; j+3<a.length; j+=4){   // [번호, x*10, z*10, 각도*10] 반복
+      for (var j=0; j+4<a.length; j+=5){   // [번호, x*10, z*10, 각도*10, 점프높이*100] 반복
         var o = others[idMap[a[j]]];
-        if (o){ o.tx=a[j+1]/10; o.tz=a[j+2]/10; o.tr=a[j+3]/10; }
+        if (o){ o.tx=a[j+1]/10; o.tz=a[j+2]/10; o.tr=a[j+3]/10; o.ty=a[j+4]/100; }
       }
     });
     r.onMessage('chat', function(m){
@@ -1624,8 +1624,8 @@ function loop(){
   sendT += dt;
   if (room && sendT >= .1){
     sendT = 0;
-    var m = {x:+player.position.x.toFixed(2), z:+player.position.z.toFixed(2), r:+facing.toFixed(2)};
-    var key = m.x+','+m.z+','+m.r;
+    var m = {x:+player.position.x.toFixed(2), z:+player.position.z.toFixed(2), r:+facing.toFixed(2), y:+jy.toFixed(2)};   // y: 점프 높이
+    var key = m.x+','+m.z+','+m.r+','+m.y;
     if (key !== lastSent){ lastSent = key; room.send('move', m); }
   }
   var k = 1 - Math.exp(-dt*12), t = performance.now()/1000;
@@ -1634,7 +1634,9 @@ function loop(){
     g.position.x += (o.tx-px)*k; g.position.z += (o.tz-pz)*k;
     g.rotation.y = angleLerp(g.rotation.y, o.tr, k);
     var sp = Math.hypot(o.tx-px, o.tz-pz);
-    g.position.y = sp > .02 ? Math.abs(Math.sin(t*10 + o.i*1.7))*.07 : g.position.y*.85;
+    o.by = sp > .02 ? Math.abs(Math.sin(t*10 + o.i*1.7))*.07 : o.by*.85;
+    o.jy += (o.ty - o.jy) * Math.min(1, dt*20);   // 다른 사람의 점프 높이를 부드럽게 따라가요
+    g.position.y = o.by + o.jy;
     var cdx = g.position.x - player.position.x, cdz = g.position.z - player.position.z;
     g.visible = (cdx*cdx + cdz*cdz) < cullD2;   // 아주 먼 캐릭터는 그리지 않아요
     animSit(g, !!g.userData.sitTarget, g.userData.sitY, dt);

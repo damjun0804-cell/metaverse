@@ -591,6 +591,7 @@ function animLimbs(g, phase, move, pose, dt){
   u.ap = (u.ap||0) + (((pose || u.hold) ? 1 : 0) - (u.ap||0))*kk;
   var sit = u.sitS || 0, sw = Math.sin(phase)*u.amp*(1-sit), ap = u.ap;
   L.lL.rotation.x = sw*.75 - 1.45*sit; L.lR.rotation.x = -sw*.75 - 1.45*sit;
+  L.lL.position.z = L.lR.position.z = .5*sit;   // 앉으면 다리를 몸통 앞으로 빼서 보이게 해요
   L.aL.rotation.x = -sw*.8*(1-ap) - 1.2*ap - .45*sit*(1-ap);
   L.aR.rotation.x =  sw*.8*(1-ap) - 1.2*ap - .45*sit*(1-ap);
 }

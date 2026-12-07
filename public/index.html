@@ -350,7 +350,7 @@ function addChair(x, z, th, stool){
 }
 function cafeTable(tx, tz, n, base){
   var up = .5;   // 책상 높이를 올린 만큼
-  cyl(1.15, 1.15, .12, 0xe3c9a0, tx, .82 + up, tz); cyl(.14, .2, .8 + up, 0x5a3a22, tx, (.8 + up) / 2, tz); cyl(.55, .55, .06, 0x5a3a22, tx, .03, tz);
+  cyl(1.15, 1.15, .12, 0xe3c9a0, tx, .82 + up, tz); cyl(.14, .2, .8 + up, 0x5a3a22, tx, (.8 + up) / 2, tz); cyl(.35, .65, .2, 0x5a3a22, tx, .15, tz);   // 바닥판: 러그(높이 .06)보다 위로 올려서 안 묻혀요
   cyl(.07, .07, .22, 0xfff4dc, tx, .99 + up, tz); sph(.07, 0xffd27a, tx, 1.16 + up, tz, undefined, true);
   cyl(.12, .1, .16, 0xffffff, tx + .5, .96 + up, tz + .25);
   giftCols.push({x: tx, z: tz, r: 1.45});

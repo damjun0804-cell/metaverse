@@ -148,7 +148,7 @@ var $ = function(id){ return document.getElementById(id); };
 
 // ---- 방별 분위기 ----
 var THEMES = {
-  plaza:  {name:'광장',        sky:0xcfe3f5, ground:0xf4f8ff, leaf:0x2f7d4f, light:.9},
+  plaza:  {name:'로비',        sky:0xcfe3f5, ground:0xf4f8ff, leaf:0x2f7d4f, light:.9},
   post:   {name:'우체통',      sky:0xf6dcc8, ground:0xfcf3ea, leaf:0x6f8f4e, light:.95},
   hill:   {name:'눈 덮인 언덕',sky:0xbfd9ff, ground:0xffffff, leaf:0x3a6f8f, light:1},
   cafe:   {name:'카페',        sky:0x2a1d14, light:1.05, hc:0xfff0dc, hg:0xc9a27a, indoor:true},
@@ -250,16 +250,10 @@ function buildRoom(id){
   mergeWorld();
 }
 
-// ---------- 1. 광장 ----------
+// ---------- 1. 로비 ----------
 function buildPlaza(leafM){
   buildGiantTree(leafM);
   for (var i = 0; i < 30; i++){ var a = i / 30 * Math.PI * 2 + .15; lamp(Math.cos(a) * 75, Math.sin(a) * 75); }
-  var rnd = seeded(11);
-  for (var j = 0; j < 90; j++){
-    var b = rnd() * Math.PI * 2, r = 14 + rnd() * 67, s = .8 + rnd() * 1.2, x = Math.cos(b) * r, z = Math.sin(b) * r;
-    if (Math.hypot(x - TREE_POS.x, z - TREE_POS.z) < 13) continue;   // 트리 아래는 피해요
-    snowmound(x, z, s);
-  }
 }
 
 // ---------- 2. 우체통 ----------

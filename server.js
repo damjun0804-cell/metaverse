@@ -17,7 +17,7 @@ const LIMIT = 30; // 이동 가능한 최대 반지름(방별 세부 경계는 �
 const MAX = 40; // 방 하나당 최대 인원
 const NCH = 16; // 카페 의자 개수 (화면의 카페 배치와 같아야 해요)
 const PALETTE = ["#4a90e2", "#e24a6f", "#4ae29a", "#e2b84a", "#9b4ae2", "#e27a4a", "#4ac8e2", "#7ae24a", "#f2f2f2", "#2b2f3a", "#ff8fb1", "#2f7d4f"];
-const MAX_IDX = { h: 6, f: 4, a: 6 };
+const MAX_IDX = { h: 6, f: 5, a: 6 };
 const ROOMS = [
   { id: "plaza", name: "광장" },
   { id: "post", name: "우체통" },

@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:,">
-<title>눈 내리는 마을</title>
+<title>만연트리</title>
 <style>
-:root{--bg:#cfe3f5;--panel:rgba(255,255,255,.94);--fg:#1d2a3a;--joy:rgba(255,255,255,.35);--knob:rgba(255,255,255,.85);--accent:#d8343a;color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0e1a2c;--panel:rgba(20,28,44,.94);--fg:#e8eef8;--joy:rgba(255,255,255,.18);--knob:rgba(255,255,255,.7)}}
+:root{--bg:#cfe3f5;--panel:rgba(255,255,255,.94);--fg:#1d2a3a;--joy:rgba(24,58,112,.34);--knob:#d8343a;--accent:#d8343a;color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0e1a2c;--panel:rgba(20,28,44,.94);--fg:#e8eef8;--joy:rgba(24,58,112,.34);--knob:#d8343a}}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:var(--fg)}
 canvas{display:block;width:100%;height:100%;touch-action:none}
@@ -19,7 +19,7 @@ button.pill{cursor:pointer;font:inherit;font-size:13px}
 #panel{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 96px);background:var(--panel);border-radius:14px;padding:8px;width:210px;display:none;flex-direction:column;gap:6px}
 #panel button{font:inherit;font-size:14px;padding:10px;border-radius:10px;border:1px solid rgba(128,128,128,.35);background:transparent;color:var(--fg);display:flex;justify-content:space-between;cursor:pointer}
 #panel button:disabled{opacity:.5;cursor:default}
-#chatBtn{position:fixed;right:14px;bottom:calc(36px + env(safe-area-inset-bottom,0px));width:52px;height:52px;padding:0;font-size:22px}
+#chatBtn{position:fixed;right:14px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:6;width:52px;height:52px;padding:0;font-size:22px}
 #log{position:fixed;left:12px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(320px,62vw);display:flex;flex-direction:column;gap:4px;pointer-events:none}
 @media (pointer:coarse){#log{bottom:calc(180px + env(safe-area-inset-bottom,0px))}}
 #log div{background:rgba(0,0,0,.45);color:#fff;font-size:13px;padding:4px 10px;border-radius:10px;word-break:break-all}
@@ -28,8 +28,8 @@ button.pill{cursor:pointer;font:inherit;font-size:13px}
 #chatbar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:var(--panel);display:none;gap:8px}
 #chatbar input{flex:1;font-size:16px;padding:10px;border-radius:10px;border:1px solid rgba(128,128,128,.4);background:transparent;color:var(--fg)}
 #chatbar button{font-size:15px;padding:10px 16px;border:0;border-radius:10px;background:var(--accent);color:#fff}
-#joy{position:fixed;left:calc(24px + env(safe-area-inset-left,0px));bottom:calc(32px + env(safe-area-inset-bottom,0px));width:130px;height:130px;border-radius:50%;background:var(--joy);touch-action:none;display:none}
-#knob{position:absolute;left:35px;top:35px;width:60px;height:60px;border-radius:50%;background:var(--knob)}
+#joy{position:fixed;left:calc(24px + env(safe-area-inset-left,0px));bottom:calc(32px + env(safe-area-inset-bottom,0px));width:130px;height:130px;border-radius:50%;background:var(--joy);border:3px solid rgba(24,58,112,.8);box-shadow:0 0 0 2px rgba(255,255,255,.85),0 3px 10px rgba(0,0,0,.25);touch-action:none;display:none}
+#knob{position:absolute;left:32px;top:32px;width:60px;height:60px;border-radius:50%;background:var(--knob);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 @media (pointer:coarse){#joy{display:block}}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 56px);transform:translateX(-50%);background:var(--accent);color:#fff;padding:8px 14px;border-radius:10px;font-size:13px;display:none}
 #start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.25)}
@@ -66,7 +66,7 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 .paperbig .txt{white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.5}
 .paperbig img{max-width:100%;border-radius:6px}
 .orn.dim{opacity:.4}
-#rollBtn{position:fixed;right:14px;bottom:calc(104px + env(safe-area-inset-bottom,0px));background:var(--accent);color:#fff;font-size:15px;padding:12px 16px;z-index:4}
+#rollBtn{position:fixed;right:14px;bottom:calc(152px + env(safe-area-inset-bottom,0px));background:var(--accent);color:#fff;font-size:15px;padding:12px 16px;z-index:4}
 #rank{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 54px);background:var(--panel);color:var(--fg);border-radius:14px;padding:8px 12px;font-size:12px;min-width:150px;max-width:46vw;pointer-events:none}
 #rank .rt{font-weight:700;margin-bottom:4px}
 #rank .rl{line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -125,7 +125,7 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
   <div id="tmBody"></div>
 </div></div>
 <div id="start"><div class="box">
-  <div style="font-size:18px;font-weight:600">눈 내리는 마을</div>
+  <div style="font-size:18px;font-weight:600">만연트리</div>
   <input id="name" maxlength="12" placeholder="닉네임 (최대 12자)">
   <button id="dress0" class="sub">✨ 캐릭터 꾸미기</button>
   <button id="go">입장하기</button>
@@ -469,7 +469,9 @@ var RED=0xd8343a, WHITE=0xffffff, GREEN=0x2f7d4f, GOLD=0xf2c230, BLACK=0x222222,
 
 // 같은 모양/재질은 모든 캐릭터가 공유 (모바일 성능)
 var GE = {
-  body:new THREE.CylinderGeometry(.5,.6,1.2,10), head:new THREE.SphereGeometry(.5,12,10),
+  body:new THREE.CylinderGeometry(.44,.5,1.1,12), head:new THREE.SphereGeometry(.5,12,10),
+  arm:new THREE.CylinderGeometry(.1,.095,.66,8).translate(0,-.33,0), hand:new THREE.SphereGeometry(.12,8,6),
+  leg:new THREE.CylinderGeometry(.15,.13,.46,8).translate(0,-.23,0), foot:new THREE.SphereGeometry(.17,8,6).scale(1,.55,1.4),
   eye:new THREE.SphereGeometry(.06,6,6), smile:new THREE.TorusGeometry(.1,.025,6,10,PI), arc:new THREE.TorusGeometry(.08,.025,6,8,PI),
   lens:new THREE.BoxGeometry(.28,.17,.08), bridge:new THREE.BoxGeometry(.1,.03,.06), cheek:new THREE.SphereGeometry(.09,8,6), nose:new THREE.SphereGeometry(.1,8,8),
   santa:new THREE.ConeGeometry(.5,.8,10), pom:new THREE.SphereGeometry(.14,8,8), brimS:new THREE.CylinderGeometry(.55,.55,.16,12),
@@ -478,11 +480,11 @@ var GE = {
   elf:new THREE.ConeGeometry(.5,1,10), rim:new THREE.CylinderGeometry(.52,.52,.14,12), bell:new THREE.SphereGeometry(.1,8,8),
   beanie:new THREE.SphereGeometry(.52,12,8,0,PI*2,0,PI/2), cuff:new THREE.CylinderGeometry(.54,.54,.18,12), pom2:new THREE.SphereGeometry(.15,8,8),
   crown:new THREE.CylinderGeometry(.46,.5,.22,10), spike:new THREE.ConeGeometry(.1,.3,4),
-  scarf:new THREE.TorusGeometry(.5,.13,8,14), tail:new THREE.BoxGeometry(.22,.6,.09),
+  scarf:new THREE.TorusGeometry(.46,.12,8,14), tail:new THREE.BoxGeometry(.22,.6,.09),
   stick:new THREE.CylinderGeometry(.05,.05,1.1,6), stripe:new THREE.CylinderGeometry(.056,.056,.14,6), hook:new THREE.TorusGeometry(.17,.05,6,10,PI),
   gift:new THREE.BoxGeometry(.5,.45,.5), rib1:new THREE.BoxGeometry(.52,.47,.1), rib2:new THREE.BoxGeometry(.1,.47,.52), bow:new THREE.SphereGeometry(.1,8,8),
   mTree:new THREE.ConeGeometry(.4,.9,7), mTrunk:new THREE.CylinderGeometry(.07,.07,.2,6), star:new THREE.SphereGeometry(.08,6,6),
-  neck:new THREE.TorusGeometry(.5,.04,6,14), bell2:new THREE.SphereGeometry(.12,8,8)
+  neck:new THREE.TorusGeometry(.46,.04,6,14), bell2:new THREE.SphereGeometry(.12,8,8)
 };
 var MC = {}, MB = {};
 function mc(h){ return MC[h] || (MC[h] = new THREE.MeshLambertMaterial({color:h})); }
@@ -502,8 +504,14 @@ function applyLook(g, look){
   var rig = g.userData.rig, s, i;
   while (rig.children.length) rig.remove(rig.children[0]);
   look = cleanLook(look);
-  P(rig, GE.body, hexInt(look.c), 0,.9,0);
+  var bodyCol = hexInt(look.c);
+  P(rig, GE.body, bodyCol, 0,.9,0);
   P(rig, GE.head, SKIN, 0,1.9,0);
+  // 팔다리: 어깨/엉덩이를 축으로 흔들려요 (animLimbs)
+  function mkArm(sx){ var pv = new THREE.Group(); pv.position.set(sx*.58, 1.3, 0); rig.add(pv); P(pv, GE.arm, bodyCol, 0,0,0); P(pv, GE.hand, SKIN, 0,-.7,0); return pv; }
+  function mkLeg(sx){ var pv = new THREE.Group(); pv.position.set(sx*.2, .45, 0); rig.add(pv); P(pv, GE.leg, 0x3a4a6a, 0,0,0); P(pv, GE.foot, 0x2a2420, 0,-.36,.07); return pv; }
+  g.userData.limbs = {aL: mkArm(-1), aR: mkArm(1), lL: mkLeg(-1), lR: mkLeg(1)};
+  g.userData.hold = look.a === 4;   // 선물 상자는 두 팔로 안고 있어요
   // 얼굴
   var f = look.f;
   if (f === 2){ P(rig, GE.arc, BLACK, -.18,1.93,.46, null, true); P(rig, GE.arc, BLACK, .18,1.93,.46, null, true); }
@@ -523,11 +531,11 @@ function applyLook(g, look){
   }
   // 소품
   switch (look.a){
-    case 1: case 2: var sc = look.a === 1 ? RED : GREEN; P(rig,GE.scarf,sc,0,1.5,0,[PI/2,0,0]); P(rig,GE.tail,sc,.28,1.2,.5,[0,0,.12]); break;
-    case 3: P(rig,GE.stick,WHITE,.78,1.0,.3); [.75,1.05,1.3].forEach(function(y){ P(rig,GE.stripe,RED,.78,y,.3); }); P(rig,GE.hook,RED,.61,1.55,.3); break;
+    case 1: case 2: var sc = look.a === 1 ? RED : GREEN; P(rig,GE.scarf,sc,0,1.5,0,[PI/2,0,0]); P(rig,GE.tail,sc,.28,1.2,.48,[0,0,.12]); break;
+    case 3: var arm3 = g.userData.limbs.aR; P(arm3,GE.stick,WHITE,0,-.77,0); [-1.02,-.72,-.47].forEach(function(y){ P(arm3,GE.stripe,RED,0,y,0); }); P(arm3,GE.hook,RED,-.17,-.22,0); break;   // 지팡이 사탕은 손에 들고 있어요
     case 4: P(rig,GE.gift,RED,0,.85,.7); P(rig,GE.rib1,GOLD,0,.85,.7); P(rig,GE.rib2,GOLD,0,.85,.7); P(rig,GE.bow,GOLD,0,1.14,.7); break;
     case 5: P(rig,GE.mTree,GREEN,0,1.15,-.7); P(rig,GE.mTrunk,BROWN,0,.65,-.7); P(rig,GE.star,GOLD,0,1.65,-.7); break;
-    case 6: P(rig,GE.neck,GOLD,0,1.46,0,[PI/2,0,0]); P(rig,GE.bell2,GOLD,0,1.32,.55); break;
+    case 6: P(rig,GE.neck,GOLD,0,1.46,0,[PI/2,0,0]); P(rig,GE.bell2,GOLD,0,1.32,.5); break;
   }
 }
 
@@ -551,6 +559,17 @@ function setLabel(g, name){
   var lb = textSprite([name], 30, 'rgba(0,0,0,.5)'); lb.position.y = 3.9; lb.userData.isLabel = true; g.add(lb);
 }
 
+// 걷기/앉기/눈 굴리기에 맞춰 팔다리를 움직여요. phase: 걸음 위상, move: 0~1, pose: 팔을 앞으로 뻗기
+function animLimbs(g, phase, move, pose, dt){
+  var u = g.userData, L = u.limbs; if (!L) return;
+  var kk = Math.min(1, dt*10);
+  u.amp = (u.amp||0) + (move - (u.amp||0))*kk;
+  u.ap = (u.ap||0) + (((pose || u.hold) ? 1 : 0) - (u.ap||0))*kk;
+  var sit = u.sitS || 0, sw = Math.sin(phase)*u.amp*(1-sit), ap = u.ap;
+  L.lL.rotation.x = sw*.75 - 1.45*sit; L.lR.rotation.x = -sw*.75 - 1.45*sit;
+  L.aL.rotation.x = -sw*.8*(1-ap) - 1.2*ap - .45*sit*(1-ap);
+  L.aR.rotation.x =  sw*.8*(1-ap) - 1.2*ap - .45*sit*(1-ap);
+}
 function makeAvatar(look, name){
   var g = new THREE.Group(), rig = new THREE.Group(); g.add(rig); g.userData.rig = rig;
   applyLook(g, look);
@@ -610,13 +629,41 @@ joy.addEventListener('pointermove', function(e){ if (e.pointerId===joyId) joyMov
 function joyEnd(e){ if (e.pointerId!==joyId) return; joyId=null; joyVec.x=joyVec.y=0; knob.style.transform=''; }
 joy.addEventListener('pointerup', joyEnd); joy.addEventListener('pointercancel', joyEnd);
 var yaw=0, pitch=.5, lookId=null, lx=0, ly=0;
-canvas.addEventListener('pointerdown', function(e){ lookId=e.pointerId; canvas.setPointerCapture(lookId); lx=e.clientX; ly=e.clientY; $('panel').style.display='none'; });
-canvas.addEventListener('pointermove', function(e){
-  if (e.pointerId!==lookId) return;
-  yaw -= (e.clientX-lx)*.006; pitch = Math.min(1.2, Math.max(.15, pitch+(e.clientY-ly)*.005)); lx=e.clientX; ly=e.clientY;
+// 줌: PC는 마우스 휠, 모바일은 두 손가락 핀치. zoomT = 카메라 목표 거리 (0이면 1인칭)
+var ZMAX = 20, zoomT = 10, FP_D = 1.5, pts = {}, pinchD = 0, multiTouch = false;
+function nPts(){ return Object.keys(pts).length; }
+function pinchDist(){ var ids = Object.keys(pts), a = pts[ids[0]], b = pts[ids[1]]; return Math.hypot(a.x-b.x, a.y-b.y); }
+function zoomBy(f){   // f > 1: 멀어지기, f < 1: 가까워지기
+  if (dress) return;
+  if (zoomT <= 0){ if (f > 1) zoomT = 1.9; return; }
+  zoomT = Math.min(ZMAX, zoomT * f);
+  if (zoomT < 1.4) zoomT = 0;   // 가장 가까이 오면 1인칭
+}
+function minPitch(d){ var t = Math.max(0, Math.min(1, (5 - d) / 3.5)); return .15 - 1.35 * t; }   // 가까울수록 위를 볼 수 있어요
+canvas.addEventListener('pointerdown', function(e){
+  pts[e.pointerId] = {x: e.clientX, y: e.clientY}; canvas.setPointerCapture(e.pointerId); $('panel').style.display='none';
+  var n = nPts();
+  if (n === 1){ lookId = e.pointerId; lx = e.clientX; ly = e.clientY; }
+  else if (n === 2){ lookId = null; multiTouch = true; pinchD = pinchDist(); }
 });
-function lookEnd(e){ if (e.pointerId===lookId) lookId=null; }
+canvas.addEventListener('pointermove', function(e){
+  var q = pts[e.pointerId]; if (!q) return; q.x = e.clientX; q.y = e.clientY;
+  if (nPts() >= 2){ var d = pinchDist(); if (pinchD > 0 && d > 0) zoomBy(pinchD / d); pinchD = d; return; }
+  if (e.pointerId !== lookId) return;
+  yaw -= (e.clientX-lx)*.006; pitch = Math.min(1.2, Math.max(minPitch(camD), pitch+(e.clientY-ly)*.005)); lx=e.clientX; ly=e.clientY;
+});
+function lookEnd(e){
+  delete pts[e.pointerId]; pinchD = 0;
+  var ids = Object.keys(pts);
+  if (!ids.length){ multiTouch = false; lookId = null; }
+  else if (ids.length === 1){ lookId = +ids[0]; lx = pts[ids[0]].x; ly = pts[ids[0]].y; }   // 핀치 끝나면 남은 손가락으로 시점 회전
+}
 canvas.addEventListener('pointerup', lookEnd); canvas.addEventListener('pointercancel', lookEnd);
+canvas.addEventListener('wheel', function(e){
+  e.preventDefault();
+  var dy = e.deltaY * (e.deltaMode === 1 ? 33 : 1);
+  zoomBy(Math.exp(Math.max(-150, Math.min(150, dy)) * .0015));
+}, {passive: false});
 function resize(){ renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
@@ -711,7 +758,7 @@ $('done').addEventListener('click', closeDress);
 var hud = $('hud'), room = null, curId = null, myName = '', client = null, busy = false;
 function updateHud(){
   if (!room) return;
-  hud.textContent = THEMES[curId].name + ' · ' + (Object.keys(others).length + 1) + '명' + (touch ? '' : ' · WASD 이동 / Enter 채팅');
+  hud.textContent = THEMES[curId].name + ' · ' + (Object.keys(others).length + 1) + '명' + (touch ? '' : ' · WASD 이동 / 휠 확대·축소 / Enter 채팅');
 }
 function enter(id){
   if (busy) return; busy = true;
@@ -788,7 +835,7 @@ $('name').addEventListener('keydown', function(e){ if (e.key === 'Enter') go(); 
 var SB_URL = 'https://kczfdmfazhuuxrtceyxg.supabase.co';
 var SB_KEY = 'sb_publishable_K4W0EhqWiuhJSD638m-oHQ_iIRwx1jW'; // 공개용 키 (웹페이지에 넣어도 안전)
 var TREE_ROOM = 'plaza';              // 큰 트리가 서 있는 방 (바꾸려면 방 id로: plaza/post/hill/cafe/secret)
-var TREE_POS = {x: 0, z: -12}, TREE_R = 10.6, MAX_POSTS = 5;
+var TREE_POS = {x: 0, z: -12}, TREE_R = 10.6, MAX_POSTS = 20;
 var sb = null, uid = null, cloudP = null, lastSend = 0, posts = [], pollOn = false, lastN = 0;
 var PAPERS = [
   {n: '노랑 메모지',     bg: '#fff3a6', fg: '#3a2a1a'},
@@ -1097,7 +1144,7 @@ function myCount(){ return posts.filter(function(p){ return p.author_id === uid;
 function preview(t){ t = t.replace(/\s+/g, ' '); return t.length > 60 ? t.slice(0, 60) + '…' : t; }
 async function openTreeModal(selId){
   openModal('tm');
-  $('tmTitle').textContent = '🎄 우리 마을 크리스마스 트리'; $('tmTabs').innerHTML = ''; $('tmBody').textContent = '불러오는 중...';
+  $('tmTitle').textContent = '🎄 만연트리'; $('tmTabs').innerHTML = ''; $('tmBody').textContent = '불러오는 중...';
   try {
     await cloud(); await loadPosts();
     tp.mode = 'view'; tp.sel = selId || null; tp.text = ''; tp.photo = null; renderTree();
@@ -1413,7 +1460,7 @@ var tapS = null;
 canvas.addEventListener('pointerdown', function(e){ tapS = {x: e.clientX, y: e.clientY, t: performance.now()}; });
 canvas.addEventListener('pointerup', function(e){
   var s0 = tapS; tapS = null;
-  if (!s0 || !joined || uiOpen || dress) return;
+  if (!s0 || !joined || uiOpen || dress || multiTouch) return;
   if (Math.hypot(e.clientX - s0.x, e.clientY - s0.y) > 8 || performance.now() - s0.t > 400) return;
   var rc = new THREE.Raycaster();
   rc.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
@@ -1468,10 +1515,11 @@ function loop(){
     player.position.x += mx*spd*dt; player.position.z += mz*spd*dt;
     collide(player.position);
     facing = angleLerp(facing, Math.atan2(mx,mz), Math.min(1,dt*12)); player.rotation.y = facing;
-    walk += dt*10*len; player.position.y = Math.abs(Math.sin(walk))*.18;
+    walk += dt*10*len; player.position.y = Math.abs(Math.sin(walk))*.07;
   } else player.position.y *= .85;
 
   animSit(player, !!seat, seat ? seat.sy : player.userData.sitY, dt);
+  animLimbs(player, walk, (!seat && len > .05) ? len : 0, rolling, dt);
   stepBall(myBallS, player.position.x, player.position.z, facing, rolling ? myR : 0, dt);
   sendT += dt;
   if (room && sendT >= .1){
@@ -1486,10 +1534,11 @@ function loop(){
     g.position.x += (o.tx-px)*k; g.position.z += (o.tz-pz)*k;
     g.rotation.y = angleLerp(g.rotation.y, o.tr, k);
     var sp = Math.hypot(o.tx-px, o.tz-pz);
-    g.position.y = sp > .02 ? Math.abs(Math.sin(t*10))*.18 : g.position.y*.85;
+    g.position.y = sp > .02 ? Math.abs(Math.sin(t*10 + o.i*1.7))*.07 : g.position.y*.85;
     var cdx = g.position.x - player.position.x, cdz = g.position.z - player.position.z;
     g.visible = (cdx*cdx + cdz*cdz) < cullD2;   // 아주 먼 캐릭터는 그리지 않아요
     animSit(g, !!g.userData.sitTarget, g.userData.sitY, dt);
+    animLimbs(g, t*10 + o.i*1.7, sp > .02 ? 1 : 0, (o.bR || 0) > 0, dt);
     stepBall(o.bs, g.position.x, g.position.z, g.rotation.y, o.bR || 0, dt);
     if (o.bs.m) o.bs.m.visible = g.visible;
   }
@@ -1504,15 +1553,25 @@ function loop(){
   if (!joined && !dress) yaw += dt*.15;
   if (dress && lookId === null) yaw += dt*.5;
   var kc = 1 - Math.exp(-dt*6);
-  camD += ((dress ? 6.5 : 10) - camD)*kc; camLook += ((dress ? .35 : 1.6) - camLook)*kc;
+  var zt = dress ? 6.5 : zoomT;
+  camD += (zt - camD)*kc; if (Math.abs(zt - camD) < .004) camD = zt;
+  var fpW = Math.max(0, Math.min(1, 1 - camD/3));   // 1인칭에 가까울수록 1
+  camLook += ((dress ? .35 : 1.6 + .15*fpW) - camLook)*kc;
+  var mp = minPitch(camD); if (pitch < mp) pitch += (mp - pitch)*kc;
+  var fp = camD < FP_D && !dress;   // 1인칭: 내 캐릭터는 숨기고 눈높이에서 봐요
+  player.visible = !fp;
   var tx = player.position.x, tz = player.position.z;
-  camera.position.set(tx+Math.sin(yaw)*Math.cos(pitch)*camD, camLook+.2+Math.sin(pitch)*camD, tz+Math.cos(yaw)*Math.cos(pitch)*camD);
+  var eyeLift = player.userData.rig.position.y * fpW;   // 앉아 있으면 눈높이도 올라가요
+  var cp = Math.cos(pitch), cdx3 = Math.sin(yaw)*cp, cdy3 = Math.sin(pitch), cdz3 = Math.cos(yaw)*cp;
+  camera.position.set(tx + cdx3*camD, camLook + .2 + eyeLift + cdy3*camD, tz + cdz3*camD);
   if (roomBounds.hx){   // 건물 안에서는 카메라가 벽 밖으로 나가지 않게
     camera.position.x = Math.max(-roomBounds.cx, Math.min(roomBounds.cx, camera.position.x));
     camera.position.z = Math.max(-roomBounds.cz, Math.min(roomBounds.cz, camera.position.z));
     camera.position.y = Math.min(camera.position.y, roomBounds.cy);
   }
-  camera.lookAt(tx, camLook, tz);
+  camera.position.y = Math.max(camera.position.y, .3);
+  if (camD >= .5) camera.lookAt(tx, camLook + .2 + eyeLift, tz);
+  else camera.lookAt(camera.position.x - cdx3*.5, camera.position.y - cdy3*.5, camera.position.z - cdz3*.5);
   var p = sg.attributes.position.array;
   for (var i=0;i<N;i++){ p[i*3+1] -= dt*1.6; if (p[i*3+1]<0) p[i*3+1]=20; }
   sg.attributes.position.needsUpdate = true; snow.position.set(tx,0,tz);

@@ -104,7 +104,7 @@ function spawn(room) {
   if (room === "cafe") return { x: (Math.random() - 0.5) * 6, z: 29.8 + Math.random() * 1.8 };
   return { x: (Math.random() - 0.5) * 8, z: 4 + Math.random() * 4 };
 }
-const pub = (p) => ({ id: p.id, i: p.i, x: p.x, z: p.z, r: p.r, n: p.n, l: p.l, s: p.sit, b: p.rolling ? +ballR(p.dist).toFixed(2) : 0 });
+const pub = (p) => ({ id: p.id, i: p.i, x: p.x, z: p.z, y: p.y, r: p.r, n: p.n, l: p.l, s: p.sit, b: p.rolling ? +ballR(p.dist).toFixed(2) : 0 });
 
 class GameRoom extends Room {
   maxClients = MAX;
@@ -170,14 +170,15 @@ class GameRoom extends Room {
       if (++p.mc > 30) return;
       let { x, z, r } = m;
       if (![x, z, r].every(Number.isFinite)) return;
+      const y = Number.isFinite(m.y) ? Math.max(0, Math.min(3, m.y)) : 0; // 점프 높이 (다른 사람 화면에도 보이게 같이 전달)
       const d = Math.hypot(x, z);
       if (d > LIMIT) { x = (x / d) * LIMIT; z = (z / d) * LIMIT; }
       if (p.rolling) { // 눈덩이는 "굴린 거리"만큼 커져요 (한 번에 너무 멀리 간 이동은 계산하지 않아요)
         const dd = Math.hypot(x - p.x, z - p.z);
         if (dd < 2) { p.dist += dd; p.dirtyBall = true; }
       }
-      if (x !== p.x || z !== p.z || r !== p.r) p.dirty = true;
-      p.x = x; p.z = z; p.r = r;
+      if (x !== p.x || z !== p.z || r !== p.r || y !== p.y) p.dirty = true;
+      p.x = x; p.z = z; p.r = r; p.y = y;
     });
 
     this.onMessage("look", (client, m) => {
@@ -236,13 +237,13 @@ class GameRoom extends Room {
       this.broadcast("sit", { i: p.i, c: -1 }, { except: client });
     });
 
-    // 0.1초마다, "움직인 사람"만 작은 정수로 묶어서 전송: [번호, x*10, z*10, 각도*10, ...]
+    // 0.1초마다, "움직인 사람"만 작은 정수로 묶어서 전송: [번호, x*10, z*10, 각도*10, 점프높이*100, ...]
     this.clock.setInterval(() => {
       const flat = [];
       this.players.forEach((p) => {
         if (p.ready && p.dirty) {
           p.dirty = false;
-          flat.push(p.i, Math.round(p.x * 10), Math.round(p.z * 10), Math.round(p.r * 10));
+          flat.push(p.i, Math.round(p.x * 10), Math.round(p.z * 10), Math.round(p.r * 10), Math.round(p.y * 100));
         }
       });
       if (flat.length) this.broadcast("snap", flat);
@@ -272,7 +273,7 @@ class GameRoom extends Room {
     this.players.set(client.sessionId, {
       id: client.sessionId,
       i: this.nextIdx++,
-      x: sp.x, z: sp.z,
+      x: sp.x, z: sp.z, y: 0,
       r: 0, n: name, l: cleanLook(options && options.look),
       ready: false, dirty: false, last: 0, lastLook: 0, mt: 0, mc: 0,
       sit: -1, rolling: false, dist: 0, dirtyBall: false, uid: null, authed: false,

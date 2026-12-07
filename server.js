@@ -19,7 +19,7 @@ const NCH = 64; // 카페 의자 개수 상한 (화면의 카페 의자 51개 �
 const PALETTE = ["#4a90e2", "#e24a6f", "#4ae29a", "#e2b84a", "#9b4ae2", "#e27a4a", "#4ac8e2", "#7ae24a", "#f2f2f2", "#2b2f3a", "#ff8fb1", "#2f7d4f"];
 const MAX_IDX = { h: 6, f: 5, a: 6 };
 const ROOMS = [
-  { id: "plaza", name: "광장" },
+  { id: "plaza", name: "로비" },
   { id: "post", name: "우체통" },
   { id: "hill", name: "눈 덮인 언덕" },
   { id: "cafe", name: "카페" },

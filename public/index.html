@@ -640,6 +640,21 @@ var snow = new THREE.Points(sg, new THREE.PointsMaterial({color:0xffffff,size:.1
 
 // ---- 입력 ----
 var keys = {};
+// 점프/달리기는 '스비컴 #9524' 계정만 쓸 수 있어요 (닉네임 + 계정 ID 앞 4자리)
+var canMove = false, runOn = false, jy = 0, jv = 0, jumpBtn = null, runBtn = null;
+function setMover(){
+  canMove = !!uid && uid.slice(0, 4) === '9524' && myName === '스비컴';
+  if (!canMove){ runOn = false; }
+  if (canMove && touch && !jumpBtn){
+    jumpBtn = h('button', 'pill', '⤴ 점프'); runBtn = h('button', 'pill', '🏃 달리기');
+    jumpBtn.style.cssText = 'position:fixed;right:14px;bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:6';
+    runBtn.style.cssText = 'position:fixed;right:14px;bottom:calc(206px + env(safe-area-inset-bottom,0px));z-index:6';
+    jumpBtn.addEventListener('pointerdown', function(e){ e.preventDefault(); keys.Space = true; setTimeout(function(){ keys.Space = false; }, 120); });
+    runBtn.addEventListener('click', function(){ runOn = !runOn; runBtn.textContent = runOn ? '🏃 달리는 중' : '🏃 달리기'; });
+    document.body.appendChild(jumpBtn); document.body.appendChild(runBtn);
+  }
+  if (jumpBtn) jumpBtn.style.display = runBtn.style.display = canMove ? '' : 'none';
+}
 addEventListener('keydown', function(e){
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'){ if (e.target.id === 'chatIn'){ if (e.key==='Enter') sendChat(); if (e.key==='Escape') closeChat(); } return; }
   if (e.key === 'Enter' && room && !dress && !uiOpen) { openChat(); return; }
@@ -832,7 +847,7 @@ function enter(id){
     r.onMessage('init', function(d){
       if (room !== r) return;
       myName = d.me.n; look = cleanLook(d.me.l); saveLook(); applyLook(player, look);
-      setLabel(player, myName); cloud().then(function(){ startPoll(); return sb.auth.getSession(); }).then(function(res){
+      setLabel(player, myName); cloud().then(function(){ setMover(); startPoll(); return sb.auth.getSession(); }).then(function(res){
         var ss = res && res.data && res.data.session;
         if (ss && room === r) r.send('auth', {t: ss.access_token});   // 서버가 확인해서 내 기록을 불러와요
         if (curId === TREE_ROOM) return loadPosts();
@@ -1567,12 +1582,17 @@ function loop(){
     facing = angleLerp(facing, seat.th, ks); player.rotation.y = facing;
   } else if (len > .05){
     var mx = -Math.sin(yaw)*iy + Math.cos(yaw)*ix, mz = -Math.cos(yaw)*iy - Math.sin(yaw)*ix;
-    var spd = SPEED * (rolling ? Math.max(.45, 1 - (myR - .5) * .2) : 1);
+    var spd = SPEED * (rolling ? Math.max(.45, 1 - (myR - .5) * .2) : 1) * (canMove && (keys.ShiftLeft || keys.ShiftRight || runOn) ? 1.8 : 1);
     player.position.x += mx*spd*dt; player.position.z += mz*spd*dt;
     collide(player.position);
     facing = angleLerp(facing, Math.atan2(mx,mz), Math.min(1,dt*12)); player.rotation.y = facing;
     walk += dt*10*len; player.position.y = Math.abs(Math.sin(walk))*.07;
-  } else player.position.y *= .85;
+  } else player.position.y = (player.position.y - jy) * .85;
+  if (canMove && !seat){   // 점프: 스페이스바 (모바일은 점프 버튼)
+    if (keys.Space && moving && jy === 0 && jv === 0) jv = 9;
+    if (jv !== 0 || jy > 0){ jv -= 24 * dt; jy += jv * dt; if (jy <= 0){ jy = 0; jv = 0; } }
+    player.position.y += jy;
+  } else { jy = 0; jv = 0; }
 
   animSit(player, !!seat, seat ? seat.sy : player.userData.sitY, dt);
   animLimbs(player, walk, (!seat && len > .05) ? len : 0, rolling, dt);

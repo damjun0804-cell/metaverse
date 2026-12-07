@@ -1,4 +1,4 @@
-// 눈 내리는 마을 서버: 방 5개 + 채팅 + 꾸미기 + 눈덩이 랭킹 + 카페 의자
+// 만연트리 서버: 방 5개 + 채팅 + 꾸미기 + 눈덩이 랭킹 + 카페 의자
 // 눈덩이 기록과 채팅은 Supabase에 저장돼서 서버를 다시 켜도 남아요 (환경변수 SUPABASE_URL, SUPABASE_SECRET_KEY 필요)
 const http = require("http");
 const path = require("path");

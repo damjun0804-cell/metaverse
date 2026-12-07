@@ -238,7 +238,7 @@ function snowmound(x, z, s){ var m = sph(s, 0xffffff, x, 0, z); m.scale.y = .5; 
 function buildRoom(id){
   var th = THEMES[id] || THEMES.plaza;
   clearWorld(); CM = {};
-  giant = null; papers = []; giftCols = []; rectCols = []; chairs = []; chairGroup = null; mailGroup = null; house = null;
+  giant = null; papers = []; giftCols = []; rectCols = []; chairs = []; chairGroup = null; mailGroup = null; house = null; bagGroup = null; bagFig = null;
   roomBounds = {c: 87};
   scene.background = new THREE.Color(th.sky);
   scene.fog = th.indoor ? null : new THREE.Fog(th.sky, 35, 115);
@@ -262,11 +262,11 @@ function buildPlaza(leafM){
 }
 
 
-// ---- 트리 옆에 room.fbx 를 원본 크기 그대로 넣기 (파일은 public/room.fbx) ----
-// 크기 조절 없음: FBX 파일 단위(cm)를 월드 단위(1칸 = 1m)로만 바꿔요 → 방 바깥 크기 약 5.15칸. 비율은 그대로예요.
+// ---- 트리 옆에 room.fbx 넣기 (파일은 public/room.fbx) ----
+// FBX_SCALE = 0.02 → 원본(0.01)의 2배 크기예요. FBX 파일 단위(cm)를 월드 단위(1칸 = 1m)로 바꾸면서 2배로 키워요 → 방 바깥 크기 약 10.3칸. 비율은 그대로예요.
 // 벽(Wall_*)과 가구(침대·책상·식탁·냉장고·싱크대·벽난로·선반·의자 등)는 파일 안의 메시 위치를 읽어서 자동으로 막혀요.
 // 남쪽 벽 가운데 문으로 들어갈 수 있어요.
-var FBX_URL = 'room.fbx', FBX_SCALE = 0.02;             // 0.01 = 원본(cm→m). 1로 두면 FBX 숫자 그대로(515칸)라 월드보다 훨씬 커져요
+var FBX_URL = 'room.fbx', FBX_SCALE = 0.02;             // 0.01 = 원본(cm→m), 0.02 = 2배. 1로 두면 FBX 숫자 그대로(515칸)라 월드보다 훨씬 커져요
 var FBX_POS = {x: 36, z: -12}, FBX_ROT = 0;              // 트리 오른쪽 옆. 회전은 0 / π/2 / π / 3π/2 (90° 단위)만 충돌이 정확해요
 var HOUSE_MARGIN = .25;                                  // 벽·가구에서 캐릭터가 떨어지는 거리 (문 폭 1칸을 지나갈 수 있게 작게)
 var house = null;                                        // 로드되면 {바깥/안쪽 범위, 천장}이 들어가요
@@ -277,7 +277,7 @@ function loadDoasroom(){
     if (curId !== room || !giant) return;                 // 로딩 중 다른 방으로 이동했으면 버려요
     var k = FBX_SCALE, box = new THREE.Box3().setFromObject(obj), ctr = box.getCenter(new THREE.Vector3());
     var g = new THREE.Group(); g.add(obj);
-    obj.position.set(-ctr.x, -box.min.y, -ctr.z);         // 가운데 정렬 + 바닥에 붙이기 (크기는 그대로)
+    obj.position.set(-ctr.x, -box.min.y, -ctr.z);         // 가운데 정렬 + 바닥에 붙이기
     g.scale.setScalar(k); g.rotation.y = FBX_ROT; g.position.set(FBX_POS.x, 0, FBX_POS.z);
     g.userData.keep = true; world.add(g);
     g.updateMatrixWorld(true);
@@ -523,6 +523,63 @@ function buildSecret(){
   face(16, WH, 0, WH / 2, H, 0, Math.PI, [3, 1.2]);
   face(16, WH, -H, WH / 2, 0, 0, Math.PI / 2, [3, 1.2]);
   face(16, WH, H, WH / 2, 0, 0, -Math.PI / 2, [3, 1.2]);
+  buildSandbag();
+}
+
+// ---------- 비밀방 샌드백 ----------
+function buildSandbag(){
+  var BX = 0, BZ = -3, BODY = 0x5a5f9e, SKINC = 0xffe6dc, HAIR = 0x15131c, PI = Math.PI;
+  var piv = new THREE.Group(); piv.position.set(BX, 6, BZ);            // 천장에 매달린 축
+  var fig = new THREE.Group(); fig.position.y = -3.3; piv.add(fig);     // 캐릭터 본체
+  cyl(.04, .04, 1.5, 0x333333, 0, -.75, 0, piv); sph(.14, 0x333333, 0, 0, 0, piv);   // 줄 + 고리
+  // 머리카락 (뒤통수, 앞머리, 옆머리, 뒷머리)
+  sph(.8, HAIR, 0, .95, -.15, fig).scale.set(1, 1.05, 1);
+  sph(.7, HAIR, 0, 1.22, .22, fig).scale.set(1.12, .5, .9);
+  cyl(.8, .25, 2.6, HAIR, 0, 0, -.35, fig);
+  [-1, 1].forEach(function(s){
+    cyl(.2, .03, 1.9, HAIR, s * .72, .1, -.05, fig);
+    cyl(.15, .03, 1.4, HAIR, s * .55, .35, .25, fig);
+  });
+  // 얼굴
+  sph(.62, SKINC, 0, .8, .38, fig).scale.set(1, 1, .6);
+  [-1, 1].forEach(function(s){
+    var e = put(new THREE.TorusGeometry(.1, .03, 6, 10, PI), bm(0x222222), s * .24, .76, .78, fig); e.rotation.z = PI;   // 감은 눈
+    sph(.09, 0xffa9b8, s * .4, .6, .66, fig).scale.set(1, .6, .5);                                                       // 볼터치
+  });
+  // 몸 · 팔(양쪽으로 벌림) · 다리
+  cyl(.4, .5, 1.2, BODY, 0, -.5, 0, fig);
+  var ra = cyl(.13, .13, 1.3, BODY, .97, .17, .12, fig); ra.rotation.z = -1.15;
+  var la = cyl(.13, .13, 1.3, BODY, -.97, .17, .12, fig); la.rotation.z = 1.15;
+  sph(.17, BODY, 1.56, .44, .12, fig); sph(.17, BODY, -1.56, .44, .12, fig);
+  cyl(.15, .13, .6, BODY, .2, -1.4, 0, fig); cyl(.15, .13, .6, BODY, -.2, -1.4, 0, fig);
+  piv.userData.keep = true; world.add(piv); bagGroup = piv; bagFig = fig;
+  giftCols.push({x: BX, z: BZ, r: 1.1});
+}
+// 맞았을 때: 보는 방향으로 밀려나며 흔들리고, 찌그러지고, 효과 글자가 떠올라요
+function bagHit(pt, dx, dz){
+  var l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+  var s = bagS, P = 2.4 + Math.random() * .6, cap = 3.5;
+  s.vz = Math.max(-cap, Math.min(cap, s.vz + dx * P));
+  s.vx = Math.max(-cap, Math.min(cap, s.vx - dz * P));
+  s.sv += (Math.random() - .5) * 5; s.pulse = 1;
+  var t = ['퍽!', '딱!', '으악!', '아야!', '헉!', '꺅!'][Math.floor(Math.random() * 6)];
+  var sp = textSprite([t], 40, 'rgba(216,52,58,.92)'); sp.position.copy(pt); sp.position.y += .4; scene.add(sp);
+  pops.push({sp: sp, t: 0});
+}
+function stepBag(dt){
+  pops = pops.filter(function(p){
+    p.t += dt;
+    if (p.t > .8){ killSprite(p.sp); return false; }
+    p.sp.position.y += dt * 1.4; p.sp.material.opacity = 1 - p.t / .8; return true;
+  });
+  if (!bagGroup) return;
+  var s = bagS, K = 16, C = 1.3;
+  s.vx += (-K * s.ax - C * s.vx) * dt; s.ax += s.vx * dt;
+  s.vz += (-K * s.az - C * s.vz) * dt; s.az += s.vz * dt;
+  s.sv += (-3 * s.sa - .8 * s.sv) * dt; s.sa += s.sv * dt;
+  s.pulse = Math.max(0, s.pulse - dt * 4);
+  bagGroup.rotation.x = s.ax; bagGroup.rotation.z = s.az; bagFig.rotation.y = s.sa;
+  bagFig.scale.set(1 + .1 * s.pulse, 1 - .12 * s.pulse, 1 + .1 * s.pulse);
 }
 
 // ======== 캐릭터 꾸미기 ========
@@ -1491,6 +1548,7 @@ $('letterBtn').addEventListener('click', function(){ openLetters('in'); });
 
 // ======== 방별 기능: 우체통 / 눈덩이 / 카페 의자 ========
 var seat = null, seatPending = -1, rolling = false, myR = .5, myIdx = -1, nearFn = null, curSpec = '';
+var bagGroup = null, bagFig = null, bagS = {ax: 0, az: 0, vx: 0, vz: 0, sa: 0, sv: 0, pulse: 0}, pops = [];
 var myBallS = {m: null, r: .5};
 var ballGeo = new THREE.SphereGeometry(1, 20, 14);
 var ballMat = new THREE.MeshLambertMaterial({map: canvasTex(256, 128, function(c, w, h){
@@ -1605,6 +1663,9 @@ canvas.addEventListener('pointerup', function(e){
   } else if (chairGroup && curId === 'cafe'){
     var ch = rc.intersectObject(chairGroup, true);
     if (ch.length){ var o = ch[0].object; while (o && o.userData.chair === undefined) o = o.parent; if (o) trySit(o.userData.chair); }
+  } else if (bagGroup && curId === 'secret'){
+    var bh = rc.intersectObject(bagGroup, true);
+    if (bh.length) bagHit(bh[0].point, rc.ray.direction.x, rc.ray.direction.z);
   }
 });
 
@@ -1656,6 +1717,7 @@ function loop(){
   animSit(player, !!seat, seat ? seat.sy : player.userData.sitY, dt);
   animLimbs(player, walk, (!seat && len > .05) ? len : 0, rolling, dt);
   stepBall(myBallS, player.position.x, player.position.z, facing, rolling ? myR : 0, dt);
+  stepBag(dt);
   sendT += dt;
   if (room && sendT >= .1){
     sendT = 0;

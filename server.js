@@ -33,7 +33,7 @@ const ballR = (dist) => 0.5 + dist / 100;
 
 // ---- 언덕에 내려놓은 눈덩이 / 눈사람 ----
 // 눈덩이를 내려놓으면 그 자리에 놓이고, 내 눈사람 근처에서 내려놓으면 위로 쌓여요 (큰 것이 아래, 작은 것이 위)
-const SNOW_MAX = 80;   // 언덕 전체에 둘 수 있는 눈사람(눈덩이 더미) 수. 넘으면 가장 오래된 것부터 사라져요
+const SNOW_MAX = 200;   // 언덕 전체에 둘 수 있는 눈사람(눈덩이 더미) 수. 넘으면 가장 오래된 것부터 사라져요
 const STACK_MAX = 8;   // 한 눈사람에 쌓을 수 있는 눈덩이 수
 const SNOW_NAME_MAX = 12;
 const snowmen = new Map(); // id -> { id, owner, oname, x, z, a, b:[반지름 큰 순], name, t, dirty }

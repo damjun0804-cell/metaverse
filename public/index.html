@@ -31,7 +31,8 @@ button.pill{cursor:pointer;font:inherit;font-size:13px}
 #joy{position:fixed;left:calc(24px + env(safe-area-inset-left,0px));bottom:calc(32px + env(safe-area-inset-bottom,0px));width:130px;height:130px;border-radius:50%;background:var(--joy);border:3px solid rgba(24,58,112,.8);box-shadow:0 0 0 2px rgba(255,255,255,.85),0 3px 10px rgba(0,0,0,.25);touch-action:none;display:none}
 #knob{position:absolute;left:32px;top:32px;width:60px;height:60px;border-radius:50%;background:var(--knob);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 @media (pointer:coarse){#joy{display:block}}
-#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 56px);transform:translateX(-50%);background:var(--accent);color:#fff;padding:8px 14px;border-radius:10px;font-size:13px;display:none}
+#note{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 100px);transform:translateX(-50%);background:var(--accent);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;line-height:1.4;text-align:center;width:max-content;max-width:86vw;z-index:30;display:none;pointer-events:none}
+#toast{position:fixed;z-index:30;left:50%;top:calc(env(safe-area-inset-top,0px) + 56px);transform:translateX(-50%);background:var(--accent);color:#fff;padding:8px 14px;border-radius:10px;font-size:13px;display:none}
 #start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.25)}
 #start .box{background:var(--panel);padding:24px;border-radius:16px;width:min(300px,86vw);display:flex;flex-direction:column;gap:12px;text-align:center}
 #start input{font-size:16px;padding:10px;border-radius:10px;border:1px solid #8aa;background:transparent;color:var(--fg);text-align:center}
@@ -111,6 +112,7 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 <button id="letterBtn" class="pill" style="display:none">💌 편지<span id="lbadge"></span></button>
 <button id="treeNear" class="pill" style="display:none">🎄 크리스마스 트리 보기</button>
 <button id="rollBtn" class="pill" style="display:none">⛄ 눈 굴리기 시작</button>
+<div id="note"></div>
 <button id="nameBtn" class="pill" style="display:none">✏️ 눈사람 이름 짓기</button>
 <div id="rank" style="display:none"></div>
 <div id="panel"></div>
@@ -813,6 +815,7 @@ addEventListener('resize', resize); resize();
 
 // ---- UI: 채팅 / 토스트 / 방 이동 ----
 function toast(t, ms){ var el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function(){ el.style.display='none'; }, ms || 3000); }
+function showNote(t, ms){ var el = $('note'); el.textContent = t; el.style.display = 'block'; el.style.whiteSpace = 'pre-line'; clearTimeout(showNote.t); showNote.t = setTimeout(function(){ el.style.display = 'none'; }, ms || 2000); }   // 다른 알림에 덮어쓰이지 않는 전용 알림창
 function addLog(text, sys){
   var d = document.createElement('div'); d.textContent = text; if (sys) d.className = 'sys';
   var log = $('log'); log.appendChild(d);
@@ -943,6 +946,7 @@ function enter(id){
     if (old) old.leave();
     $('start').style.display = 'none'; $('roomBtn').style.display = ''; $('chatBtn').style.display = ''; $('dressBtn').style.display = ''; $('letterBtn').style.display = '';
     clearOthers(); buildRoom(id); resetRoomState();
+    if (id === 'hill') showNote('눈사람은 언덕 전체에 200개까지 저장되며\n오래된 눈사람은 녹아 없어질 수 있습니다', 2000);
     r.onMessage('init', function(d){
       if (room !== r) return;
       myName = d.me.n; look = cleanLook(d.me.l); saveLook(); applyLook(player, look);
@@ -955,7 +959,7 @@ function enter(id){
       d.players.forEach(addOther); updateHud();
       chatHist = []; (d.chat || []).forEach(function(c){ chatHist.push({n: c[0], t: c[1], ts: c[2]}); });   // 서버에 저장된 지난 채팅
       chatHist.slice(-4).forEach(function(c){ addLog(c.n + ': ' + c.t, true); });
-      myIdx = d.me.i; if (curId === 'hill'){ updateRank(d.rank || []); (d.snow || []).forEach(upsertSnow); toast('눈사람은 언덕 전체에 200개까지 저장되며 오래된 눈사람은 녹아 없어질 수 있습니다', 2000); }
+      myIdx = d.me.i; if (curId === 'hill'){ updateRank(d.rank || []); (d.snow || []).forEach(upsertSnow); }
       addLog(THEMES[id].name + '에 입장했어요', true);
     });
     r.onMessage('join', function(p){ if (room!==r) return; addOther(p); updateHud(); addLog(p.n + '님이 입장했어요', true); });

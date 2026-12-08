@@ -312,6 +312,10 @@ function loadDoasroom(){
       kept.push(f);
     });
     kept.forEach(function(f){ rectCols.push({x0: f.x0, x1: f.x1, z0: f.z0, z1: f.z1, m: HOUSE_MARGIN}); });
+    if (ceil){   // 건물 안에서 위를 보면 천장이 보이도록 (아래쪽에서도 그려지게 양면)
+      ceil.visible = true;
+      (Array.isArray(ceil.material) ? ceil.material : [ceil.material]).forEach(function(m){ if (m){ m.side = THREE.DoubleSide; m.needsUpdate = true; } });
+    }
     if (ox1 > ox0) house = {ox0: ox0, ox1: ox1, oz0: oz0, oz1: oz1, ix0: ox0 + thick, ix1: ox1 - thick, iz0: oz0 + thick, iz1: oz1 - thick, ceil: ceil};
   }, undefined, function(e){ console.error('room.fbx 로드 실패', e); });
 }
@@ -1856,14 +1860,6 @@ function loop(){
   var eyeLift = player.userData.rig.position.y * fpW;   // 앉아 있으면 눈높이도 올라가요
   var cp = Math.cos(pitch), cdx3 = Math.sin(yaw)*cp, cdy3 = Math.sin(pitch), cdz3 = Math.cos(yaw)*cp;
   camera.position.set(tx + cdx3*camD, camLook + .2 + eyeLift + cdy3*camD, tz + cdz3*camD);
-  if (house){   // 집 안에 들어오면 천장을 숨기고, 카메라가 벽 밖으로 나가지 않게
-    var hpx = player.position.x, hpz = player.position.z;
-    if (house.ceil) house.ceil.visible = !(hpx > house.ox0 && hpx < house.ox1 && hpz > house.oz0 && hpz < house.oz1);
-    if (hpx > house.ix0 && hpx < house.ix1 && hpz > house.iz0 && hpz < house.iz1){
-      camera.position.x = Math.max(house.ix0 + .3, Math.min(house.ix1 - .3, camera.position.x));
-      camera.position.z = Math.max(house.iz0 + .3, Math.min(house.iz1 - .3, camera.position.z));
-    }
-  }
   if (roomBounds.hx){   // 건물 안에서는 카메라가 벽 밖으로 나가지 않게
     camera.position.x = Math.max(-roomBounds.cx, Math.min(roomBounds.cx, camera.position.x));
     camera.position.z = Math.max(-roomBounds.cz, Math.min(roomBounds.cz, camera.position.z));

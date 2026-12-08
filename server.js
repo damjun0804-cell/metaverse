@@ -28,8 +28,18 @@ const ROOMS = [
 const counts = {};
 ROOMS.forEach((r) => (counts[r.id] = 0));
 
-// 눈덩이 반지름: 굴린 거리가 늘수록 커지고 3.0에 가까워져요
-const ballR = (dist) => 0.5 + 2.5 * (1 - Math.exp(-dist / 250));
+// 눈덩이 반지름: 굴린 거리에 비례해서 계속 커져요 (최대 크기 제한 없음)
+const ballR = (dist) => 0.5 + dist / 100;
+
+// ---- 언덕에 내려놓은 눈덩이 / 눈사람 ----
+// 눈덩이를 내려놓으면 그 자리에 놓이고, 내 눈사람 근처에서 내려놓으면 위로 쌓여요 (큰 것이 아래, 작은 것이 위)
+const SNOW_MAX = 80;   // 언덕 전체에 둘 수 있는 눈사람(눈덩이 더미) 수. 넘으면 가장 오래된 것부터 사라져요
+const STACK_MAX = 8;   // 한 눈사람에 쌓을 수 있는 눈덩이 수
+const SNOW_NAME_MAX = 12;
+const snowmen = new Map(); // id -> { id, owner, oname, x, z, a, b:[반지름 큰 순], name, t, dirty }
+const snowGone = new Set(); // 저장소에서 지울 id
+let snowDbOn = true;
+const snowPub = (s, key) => ({ id: s.id, x: +s.x.toFixed(2), z: +s.z.toFixed(2), a: +s.a.toFixed(2), b: s.b.map((r) => Math.round(r * 100)), n: s.name, o: s.oname, m: s.owner === key ? 1 : 0 });
 
 // ---- 저장되는 데이터 (서버 메모리에 두고 주기적으로 Supabase에 반영) ----
 const recs = new Map(); // 로그인 확인된 사람의 눈덩이 기록: uid -> { name, dist, dirty }
@@ -65,6 +75,35 @@ async function flushRecs() {
   } catch (e) {
     console.error("눈덩이 기록 저장 실패:", e.message || e);
     rows.forEach((x) => { const e2 = recs.get(x.uid); if (e2) e2.dirty = true; }); // 다음에 다시 시도
+  }
+}
+async function loadSnow() {
+  if (!db) return;
+  try {
+    const r = await db.from("snowmen").select("id,owner,owner_name,x,z,a,balls,name,created_at").order("created_at", { ascending: true }).limit(SNOW_MAX);
+    if (r.error) throw r.error;
+    (r.data || []).forEach((e) => {
+      if (!Array.isArray(e.balls) || !e.balls.length) return;
+      snowmen.set(e.id, { id: e.id, owner: e.owner, oname: e.owner_name || "", x: e.x, z: e.z, a: e.a, b: e.balls.map(Number).sort((p, q) => q - p).slice(0, STACK_MAX), name: e.name || "", t: Date.parse(e.created_at) || Date.now(), dirty: false });
+    });
+    console.log("눈사람 " + snowmen.size + "개 불러옴");
+  } catch (e) {
+    snowDbOn = false;
+    console.warn("눈사람 저장소를 쓸 수 없어요 (서버를 다시 켜면 눈사람이 사라져요). Supabase에 snowmen 테이블을 만들어 주세요:", e.message || e);
+  }
+}
+async function flushSnow() {
+  if (!db || !snowDbOn) return;
+  const rows = [];
+  snowmen.forEach((s) => { if (s.dirty) { s.dirty = false; rows.push({ id: s.id, owner: s.owner, owner_name: s.oname, x: s.x, z: s.z, a: s.a, balls: s.b, name: s.name }); } });
+  const gone = [...snowGone]; snowGone.clear();
+  try {
+    if (rows.length) { const r = await db.from("snowmen").upsert(rows, { onConflict: "id" }); if (r.error) throw r.error; }
+    if (gone.length) { const r = await db.from("snowmen").delete().in("id", gone); if (r.error) throw r.error; }
+  } catch (e) {
+    console.error("눈사람 저장 실패:", e.message || e);
+    rows.forEach((x) => { const s = snowmen.get(x.id); if (s) s.dirty = true; });
+    gone.forEach((id) => snowGone.add(id));
   }
 }
 async function flushChat() {
@@ -111,6 +150,11 @@ class GameRoom extends Room {
   autoDispose = false;
 
   top() { return topList(this.board.values()); } // [이름, 반지름*100] 상위 5명
+  keyOf(p) { return p.uid || p.id; } // 눈사람 주인 구분: 로그인한 사람은 계정, 아니면 접속 ID
+  sendSnow(type, s) { // 받는 사람마다 "내 것인지"가 달라서 한 명씩 보내요
+    this.clients.forEach((c) => { const q = this.players.get(c.sessionId); if (q && q.ready) c.send(type, snowPub(s, this.keyOf(q))); });
+  }
+  allSnow(p) { return [...snowmen.values()].map((s) => snowPub(s, this.keyOf(p))); }
   note(p) {
     const R = ballR(p.dist);
     if (p.uid) { // 로그인 확인된 사람: 저장 대상
@@ -134,7 +178,7 @@ class GameRoom extends Room {
       if (!p || p.ready) return;
       p.ready = true;
       const others = [...this.players.values()].filter((q) => q.ready && q.id !== p.id).map(pub);
-      client.send("init", { id: p.id, me: pub(p), room: this.roomName, players: others, rank: this.roomName === "hill" ? this.top() : undefined, chat: (chatCache[this.roomName] || []).slice() });
+      client.send("init", { id: p.id, me: pub(p), room: this.roomName, players: others, rank: this.roomName === "hill" ? this.top() : undefined, snow: this.roomName === "hill" ? this.allSnow(p) : undefined, chat: (chatCache[this.roomName] || []).slice() });
       this.broadcast("join", pub(p), { except: client });
     });
 
@@ -154,9 +198,9 @@ class GameRoom extends Room {
             const q = await db.from("snow_records").select("name,dist").eq("uid", uid).maybeSingle();
             if (q.data) recs.set(uid, { name: q.data.name, dist: q.data.dist, dirty: false });
           }
-          const e = recs.get(uid);
-          if (e) p.dist = Math.max(p.dist, e.dist);
-          client.send("balls", [p.i, Math.round(ballR(p.dist) * 100)]); // 내 이어진 눈덩이 크기를 알려줘요
+          // (기록은 최고 기록으로만 남아요. 눈덩이는 내려놓을 수 있게 되어서 접속할 때마다 작게 새로 시작해요)
+          client.send("balls", [p.i, Math.round(ballR(p.dist) * 100)]);
+          client.send("snowall", this.allSnow(p)); // 로그인 확인 후에야 "내 눈사람"이 정해져요
           if (p.rolling) { p.dirtyBall = true; this.note(p); }
         }
       } catch (e) { console.error("로그인 확인 실패:", e.message || e); }
@@ -209,10 +253,70 @@ class GameRoom extends Room {
     this.onMessage("roll", (client, m) => {
       const p = this.players.get(client.sessionId);
       if (!p || !p.ready || this.roomName !== "hill") return;
-      p.rolling = !!(m && m.on);
+      const on = !!(m && m.on);
+      if (on && !p.rolling) p.dist = 0; // 새 눈덩이는 작게 시작
+      if (!on && p.rolling) this.note(p); // 취소해도 최고 기록은 남겨요
+      p.rolling = on;
       p.dirtyBall = true;
       this.broadcast("roll", { i: p.i, on: p.rolling, b: p.rolling ? +ballR(p.dist).toFixed(2) : 0 });
       if (p.rolling) this.note(p);
+    });
+
+    // 언덕: 눈덩이 내려놓기 → 그 자리에 놓이고, 내 눈사람 근처라면 위로 쌓여요
+    this.onMessage("drop", (client) => {
+      const p = this.players.get(client.sessionId);
+      if (!p || !p.ready || this.roomName !== "hill" || !p.rolling) return;
+      const now = Date.now();
+      if (now - (p.lastDrop || 0) < 400) return;
+      p.lastDrop = now;
+      this.note(p); // 마지막 크기까지 기록
+      const R = +ballR(p.dist).toFixed(2), key = this.keyOf(p);
+      // 굴리던 눈덩이가 있던 자리(캐릭터 앞)
+      let dx = p.x + Math.sin(p.r) * (R + 0.8), dz = p.z + Math.cos(p.r) * (R + 0.8);
+      const lim = Math.max(0, 94 - R), dd = Math.hypot(dx, dz); // 땅 밖으로 나가지 않게
+      if (dd > lim && dd > 0) { dx *= lim / dd; dz *= lim / dd; }
+      // 가까이 있는 "내" 눈사람에 쌓기
+      let tgt = null, best = Infinity;
+      snowmen.forEach((s) => {
+        if (s.owner !== key || s.b.length >= STACK_MAX) return;
+        const d = Math.hypot(dx - s.x, dz - s.z);
+        if (d < s.b[0] + R + 2 && d < best) { best = d; tgt = s; }
+      });
+      p.rolling = false; p.dist = 0; p.dirtyBall = false;
+      this.broadcast("roll", { i: p.i, on: false, b: 0 });
+      client.send("balls", [p.i, Math.round(ballR(0) * 100)]);
+      if (tgt) {
+        tgt.b.push(R); tgt.b.sort((a, b) => b - a); tgt.dirty = true; // 작은 것이 위로 가도록 큰 순서로 정렬
+        this.sendSnow("snow", tgt);
+      } else {
+        const id = now.toString(36) + Math.random().toString(36).slice(2, 6);
+        const s = { id, owner: key, oname: p.n, x: dx, z: dz, a: p.r + Math.PI, b: [R], name: "", t: now, dirty: true }; // 얼굴은 내려놓은 사람 쪽을 봐요
+        snowmen.set(id, s);
+        this.sendSnow("snow", s);
+        if (snowmen.size > SNOW_MAX) { // 너무 많으면 가장 오래된 것부터 치워요
+          let old = null; snowmen.forEach((q) => { if (q.id !== id && (!old || q.t < old.t)) old = q; });
+          if (old) { snowmen.delete(old.id); snowGone.add(old.id); this.broadcast("snowdel", { id: old.id }); }
+        }
+      }
+    });
+    // 눈사람 이름 짓기 (주인만, 눈덩이 2개 이상일 때)
+    this.onMessage("snowname", (client, m) => {
+      const p = this.players.get(client.sessionId);
+      if (!p || !p.ready || this.roomName !== "hill" || !m) return;
+      const s = snowmen.get(String(m.id));
+      if (!s || s.owner !== this.keyOf(p) || s.b.length < 2) return;
+      s.name = String(m.n || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, SNOW_NAME_MAX);
+      s.dirty = true;
+      this.sendSnow("snow", s);
+    });
+    // 내 눈사람 치우기
+    this.onMessage("snowrm", (client, m) => {
+      const p = this.players.get(client.sessionId);
+      if (!p || !p.ready || this.roomName !== "hill" || !m) return;
+      const s = snowmen.get(String(m.id));
+      if (!s || s.owner !== this.keyOf(p)) return;
+      snowmen.delete(s.id); snowGone.add(s.id);
+      this.broadcast("snowdel", { id: s.id });
     });
 
     // 카페: 의자에 앉기 / 일어나기 (한 의자에는 한 명만)
@@ -316,7 +420,9 @@ process.on("uncaughtException", (e) => console.error("예상치 못한 오류:",
 const PORT = process.env.PORT || 2567;
 gameServer.listen(PORT).then(async () => {
   await loadPersisted();
+  await loadSnow();
   setInterval(flushRecs, 10000);
+  setInterval(flushSnow, 10000);
   setInterval(flushChat, 5000);
   try {
     for (const r of ROOMS) await matchMaker.createRoom(r.id, {});
@@ -332,7 +438,7 @@ let closing = false;
 async function shutdown() {
   if (closing) return; closing = true;
   console.log("종료 준비: 저장 중...");
-  await Promise.race([Promise.all([flushRecs(), flushChat()]), new Promise((r) => setTimeout(r, 4000))]);
+  await Promise.race([Promise.all([flushRecs(), flushChat(), flushSnow()]), new Promise((r) => setTimeout(r, 4000))]);
   process.exit(0);
 }
 process.on("SIGTERM", shutdown);

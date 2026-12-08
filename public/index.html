@@ -783,7 +783,7 @@ function zoomBy(f){   // f > 1: 멀어지기, f < 1: 가까워지기
   zoomT = Math.min(Math.max(ZMAX, rolling ? myR * 5 : 0), zoomT * f);   // 눈덩이가 아주 커지면 더 멀리 볼 수 있어요
   if (zoomT < 1.4) zoomT = 0;   // 가장 가까이 오면 1인칭
 }
-function minPitch(d){ var t = Math.max(0, Math.min(1, (5 - d) / 3.5)); return .15 - 1.35 * t; }   // 가까울수록 위를 볼 수 있어요
+function minPitch(d){ return -1.2; }   // 3인칭·1인칭 모두 위를 올려다볼 수 있어요 (드래그를 아래로 내리면 위를 봐요)
 canvas.addEventListener('pointerdown', function(e){
   pts[e.pointerId] = {x: e.clientX, y: e.clientY}; canvas.setPointerCapture(e.pointerId); $('panel').style.display='none';
   var n = nPts();
@@ -1865,8 +1865,11 @@ function loop(){
     camera.position.z = Math.max(-roomBounds.cz, Math.min(roomBounds.cz, camera.position.z));
     camera.position.y = Math.min(camera.position.y, roomBounds.cy);
   }
+  var rawCamY = camera.position.y;
   camera.position.y = Math.max(camera.position.y, .3);
-  if (camD >= .5) camera.lookAt(tx, camLook + .2 + eyeLift, tz);
+  if (camD >= .5 && camera.position.y > rawCamY + .001){   // 3인칭에서 카메라가 땅에 닿아도 올려다보는 각도는 그대로 (하늘·천장이 보여요)
+    camera.lookAt(camera.position.x - cdx3*camD, camera.position.y - cdy3*camD, camera.position.z - cdz3*camD);
+  } else if (camD >= .5) camera.lookAt(tx, camLook + .2 + eyeLift, tz);
   else camera.lookAt(camera.position.x - cdx3*.5, camera.position.y - cdy3*.5, camera.position.z - cdz3*.5);
   var p = sg.attributes.position.array;
   for (var i=0;i<N;i++){ p[i*3+1] -= dt*1.6; if (p[i*3+1]<0) p[i*3+1]=20; }

@@ -1705,7 +1705,7 @@ function standUp(){
 // ---- 눈덩이 랭킹 ----
 function updateRank(list){
   var el = $('rank'); el.innerHTML = '';
-  el.appendChild(h('div', 'rt', '⛄ 눈덩이 랭킹'));
+  el.appendChild(h('div', 'rt', '⛄ 눈덩이 랭킹\n눈사람은 최대 200개이며 오래된 순서로 사라질 수 있습니다.'));
   if (!list || !list.length) el.appendChild(h('div', 'rl', '아직 기록이 없어요'));
   else list.forEach(function(e, i){ el.appendChild(h('div', 'rl' + (e[0] === myName ? ' me' : ''), (i + 1) + '. ' + e[0] + '  ' + (e[1] / 50).toFixed(1) + 'm')); });
   var me = h('div', 'rl me', '내 눈덩이 ' + (myR * 2).toFixed(1) + 'm'); me.id = 'rankMe'; el.appendChild(me);

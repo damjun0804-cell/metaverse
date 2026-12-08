@@ -815,7 +815,7 @@ addEventListener('resize', resize); resize();
 
 // ---- UI: 채팅 / 토스트 / 방 이동 ----
 function toast(t, ms){ var el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function(){ el.style.display='none'; }, ms || 3000); }
-function showNote(t, ms){ var el = $('note'); el.textContent = t; el.style.display = 'block'; el.style.whiteSpace = 'pre-line'; clearTimeout(showNote.t); showNote.t = setTimeout(function(){ el.style.display = 'none'; }, ms || 2000); }   // 다른 알림에 덮어쓰이지 않는 전용 알림창
+function showNote(t, ms){ var el = $('note'); el.textContent = t; el.style.display = 'block'; el.style.whiteSpace = 'pre-line'; clearTimeout(showNote.t); showNote.t = setTimeout(function(){ el.style.display = 'none'; }, ms || 10000); }   // 다른 알림에 덮어쓰이지 않는 전용 알림창
 function addLog(text, sys){
   var d = document.createElement('div'); d.textContent = text; if (sys) d.className = 'sys';
   var log = $('log'); log.appendChild(d);

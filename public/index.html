@@ -955,7 +955,7 @@ function enter(id){
       d.players.forEach(addOther); updateHud();
       chatHist = []; (d.chat || []).forEach(function(c){ chatHist.push({n: c[0], t: c[1], ts: c[2]}); });   // 서버에 저장된 지난 채팅
       chatHist.slice(-4).forEach(function(c){ addLog(c.n + ': ' + c.t, true); });
-      myIdx = d.me.i; if (curId === 'hill'){ updateRank(d.rank || []); (d.snow || []).forEach(upsertSnow); }
+      myIdx = d.me.i; if (curId === 'hill'){ updateRank(d.rank || []); (d.snow || []).forEach(upsertSnow); toast('눈사람은 언덕 전체에 200개까지 저장되며 오래된 눈사람은 녹아 없어질 수 있습니다', 2000); }
       addLog(THEMES[id].name + '에 입장했어요', true);
     });
     r.onMessage('join', function(p){ if (room!==r) return; addOther(p); updateHud(); addLog(p.n + '님이 입장했어요', true); });

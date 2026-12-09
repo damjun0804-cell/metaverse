@@ -149,6 +149,7 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSCurve.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 (function(){
 var touch = matchMedia('(pointer:coarse)').matches;
@@ -262,6 +263,7 @@ function buildRoom(id){
 function buildPlaza(leafM){
   buildGiantTree(leafM);
   loadDoasroom();
+  loadGlassTree();
   for (var i = 0; i < 30; i++){ var a = i / 30 * Math.PI * 2 + .15; lamp(Math.cos(a) * 75, Math.sin(a) * 75); }
 }
 
@@ -320,6 +322,63 @@ function loadDoasroom(){
     }
     if (ox1 > ox0) house = {ox0: ox0, ox1: ox1, oz0: oz0, oz1: oz1, ix0: ox0 + thick, ix1: ox1 - thick, iz0: oz0 + thick, iz1: oz1 - thick, ceil: ceil};
   }, undefined, function(e){ console.error('room.fbx 로드 실패', e); });
+}
+
+// ---- 유리 트리 넣기 (파일은 public/tree_small_web.glb) ----
+var GLASS_URL = 'tree_small_web.glb';
+var GLASS_POS = {x: -20, z: -12};   // 놓을 자리 (큰 트리 왼쪽. 큰 트리는 0,-12 / 집은 36,-12)
+var GLASS_H = 6;                     // 트리 키(칸, 1칸 = 1m). 크기는 이 키에 맞춰 자동으로 맞춰요
+var GLASS_OPACITY = .62;             // 유리 투명도 (1 = 불투명, 낮을수록 더 비쳐요)
+var glassEnv = null;                 // 유리에 비칠 하늘 그림 (한 번만 만들어요)
+function makeGlassEnv(){
+  var c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  var x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 128);
+  gr.addColorStop(0, '#ffffff'); gr.addColorStop(.48, '#cfe3ff'); gr.addColorStop(.52, '#5a6675'); gr.addColorStop(1, '#20262e');
+  x.fillStyle = gr; x.fillRect(0, 0, 256, 128);
+  x.fillStyle = '#ffffff'; x.fillRect(40, 22, 28, 16); x.fillRect(150, 26, 40, 12);   // 유리에 반짝임이 생기도록 밝은 점
+  var t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping;
+  var pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(t).texture;
+  t.dispose(); pm.dispose();
+  return env;
+}
+function loadGlassTree(){
+  if (!THREE.GLTFLoader){ console.error('GLTFLoader 로드 실패'); return; }
+  var room = curId;
+  if (!glassEnv){ try { glassEnv = makeGlassEnv(); } catch(e){ console.error('유리 반사 그림 실패', e); } }
+  new THREE.GLTFLoader().load(GLASS_URL, function(gltf){
+    if (curId !== room || !giant) return;                // 로딩 중 다른 방으로 이동했으면 버려요
+    var obj = gltf.scene, drop = [];
+    obj.traverse(function(o){
+      if (o.isLight) drop.push(o);                       // 파일 안 라이트는 빼고 사이트 조명만 써요
+      if (o.isMesh && o.material){
+        var old = o.material;
+        // three r128의 transmission은 '거의 투명'으로만 그려져서 유리가 안 보여요 → 반투명 유리 재질로 바꿔요
+        var m = new THREE.MeshPhysicalMaterial({
+          color: old.color ? old.color.clone() : new THREE.Color(0xffffff),
+          metalness: 0, roughness: .05,
+          clearcoat: 1, clearcoatRoughness: 0,
+          transparent: true, opacity: GLASS_OPACITY, depthWrite: false,
+          side: THREE.DoubleSide
+        });
+        if (glassEnv){ m.envMap = glassEnv; m.envMapIntensity = 1.4; }
+        if (/star/i.test(old.name || '') || /star/i.test(o.name || '')){   // 별은 노랗게 은은히 빛나게
+          m.emissive = m.color.clone(); m.emissiveIntensity = .35; m.opacity = .9;
+        }
+        o.material = m; o.renderOrder = 2;
+        o.frustumCulled = false;
+        old.dispose();
+      }
+    });
+    drop.forEach(function(l){ if (l.parent) l.parent.remove(l); });
+    var box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+    var g = new THREE.Group(); g.add(obj);
+    obj.position.set(-ctr.x, -box.min.y, -ctr.z);        // 가운데 정렬 + 바닥에 붙이기
+    g.scale.setScalar(GLASS_H / size.y); g.position.set(GLASS_POS.x, 0, GLASS_POS.z);
+    g.userData.keep = true; world.add(g);
+    g.updateMatrixWorld(true);
+    var b = new THREE.Box3().setFromObject(g);           // 캐릭터가 트리를 통과하지 않게 막아요
+    rectCols.push({x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z, m: HOUSE_MARGIN});
+  }, undefined, function(e){ console.error('유리 트리 로드 실패', e); });
 }
 
 // ---------- 2. 우체통 ----------

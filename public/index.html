@@ -66,6 +66,12 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 .paperbig .meta button{font:inherit;font-size:12px;border:0;background:transparent;color:inherit;text-decoration:underline;cursor:pointer}
 .paperbig .txt{white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.5}
 .paperbig img{max-width:100%;border-radius:6px}
+.paperbig .likebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}
+.paperbig .likebar button{font:inherit;font-size:14px;border:1px solid currentColor;background:rgba(255,255,255,.25);color:inherit;border-radius:999px;padding:4px 12px;cursor:pointer}
+.paperbig .likebar button.on{background:rgba(255,255,255,.6);font-weight:700}
+.paperbig .likebar button:disabled{opacity:.5;cursor:default}
+.paperbig .likers{font-size:13px;line-height:1.6;word-break:break-word;max-height:120px;overflow-y:auto;background:rgba(255,255,255,.3);border-radius:8px;padding:8px 10px}
+.paperbig .likers b{display:block;font-size:12px;margin-bottom:2px;opacity:.8}
 .orn.dim{opacity:.4}
 #rollBtn{position:fixed;right:14px;bottom:calc(152px + env(safe-area-inset-bottom,0px));background:var(--accent);color:#fff;font-size:15px;padding:12px 16px;z-index:4}
 #nameBtn{position:fixed;right:14px;bottom:calc(204px + env(safe-area-inset-bottom,0px));background:var(--accent);color:#fff;font-size:15px;padding:12px 16px;z-index:4}
@@ -1293,6 +1299,42 @@ async function loadPosts(){
   var r = await sb.from('tree_posts').select('id,author_id,author_name,ornament,x,y,body,photo_path,created_at', {count: 'exact'}).order('created_at', {ascending: true}).limit(400);
   if (r.error) throw r.error;
   lastPostCount = r.count; posts = r.data || []; update3DOrn();
+  await loadLikes();
+}
+// ---- 하트(좋아요) ----
+var likes = [], likesBy = {};
+async function loadLikes(){
+  try {
+    var all = [];
+    for (var from = 0; from < 10000; from += 1000){   // 1000개씩 나눠서 가져오기
+      var r = await sb.from('tree_post_likes').select('post_id,user_id,user_name,created_at').order('created_at', {ascending: true}).range(from, from + 999);
+      if (r.error) throw r.error;
+      all = all.concat(r.data || []);
+      if (!r.data || r.data.length < 1000) break;
+    }
+    likes = all;
+  } catch(e){ likes = []; }   // 좋아요 표가 아직 없어도 쪽지는 정상 표시
+  likesBy = {};
+  likes.forEach(function(l){ (likesBy[l.post_id] = likesBy[l.post_id] || []).push(l); });
+}
+function likeList(pid){ return likesBy[pid] || []; }
+function iLiked(pid){ return likeList(pid).some(function(l){ return l.user_id === uid; }); }
+async function toggleLike(p){
+  var was = iLiked(p.id);
+  if (was){
+    likesBy[p.id] = likeList(p.id).filter(function(l){ return l.user_id !== uid; });
+  } else {
+    (likesBy[p.id] = likeList(p.id)).push({post_id: p.id, user_id: uid, user_name: myName || '손님', created_at: new Date().toISOString()});
+  }
+  renderTree();   // 먼저 화면에 반영
+  try {
+    var r = was
+      ? await sb.from('tree_post_likes').delete().eq('post_id', p.id).eq('user_id', uid)
+      : await sb.from('tree_post_likes').insert({post_id: p.id, user_id: uid, user_name: myName || '손님'});
+    if (r.error && !(r.error.code === '23505')) throw r.error;   // 이미 눌렀던 경우(중복)는 무시
+  } catch(e){
+    cloudErr(e); await loadLikes(); renderTree();   // 실패하면 서버 상태로 되돌림
+  }
 }
 var lastPostCount = -1;
 async function checkPosts(){
@@ -1400,6 +1442,19 @@ function detailCard(p){
   var cl = h('button', '', '닫기'); cl.addEventListener('click', function(){ tp.sel = null; renderTree(); });
   acts.appendChild(document.createTextNode(' ')); acts.appendChild(cl);
   meta.appendChild(acts); card.appendChild(meta); card.appendChild(h('div', 'txt', p.body)); attachPhoto(card, p.photo_path);
+  // 하트 버튼 + 누른 사람 목록
+  var ll = likeList(p.id), on = iLiked(p.id), bar = h('div', 'likebar');
+  var lk = h('button', on ? 'on' : '', on ? '♥ 좋아요 취소' : '♡ 좋아요');   // 하트 버튼: 누르면 좋아요/취소
+  lk.addEventListener('click', function(){ toggleLike(p); });
+  var cnt = h('button', '', '좋아요 ' + ll.length + '개 ' + (tp.likeOpen === p.id ? '▴' : '▾'));   // 개수 버튼: 누르면 누른 사람 목록
+  cnt.disabled = !ll.length;
+  cnt.addEventListener('click', function(){ tp.likeOpen = (tp.likeOpen === p.id ? null : p.id); renderTree(); });
+  bar.appendChild(lk); bar.appendChild(cnt); card.appendChild(bar);
+  if (ll.length && tp.likeOpen === p.id){
+    var box = h('div', 'likers'); box.appendChild(h('b', '', '♥ 좋아요 누른 사람 (' + ll.length + ')'));
+    box.appendChild(document.createTextNode(ll.map(function(l){ return l.user_name; }).join(', ')));
+    card.appendChild(box);
+  }
   return card;
 }
 function renderTree(){
@@ -1421,7 +1476,7 @@ function renderTree(){
   posts.slice().reverse().forEach(function(p){
     var st = PAPERS[p.ornament] || PAPERS[0], c = h('button', 'pcard' + (tp.sel === p.id ? ' sel' : ''));
     c.style.background = st.bg; c.style.color = st.fg;
-    c.appendChild(h('div', 'pt', preview(p.body))); c.appendChild(h('div', 'pa', (p.photo_path ? '📷 ' : '') + '- ' + p.author_name));
+    c.appendChild(h('div', 'pt', preview(p.body))); c.appendChild(h('div', 'pa', (p.photo_path ? '📷 ' : '') + '- ' + p.author_name + (likeList(p.id).length ? '  ♥ ' + likeList(p.id).length : '')));
     c.addEventListener('click', function(){ tp.sel = p.id; renderTree(); $('tm').querySelector('.mbox').scrollTop = 0; });
     grid.appendChild(c);
   });

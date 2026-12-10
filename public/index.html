@@ -1062,7 +1062,7 @@ var SB_URL = 'https://kczfdmfazhuuxrtceyxg.supabase.co';
 var SB_KEY = 'sb_publishable_K4W0EhqWiuhJSD638m-oHQ_iIRwx1jW'; // 공개용 키 (웹페이지에 넣어도 안전)
 var TREE_ROOM = 'plaza';              // 큰 트리가 서 있는 방 (바꾸려면 방 id로: plaza/post/hill/cafe/secret)
 var TREE_POS = {x: 0, z: -12}, TREE_R = 10.6, MAX_POSTS = 20;
-var sb = null, uid = null, cloudP = null, lastSend = 0, posts = [], pollOn = false, lastN = 0;
+var sb = null, uid = null, isAdmin = false, cloudP = null, lastSend = 0, posts = [], pollOn = false, lastN = 0;
 var PAPERS = [
   {n: '노랑 메모지',     bg: '#fff3a6', fg: '#3a2a1a'},
   {n: '분홍 편지지',     bg: '#ffd9e2', fg: '#4a2a33'},
@@ -1269,6 +1269,10 @@ function cloud(){
     uid = s.user.id;
     var up = await sb.from('profiles').upsert({id: uid, nickname: myName || '손님', updated_at: new Date().toISOString()});
     if (up.error) throw up.error;
+    try {   // 관리자인지 확인 (admins 표에 내 uid가 있으면 관리자). 실패해도 일반 유저로 계속 진행
+      var ad = await sb.from('admins').select('user_id').eq('user_id', uid).maybeSingle();
+      isAdmin = !!(ad && ad.data);
+    } catch(e){ isAdmin = false; }
     return true;
   })().catch(function(e){ cloudP = null; throw e; });
   return cloudP;
@@ -1381,13 +1385,14 @@ function detailCard(p){
   card.style.background = st.bg; card.style.color = st.fg;
   var meta = h('div', 'meta'); meta.appendChild(h('span', '', p.author_name + ' · ' + fmt(p.created_at)));
   var acts = h('span', '');
-  if (p.author_id === uid){
+  if (p.author_id === uid || isAdmin){   // 내 쪽지이거나, 관리자면 삭제 가능
     acts.appendChild(delButton(async function(){
       var d = await sb.from('tree_posts').delete().eq('id', p.id); if (d.error) throw d.error;
       if (p.photo_path) sb.storage.from('photos').remove([p.photo_path, p.photo_path.replace(/\.jpg$/, '_t.jpg')]);
       tp.sel = null; await loadPosts(); renderTree();
     }));
-  } else {
+  }
+  if (p.author_id !== uid){   // 남의 쪽지에는 편지 보내기 (관리자도 동일)
     var lb = h('button', '', '💌 편지 보내기');
     lb.addEventListener('click', function(){ openLetters('write', {id: p.author_id, name: p.author_name}); });
     acts.appendChild(lb);

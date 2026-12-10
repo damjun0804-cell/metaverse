@@ -108,10 +108,59 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 .empty{text-align:center;opacity:.7;font-size:13px;padding:14px}
 #flSearch{font-size:16px;padding:10px;border-radius:10px;border:1px solid rgba(128,128,128,.4);background:transparent;color:var(--fg)}
 #flList{display:flex;flex-wrap:wrap;gap:8px}
+#intro{position:fixed;inset:0;z-index:60;background:#f4f3ef;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:12px;touch-action:pan-y pinch-zoom}
+#introImg{width:min(100%,calc((100vh - 100px) * 16 / 9));aspect-ratio:16/9;object-fit:contain;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.18);cursor:pointer;user-select:none}
+#introNav{display:flex;align-items:center;gap:16px;color:#333}
+#introNav button{font:inherit;font-size:15px;padding:10px 18px;border:0;border-radius:999px;background:#c9594b;color:#fff;cursor:pointer}
+#introNav button:disabled{opacity:.35;cursor:default}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="intro">
+  <img id="introImg" src="intro/1.jpg" alt="" draggable="false">
+  <div id="introNav"><button id="introPrev" type="button">◀ 이전</button><span id="introPage"></span><button id="introNext" type="button">다음 ▶</button></div>
+</div>
+<script>
+// 시작 이야기: intro/1.jpg ~ 7.jpg 를 모두 넘기면 캐릭터 이름 짓기 화면이 나와요
+(function(){
+  var TOTAL = 7, page = 1, startX = null, swiped = false;
+  var box = document.getElementById('intro'), img = document.getElementById('introImg');
+  var prev = document.getElementById('introPrev'), next = document.getElementById('introNext');
+  for (var i = 2; i <= TOTAL; i++) new Image().src = 'intro/' + i + '.jpg';
+  function show(){
+    img.src = 'intro/' + page + '.jpg'; img.alt = '이야기 ' + page + '쪽';
+    document.getElementById('introPage').textContent = page + ' / ' + TOTAL;
+    prev.disabled = page === 1;
+    next.textContent = page === TOTAL ? '이름 짓기 ▶' : '다음 ▶';
+  }
+  function move(d){
+    if (page + d > TOTAL){
+      box.style.display = 'none'; removeEventListener('keydown', onKey, true);
+      document.getElementById('name').focus(); return;
+    }
+    page = Math.max(1, page + d); show();
+  }
+  function onKey(e){
+    if (e.key === 'Tab') return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.repeat) return;
+    if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') move(1);
+    else if (e.key === 'ArrowLeft') move(-1);
+  }
+  addEventListener('keydown', onKey, true);
+  prev.addEventListener('click', function(){ move(-1); });
+  next.addEventListener('click', function(){ move(1); });
+  img.addEventListener('click', function(){ if (!swiped) move(1); });
+  box.addEventListener('pointerdown', function(e){ startX = e.clientX; swiped = false; });
+  box.addEventListener('pointerup', function(e){
+    if (startX === null) return;
+    var dx = e.clientX - startX; startX = null;
+    if (Math.abs(dx) > 50){ swiped = true; move(dx < 0 ? 1 : -1); }
+  });
+  show();
+})();
+</script>
 <div id="hud" class="pill">접속 전</div>
 <button id="roomBtn" class="pill" style="display:none">🚪 방 이동</button>
 <button id="dressBtn" class="pill" style="display:none">✨ 꾸미기</button>

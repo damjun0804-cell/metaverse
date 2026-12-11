@@ -46,8 +46,8 @@ const snowmen = new Map(); // id -> { id, owner, oname, x, z, a, b:[반지름 �
 const snowGone = new Set(); // 저장소에서 지울 id
 let snowDbOn = true;
 // 눈사람 꾸미기: 각 항목은 "몇 번째 모양/색인지"만 숫자로 저장해요 (화면에서 그림으로 바꿔요)
-//  c 몸 색(8가지, 0=기본 흰색) / h 모자(0없음·1신사모자·2털모자·3왕관) / s 목도리(0없음·1~6 색) / u 단추 / a 나뭇가지 팔 / g 안경
-const DECO = { c: 8, h: 4, s: 7, u: 2, a: 2, g: 2 };
+//  c 몸 색(8가지, 0=기본 흰색) / h 모자(0없음·1신사모자·2털모자) / s 목도리(0없음·1~6 색) / u 단추 / a 나뭇가지 팔 / g (안 씀)
+const DECO = { c: 8, h: 3, s: 7, u: 2, a: 2, g: 1 };
 const defDeco = () => ({ c: 0, h: 0, s: 0, u: 0, a: 0, g: 0 });
 function cleanDeco(k) {
   const o = defDeco();
@@ -413,7 +413,10 @@ class GameRoom extends Room {
     let name = String((options && options.name) || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 12);
     if (!name) name = "손님" + Math.floor(Math.random() * 900 + 100);
     const sp = spawn(this.roomName);
+    const cid = String((options && options.cid) || "").slice(0, 40);
+    if (cid) this.players.forEach((q) => { if (q.cid === cid && q.hold) q.hold.reject(false); }); // 새로고침 전의 내 캐릭터(분신)를 바로 치워요
     this.players.set(client.sessionId, {
+      cid,
       id: client.sessionId,
       i: this.nextIdx++,
       x: sp.x, z: sp.z, y: 0,
@@ -430,10 +433,13 @@ class GameRoom extends Room {
     if (p && p.ready && !consented && !shuttingDown) {
       p.dirty = false;
       try {
-        await this.allowReconnection(client, RECONNECT_SEC);
+        const hold = this.allowReconnection(client, RECONNECT_SEC);
+        p.hold = hold;
+        await hold;
+        p.hold = null;
         p.resync = true; // 돌아오면 'ready'를 다시 받아 전체 상태를 새로 보내요
         return;
-      } catch (e) { /* 시간 안에 못 돌아왔어요 → 아래에서 정리 */ }
+      } catch (e) { p.hold = null; /* 시간 안에 못 돌아왔거나, 같은 탭이 새로 들어왔어요 → 아래에서 정리 */ }
     }
     if (p) this.board.delete(p.id); // 나간 손님의 임시 기록이 랭킹에 남지 않게
     this.players.delete(client.sessionId);

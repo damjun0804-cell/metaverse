@@ -79,6 +79,7 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 #rank .rt{font-weight:700;margin-bottom:4px}
 #rank .rl{line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #rank .me{color:var(--accent);font-weight:700}
+#rank .sep{border-top:1px solid rgba(128,128,128,.45);margin:6px 0 5px}
 .orn.sel{transform:translate(-50%,-50%) scale(1.5);z-index:2;filter:drop-shadow(0 0 4px gold)}
 #panel{z-index:5}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:20;padding:12px}
@@ -2008,7 +2009,8 @@ function updateRank(list){
   el.appendChild(h('div', 'rt', '⛄ 눈사람 랭킹'));
   if (!list || !list.length) el.appendChild(h('div', 'rl', '아직 눈사람이 없어요'));
   else list.forEach(function(e, i){ el.appendChild(h('div', 'rl' + (e[2] && e[2] === myName ? ' me' : ''), (i + 1) + '. ' + e[0] + '  ' + (e[1] / 50).toFixed(1) + 'm')); });
-  var best = mySnowBest(); if (best > 0) el.appendChild(h('div', 'rl me', '내 최고 눈사람 ' + best.toFixed(1) + 'm'));
+  el.appendChild(h('div', 'sep'));   // 랭킹과 내 기록을 나누는 줄
+  var best = mySnowBest(); if (best > 0) el.appendChild(h('div', 'rl', '내 최고 눈사람 ' + best.toFixed(1) + 'm'));
   var me = h('div', 'rl', '내 눈덩이 ' + (myR * 2).toFixed(1) + 'm'); me.id = 'rankMe'; el.appendChild(me);
 }
 function roomUI(){

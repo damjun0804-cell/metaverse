@@ -168,7 +168,7 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 <button id="treeNear" class="pill" style="display:none">🎄 크리스마스 트리 보기</button>
 <button id="rollBtn" class="pill" style="display:none">⛄ 눈 굴리기 시작</button>
 <div id="note"></div>
-<button id="nameBtn" class="pill" style="display:none">✏️ 눈사람 이름 짓기</button>
+<button id="nameBtn" class="pill" style="display:none">✏️ 눈사람 이름·꾸미기</button>
 <div id="rank" style="display:none"></div>
 <div id="panel"></div>
 <div id="log"></div>
@@ -1092,7 +1092,7 @@ function bindRoom(r){
     if (m.i === myIdx){ if (!m.on && rolling){ rolling = false; myR = .5; roomUI(); } return; }   // 내려놓기가 서버에서 처리되면 굴리기가 끝나요
     var o = others[idMap[m.i]]; if (o) o.bR = m.on ? m.b : 0;
   });
-  r.onMessage('snow', function(m){ if (room!==r) return; var prev = snowmen[m.id], n0 = prev ? prev.d.b.length : 0; upsertSnow(m); if (m.m && n0 < 2 && m.b.length >= 2) toast('눈사람이 완성됐어요! ⛄ 가까이 가면 이름을 지어 줄 수 있어요', 4000); });
+  r.onMessage('snow', function(m){ if (room!==r) return; var prev = snowmen[m.id], n0 = prev ? prev.d.b.length : 0; upsertSnow(m); if (m.m && n0 < 2 && m.b.length >= 2) toast('눈사람이 완성됐어요! ⛄ 가까이 가면 이름을 짓고 꾸밀 수 있어요', 4000); });
   r.onMessage('snowall', function(a){ if (room!==r) return; clearSnow(); (a || []).forEach(upsertSnow); });
   r.onMessage('snowdel', function(m){ if (room!==r) return; removeSnow(m.id); });
   r.onMessage('balls', function(a){
@@ -1784,6 +1784,48 @@ var snowmen = {}, snowCols = [], nameTarget = null, stackHint = false;
 var eyeGeo = new THREE.SphereGeometry(1, 10, 8), noseGeo = new THREE.ConeGeometry(1, 1, 10);
 var eyeMat = new THREE.MeshLambertMaterial({color: 0x111111}), noseMat = new THREE.MeshLambertMaterial({color: 0xff8a1f});
 function snowRadii(d){ return d.b.map(function(v){ return v / 100; }); }
+// 눈사람 꾸미기: 서버가 보내는 k = {c 몸색, h 모자, s 목도리, u 단추, a 팔, g 안경} (숫자는 아래 목록의 번호)
+var BODY_COLS = [0xffffff, 0xffd6e7, 0xcfe8ff, 0xd4f5dc, 0xfff3b8, 0xe3d4ff, 0xffd9b8, 0xb8c2cc];
+var SCARF_COLS = [0, 0xe53935, 0x1e88e5, 0x43a047, 0xfdd835, 0xec407a, 0x8e24aa];
+var HAT_NAMES = ['없음', '🎩 신사모자', '🧶 털모자', '👑 왕관'];
+var bodyMats = {};
+function bodyMat(c){ if (!c) return ballMat; return bodyMats[c] || (bodyMats[c] = (function(){ var m = ballMat.clone(); m.color.setHex(BODY_COLS[c]); return m; })()); }
+var cylU = new THREE.CylinderGeometry(1, 1, 1, 14), coneU = new THREE.ConeGeometry(1, 1, 6), boxU = new THREE.BoxGeometry(1, 1, 1);
+var tubeU = new THREE.TorusGeometry(1, .16, 8, 22), halfU = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+function snowDeco(g, k, r, ys){
+  var top = r.length - 1, rt = r[top], yt = ys[top], bi = Math.max(0, top - 1), rb = r[bi], yb = ys[bi], i;
+  function add(geo, mat, sx, sy, sz, x, y, z, rz){ var m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); if (rz) m.rotation.z = rz; g.add(m); return m; }
+  if (k.h === 1){   // 신사모자
+    add(cylU, cm(0x222222), rt * .75, rt * .06, rt * .75, 0, yt + rt * .9, 0);
+    add(cylU, cm(0x222222), rt * .45, rt * .7, rt * .45, 0, yt + rt * 1.25, 0);
+    add(cylU, cm(0xc62828), rt * .46, rt * .12, rt * .46, 0, yt + rt * 1.0, 0);
+  } else if (k.h === 2){   // 털모자
+    add(halfU, cm(0xe53935), rt * .9, rt * .9, rt * .9, 0, yt + rt * .45, 0);
+    add(cylU, cm(0xfafafa), rt * .93, rt * .16, rt * .93, 0, yt + rt * .45, 0);
+    add(eyeGeo, cm(0xfafafa), rt * .17, rt * .17, rt * .17, 0, yt + rt * 1.43, 0);
+  } else if (k.h === 3){   // 왕관
+    add(cylU, cm(0xffc107), rt * .5, rt * .3, rt * .5, 0, yt + rt * .98, 0);
+    for (i = 0; i < 5; i++){ var a = i / 5 * Math.PI * 2; add(coneU, cm(0xffc107), rt * .09, rt * .28, rt * .09, Math.sin(a) * rt * .46, yt + rt * 1.27, Math.cos(a) * rt * .46); }
+  }
+  if (k.s > 0 && SCARF_COLS[k.s]){   // 목도리: 머리 아래를 한 바퀴 + 앞으로 늘어진 끝자락
+    var sm = cm(SCARF_COLS[k.s]), ny = yt - rt * .72, ty = ny - rt * .34, dy = ty - yb;
+    var ring = add(tubeU, sm, rt * .74, rt * .74, rt * .74, 0, ny, 0); ring.rotation.x = Math.PI / 2;
+    add(boxU, sm, rt * .2, rt * .62, rt * .08, rt * .32, ty, Math.sqrt(Math.max(0, rb * rb - dy * dy)) + rt * .07);
+  }
+  if (k.u){   // 단추 3개 (머리 바로 아래 몸통 앞쪽)
+    [.35, 0, -.35].forEach(function(f){ var yy = f * rb; add(eyeGeo, cm(0x222222), rb * .075, rb * .075, rb * .075, 0, yb + yy, Math.sqrt(Math.max(0, rb * rb - yy * yy)) * .99); });
+  }
+  if (k.a){   // 나뭇가지 팔
+    [-1, 1].forEach(function(sx){
+      var phi = .65, len = rb * 1.1, sxp = sx * rb * .92, syp = yb + rb * .25;
+      add(cylU, cm(0x6d4c41), rb * .035, len, rb * .035, sxp + sx * Math.cos(phi) * len / 2, syp + Math.sin(phi) * len / 2, 0, -sx * (Math.PI / 2 - phi));
+    });
+  }
+  if (k.g){   // 안경
+    [-1, 1].forEach(function(sx){ add(tubeU, cm(0x222222), rt * .17, rt * .17, rt * .17, sx * rt * .3, yt + rt * .25, rt * .94); });
+    add(boxU, cm(0x222222), rt * .14, rt * .025, rt * .025, 0, yt + rt * .25, rt * .96);
+  }
+}
 function refreshSnowCols(){
   snowCols = []; for (var id in snowmen){ var d = snowmen[id].d; snowCols.push({x: d.x, z: d.z, r: d.b[0] / 100}); }
 }
@@ -1796,10 +1838,10 @@ function clearSnow(){ for (var id in snowmen) removeSnowObj(snowmen[id]); snowme
 function upsertSnow(d){
   if (curId !== 'hill') return;
   var old = snowmen[d.id]; if (old) removeSnowObj(old);
-  var g = new THREE.Group(), r = snowRadii(d), y = 0, ys = [], i;
+  var g = new THREE.Group(), r = snowRadii(d), y = 0, ys = [], i, kk = d.k || {c: 0, h: 0, s: 0, u: 0, a: 0, g: 0};
   for (i = 0; i < r.length; i++){   // 큰 눈덩이가 아래, 작은 눈덩이가 위. 살짝 겹쳐서 눈사람처럼 보여요
     y = i === 0 ? r[0] : ys[i-1] + r[i-1] + r[i] - r[i] * .25; ys.push(y);
-    var b = new THREE.Mesh(ballGeo, ballMat); b.position.y = y; b.scale.setScalar(r[i]); b.rotation.set(i * 1.3, i * 2.1, 0); g.add(b);
+    var b = new THREE.Mesh(ballGeo, bodyMat(kk.c)); b.position.y = y; b.scale.setScalar(r[i]); b.rotation.set(i * 1.3, i * 2.1, 0); g.add(b);
   }
   var top = r.length - 1, rt = r[top], H = ys[top] + rt;
   if (r.length >= 2){   // 눈덩이가 두 개 이상이면 눈과 코가 생겨요 (맨 위 눈덩이 앞쪽)
@@ -1809,6 +1851,7 @@ function upsertSnow(d){
     });
     var nose = new THREE.Mesh(noseGeo, noseMat); nose.scale.set(rt * .11, rt * .55, rt * .11); nose.rotation.x = Math.PI / 2;
     nose.position.set(0, ys[top] - rt * .02, rt * .92 + rt * .27); g.add(nose);
+    snowDeco(g, kk, r, ys);
   }
   if (d.n){
     var lb = textSprite(['⛄ ' + d.n], 30, 'rgba(0,0,0,.55)'); lb.position.y = H + .6 + lb.userData.h / 2; lb.userData.isLabel = true; g.add(lb);
@@ -1841,29 +1884,66 @@ function openSnowName(id){
   var sm = snowmen[id]; if (!sm || !room) return;
   var d = sm.d;
   if (!d.m){ toast('⛄ ' + (d.n || '이름 없는 눈사람') + ' · ' + (d.o || '누군가') + '님의 눈사람', 3000); return; }
-  if (d.b.length < 2){ toast('눈덩이를 하나 더 쌓으면 눈사람이 돼요! 이름도 지을 수 있어요 ⛄', 3500); return; }
+  if (d.b.length < 2){ toast('눈덩이를 하나 더 쌓으면 눈사람이 돼요! 이름도 짓고 꾸밀 수 있어요 ⛄', 3500); return; }
   keys = {}; uiOpen = true;
+  var work = {c: 0, h: 0, s: 0, u: 0, a: 0, g: 0}, kx; for (kx in work) if (d.k && d.k[kx]) work[kx] = d.k[kx];
+  var saved = false;
+  function preview(){ upsertSnow(Object.assign({}, d, {k: Object.assign({}, work)})); }   // 고르는 즉시 눈사람에 보여줘요
   var ov = document.createElement('div');
-  ov.style.cssText = 'position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;padding:8px';
   var box = document.createElement('div');
-  box.style.cssText = 'background:var(--panel);color:var(--fg);padding:22px;border-radius:16px;width:min(320px,88vw);display:flex;flex-direction:column;gap:12px;text-align:center';
-  var t = h('div', '', '⛄ 눈사람 이름 짓기'); t.style.cssText = 'font-size:18px;font-weight:600';
+  box.style.cssText = 'background:var(--panel);color:var(--fg);padding:16px;border-radius:16px;width:min(360px,94vw);max-height:78vh;overflow:auto;display:flex;flex-direction:column;gap:10px;text-align:center';
+  var t = h('div', '', '⛄ 눈사람 이름·꾸미기'); t.style.cssText = 'font-size:18px;font-weight:600';
   var inp = document.createElement('input'); inp.maxLength = 12; inp.placeholder = '이름 (최대 12자)'; inp.autocomplete = 'off'; inp.value = d.n || '';
   inp.style.cssText = 'font-size:16px;padding:10px;border-radius:10px;border:1px solid rgba(128,128,128,.5);background:transparent;color:var(--fg);text-align:center';
+  var line = 'border:2px solid rgba(128,128,128,.4)', on = 'border:2px solid var(--accent)';
+  function row(label, build){
+    var w = h('div', ''), l = h('div', '', label); l.style.cssText = 'font-size:13px;opacity:.75;margin-bottom:4px';
+    var r = h('div', ''); r.style.cssText = 'display:flex;gap:6px;justify-content:center;flex-wrap:wrap';
+    build(r); w.appendChild(l); w.appendChild(r); box.appendChild(w);
+  }
+  function hex(c){ return '#' + ('000000' + c.toString(16)).slice(-6); }
+  function pick(key, val, el, group){   // 같은 줄에서 하나만 고르기
+    el.addEventListener('click', function(){ work[key] = val; group.forEach(function(g){ g.el.style.cssText = g.base + ';' + (g.val === val ? on : line); }); preview(); });
+  }
+  function choices(r, key, items, mk){
+    var group = [];
+    items.forEach(function(v, idx){
+      var el = mk(v, idx), base = el.style.cssText; group.push({el: el, base: base, val: idx});
+      el.style.cssText = base + ';' + (work[key] === idx ? on : line); pick(key, idx, el, group); r.appendChild(el);
+    });
+  }
+  function swatch(col){ var e = document.createElement('button'); e.style.cssText = 'width:30px;height:30px;border-radius:50%;cursor:pointer;padding:0;background:' + (col === 0 ? 'transparent' : hex(col)); if (col === 0) e.textContent = '🚫'; return e; }
+  function tag(txt){ var e = h('button', '', txt); e.style.cssText = 'font:inherit;font-size:14px;padding:6px 10px;border-radius:10px;background:transparent;color:var(--fg);cursor:pointer'; return e; }
+  box.appendChild(t); box.appendChild(inp);
+  row('몸 색', function(r){ choices(r, 'c', BODY_COLS, function(c){ return swatch(c); }); });
+  row('모자', function(r){ choices(r, 'h', HAT_NAMES, function(n){ return tag(n); }); });
+  row('목도리', function(r){ choices(r, 's', SCARF_COLS, function(c){ return swatch(c); }); });
+  row('소품', function(r){
+    [['u', '🔘 단추'], ['a', '🌿 나뭇가지 팔'], ['g', '👓 안경']].forEach(function(it){
+      var el = tag(it[1]); function paint(){ el.style.border = work[it[0]] ? '2px solid var(--accent)' : '2px solid rgba(128,128,128,.4)'; }
+      paint(); el.addEventListener('click', function(){ work[it[0]] = work[it[0]] ? 0 : 1; paint(); preview(); }); r.appendChild(el);
+    });
+  });
   var ok = h('button', '', '저장'), rm = h('button', '', '🗑 눈사람 치우기'), no = h('button', '', '닫기');
   ok.style.cssText = 'font:inherit;font-size:16px;padding:10px;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer';
   rm.style.cssText = no.style.cssText = 'font:inherit;font-size:14px;padding:10px;border-radius:10px;border:1px solid rgba(128,128,128,.5);background:transparent;color:var(--fg);cursor:pointer';
-  function close(){ document.body.removeChild(ov); uiOpen = false; keys = {}; }
-  function save(){ if (room) room.send('snowname', {id: id, n: inp.value}); close(); toast(inp.value.trim() ? '이름을 지었어요 ⛄' : '이름을 지웠어요', 2000); }
+  function close(){ document.body.removeChild(ov); uiOpen = false; keys = {}; if (!saved && snowmen[id]) upsertSnow(d); }   // 저장 안 하고 닫으면 원래 모습으로
+  function save(){
+    saved = true;
+    if (room){ if (inp.value.trim() !== (d.n || '')) room.send('snowname', {id: id, n: inp.value}); room.send('snowdeco', {id: id, k: work}); }
+    close(); toast('저장했어요 ⛄', 2000);
+  }
   var armed = false;
   rm.addEventListener('click', function(){   // 실수로 지우지 않게 한 번 더 눌러야 해요
     if (!armed){ armed = true; rm.textContent = '정말 치울까요? 한 번 더 누르세요'; return; }
-    if (room) room.send('snowrm', {id: id}); close();
+    saved = true; if (room) room.send('snowrm', {id: id}); close();
   });
   ok.addEventListener('click', save); no.addEventListener('click', close);
+  ov.addEventListener('click', function(e){ if (e.target === ov) close(); });
   inp.addEventListener('keydown', function(e){ e.stopPropagation(); if (e.key === 'Enter') save(); else if (e.key === 'Escape') close(); });
-  [t, inp, ok, rm, no].forEach(function(e){ box.appendChild(e); });
-  ov.appendChild(box); document.body.appendChild(ov); inp.focus(); inp.select();
+  [ok, rm, no].forEach(function(e){ box.appendChild(e); });
+  ov.appendChild(box); document.body.appendChild(ov);
 }
 $('nameBtn').addEventListener('click', function(){ if (nameTarget) openSnowName(nameTarget); });
 
@@ -1923,13 +2003,18 @@ function standUp(){
   player.position.x = s.x - Math.sin(s.th) * 1.0; player.position.z = s.z - Math.cos(s.th) * 1.0;
 }
 
-// ---- 눈덩이 랭킹 ----
+// ---- 눈사람 랭킹 (눈사람 각 층 눈덩이 크기의 합) ----
+function mySnowBest(){   // 내 눈사람 중 가장 큰 것 (m)
+  var best = 0; for (var id in snowmen){ var d = snowmen[id].d; if (!d.m) continue; var sum = 0; d.b.forEach(function(v){ sum += v; }); if (sum > best) best = sum; }
+  return best / 50;
+}
 function updateRank(list){
   var el = $('rank'); el.innerHTML = '';
-  el.appendChild(h('div', 'rt', '⛄ 눈덩이 랭킹'));
-  if (!list || !list.length) el.appendChild(h('div', 'rl', '아직 기록이 없어요'));
-  else list.forEach(function(e, i){ el.appendChild(h('div', 'rl' + (e[0] === myName ? ' me' : ''), (i + 1) + '. ' + e[0] + '  ' + (e[1] / 50).toFixed(1) + 'm')); });
-  var me = h('div', 'rl me', '내 눈덩이 ' + (myR * 2).toFixed(1) + 'm'); me.id = 'rankMe'; el.appendChild(me);
+  el.appendChild(h('div', 'rt', '⛄ 눈사람 랭킹'));
+  if (!list || !list.length) el.appendChild(h('div', 'rl', '아직 눈사람이 없어요'));
+  else list.forEach(function(e, i){ el.appendChild(h('div', 'rl' + (e[2] && e[2] === myName ? ' me' : ''), (i + 1) + '. ' + e[0] + '  ' + (e[1] / 50).toFixed(1) + 'm')); });
+  var best = mySnowBest(); if (best > 0) el.appendChild(h('div', 'rl me', '내 최고 눈사람 ' + best.toFixed(1) + 'm'));
+  var me = h('div', 'rl', '내 눈덩이 ' + (myR * 2).toFixed(1) + 'm'); me.id = 'rankMe'; el.appendChild(me);
 }
 function roomUI(){
   var hill = curId === 'hill' && joined;

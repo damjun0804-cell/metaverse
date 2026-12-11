@@ -1063,9 +1063,9 @@ function enter(id){
   });
 }
 // ---- 연결 유지: 끊기면 자동 재접속 + 연결 상태 확인(ping) ----
-var lastPong = 0, rtt = 0, lostGen = 0, reconnKick = null;
+var lastPong = 0, rtt = 0, lostGen = 0, reconnKick = null, pongSeen = false;
 function bindRoom(r){
-  lastPong = Date.now();
+  lastPong = Date.now(); pongSeen = false;
   r.onMessage('init', function(d){
     if (room !== r) return;
     myName = d.me.n; look = cleanLook(d.me.l); saveLook(); applyLook(player, look);
@@ -1119,14 +1119,15 @@ function bindRoom(r){
     var tgt = (m.id === r.sessionId) ? player : (others[m.id] && others[m.id].g);
     if (tgt) say(tgt, m.t);
   });
-  r.onMessage('pong', function(t){ if (room !== r) return; lastPong = Date.now(); if (t) rtt = lastPong - t; });
-  r.onLeave(function(){ connLost(r); });   // 사용자가 직접 나간 게 아니면 자동으로 다시 연결해요
+  r.onMessage('pong', function(t){ if (room !== r) return; lastPong = Date.now(); pongSeen = true; if (t) rtt = lastPong - t; });
+  r.onLeave(function(code){ connLost(r, 'onLeave code=' + code); });   // 사용자가 직접 나간 게 아니면 자동으로 다시 연결해요
   r.onError(function(c, m){ console.warn('room error', c, m); });
   r.send('ready');
 }
 // 연결이 끊겼을 때: ① 같은 자리로 재접속(서버가 20초간 자리를 비워 둬요) → ② 안 되면 같은 방에 새로 입장
-function connLost(r){
-  if (room !== r) return;   // 내가 일부러 방을 옮긴 경우는 무시
+function connLost(r, why){
+  if (room !== r) return;
+  console.warn('[연결] 끊김 감지 →', why || '?');   // 내가 일부러 방을 옮긴 경우는 무시
   room = null; var gen = ++lostGen, id = curId, token = r.reconnectionToken, n = 0, mode = token ? 'token' : 'fresh', inflight = false, timer = null;
   hud.textContent = '연결이 불안정해요 · 다시 연결하는 중... 📡';
   try { r.connection && r.connection.close(); } catch (e) {}
@@ -1157,7 +1158,7 @@ function connLost(r){
 // 5초마다 ping → 응답이 12초 넘게 없으면 (와이파이 전환·절전 등으로 몰래 끊긴 연결) 끊긴 것으로 보고 재접속
 setInterval(function(){
   if (!room || document.hidden) return;
-  if (Date.now() - lastPong > 12000){ connLost(room); return; }
+  if (pongSeen && Date.now() - lastPong > 12000){ connLost(room, 'pong 12초 무응답'); return; }   // 서버가 ping을 모르는 구버전이면(pong을 한 번도 못 받음) 이 검사는 건너뛰어요
   try { room.send('ping', Date.now()); } catch (e) {}
   updateHud();
 }, 5000);

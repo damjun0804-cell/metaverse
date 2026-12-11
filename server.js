@@ -10,11 +10,17 @@ const { WebSocketTransport } = require("@colyseus/ws-transport");
 let createClient = null;
 try { createClient = require("@supabase/supabase-js").createClient; } catch (e) { console.warn("supabase-js를 찾지 못했어요. npm install을 해 주세요."); }
 const SB_URL = process.env.SUPABASE_URL, SB_KEY = process.env.SUPABASE_SECRET_KEY;
-const db = createClient && SB_URL && SB_KEY ? createClient(SB_URL, SB_KEY, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
+const sbFetch = (u, o = {}) => { // Supabase 요청이 10초 넘게 멈추면 끊어서 오류로 처리해요 (저장 실패 시 자동 재시도됨)
+  const t = AbortSignal.timeout(10000);
+  const signal = o.signal && AbortSignal.any ? AbortSignal.any([o.signal, t]) : (o.signal || t);
+  return fetch(u, { ...o, signal });
+};
+const db = createClient && SB_URL && SB_KEY ? createClient(SB_URL, SB_KEY, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: sbFetch } }) : null;
 console.log(db ? "저장소 연결됨: 눈덩이 기록과 채팅을 저장해요" : "저장소 없음: 눈덩이 기록과 채팅이 서버를 다시 켜면 초기화돼요 (SUPABASE_URL, SUPABASE_SECRET_KEY 설정 필요)");
 
 const LIMIT = 90; // 이동 가능한 최대 반지름(방별 세부 경계는 화면에서 처리)
 const MAX = 40; // 방 하나당 최대 인원
+const RECONNECT_SEC = 20; // 연결이 끊겨도 이 시간 안에 돌아오면 같은 자리에서 이어서 해요
 const NCH = 64; // 카페 의자 개수 상한 (화면의 카페 의자 51개 이상을 담을 수 있어야 해요)
 const PALETTE = ["#4a90e2", "#e24a6f", "#4ae29a", "#e2b84a", "#9b4ae2", "#e27a4a", "#4ac8e2", "#7ae24a", "#f2f2f2", "#2b2f3a", "#ff8fb1", "#2f7d4f"];
 const MAX_IDX = { h: 6, f: 5, a: 6 };
@@ -52,7 +58,7 @@ async function loadPersisted() {
   try {
     const r = await db.from("snow_records").select("uid,name,dist").order("dist", { ascending: false }).limit(200);
     if (r.error) throw r.error;
-    (r.data || []).forEach((e) => recs.set(e.uid, { name: e.name, dist: e.dist, dirty: false }));
+    (r.data || []).forEach((e) => { if (!recs.has(e.uid)) recs.set(e.uid, { name: e.name, dist: e.dist, dirty: false }); });
     console.log("눈덩이 기록 " + recs.size + "건 불러옴");
   } catch (e) { console.error("눈덩이 기록 불러오기 실패:", e.message || e); }
   for (const rm of ROOMS) {
@@ -83,7 +89,7 @@ async function loadSnow() {
     const r = await db.from("snowmen").select("id,owner,owner_name,x,z,a,balls,name,created_at").order("created_at", { ascending: true }).limit(SNOW_MAX);
     if (r.error) throw r.error;
     (r.data || []).forEach((e) => {
-      if (!Array.isArray(e.balls) || !e.balls.length) return;
+      if (!Array.isArray(e.balls) || !e.balls.length || snowmen.has(e.id)) return;
       snowmen.set(e.id, { id: e.id, owner: e.owner, oname: e.owner_name || "", x: e.x, z: e.z, a: e.a, b: e.balls.map(Number).sort((p, q) => q - p).slice(0, STACK_MAX), name: e.name || "", t: Date.parse(e.created_at) || Date.now(), dirty: false });
     });
     console.log("눈사람 " + snowmen.size + "개 불러옴");
@@ -175,12 +181,17 @@ class GameRoom extends Room {
 
     this.onMessage("ready", (client) => {
       const p = this.players.get(client.sessionId);
-      if (!p || p.ready) return;
-      p.ready = true;
+      if (!p || (p.ready && !p.resync)) return;
+      const first = !p.ready, re = !!p.resync; // re: 끊겼다가 돌아온 연결
+      p.ready = true; p.resync = false;
       const others = [...this.players.values()].filter((q) => q.ready && q.id !== p.id).map(pub);
-      client.send("init", { id: p.id, me: pub(p), room: this.roomName, players: others, rank: this.roomName === "hill" ? this.top() : undefined, snow: this.roomName === "hill" ? this.allSnow(p) : undefined, chat: (chatCache[this.roomName] || []).slice() });
-      this.broadcast("join", pub(p), { except: client });
+      client.send("init", { id: p.id, me: pub(p), re: re ? 1 : 0, room: this.roomName, players: others, rank: this.roomName === "hill" ? this.top() : undefined, snow: this.roomName === "hill" ? this.allSnow(p) : undefined, chat: (chatCache[this.roomName] || []).slice() });
+      if (first) this.broadcast("join", pub(p), { except: client }); // 재접속은 다른 사람에게 다시 알리지 않아요
+      if (re && p.rolling) p.dirtyBall = true; // 굴리던 눈덩이 크기를 다시 보내요
     });
+
+    // 연결 상태 확인용: 화면이 주기적으로 ping을 보내면 바로 pong으로 답해요 (끊긴 연결을 빨리 알아채요)
+    this.onMessage("ping", (client, t) => { client.send("pong", typeof t === "number" ? t : 0); });
 
     // 화면이 보내주는 로그인 정보를 서버가 직접 확인해서 "누구의 기록인지" 정해요 (남의 기록을 건드릴 수 없게)
     this.onMessage("auth", async (client, m) => {
@@ -385,8 +396,18 @@ class GameRoom extends Room {
     counts[this.roomName]++;
   }
 
-  onLeave(client) {
+  async onLeave(client, consented) {
     const p = this.players.get(client.sessionId);
+    // 일부러 나간 게 아니라 네트워크가 끊긴 거라면, 잠시 자리를 비워 두고 돌아오길 기다려요
+    if (p && p.ready && !consented && !shuttingDown) {
+      p.dirty = false;
+      try {
+        await this.allowReconnection(client, RECONNECT_SEC);
+        p.resync = true; // 돌아오면 'ready'를 다시 받아 전체 상태를 새로 보내요
+        return;
+      } catch (e) { /* 시간 안에 못 돌아왔어요 → 아래에서 정리 */ }
+    }
+    if (p) this.board.delete(p.id); // 나간 손님의 임시 기록이 랭킹에 남지 않게
     this.players.delete(client.sessionId);
     counts[this.roomName] = Math.max(0, counts[this.roomName] - 1);
     if (p && p.sit >= 0) this.seats.delete(p.sit);
@@ -404,26 +425,33 @@ app.use((req, res, next) => {
   next();
 });
 app.get("/healthz", (req, res) => res.send("ok"));
-app.use(express.static(path.join(__dirname, "public")));
+let compression = null;
+try { compression = require("compression"); } catch (e) { console.warn("compression이 없어서 압축 없이 보내요 (npm install 하면 로딩이 빨라져요)"); }
+if (compression) app.use(compression());
+app.use(express.static(path.join(__dirname, "public"), {
+  maxAge: "7d", // 모델·이미지는 오래 캐시
+  setHeaders: (res, p) => { if (p.endsWith(".html")) res.setHeader("Cache-Control", "no-cache"); }, // 화면 코드는 항상 최신으로
+}));
 app.get("/api/rooms", (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.json(ROOMS.map((r) => ({ id: r.id, name: r.name, count: counts[r.id], max: MAX })));
 });
 
 const server = http.createServer(app);
-const gameServer = new Server({ transport: new WebSocketTransport({ server, maxPayload: 4096 }) });
+// pingInterval/pingMaxRetries: 5초마다 확인하고 4번 연속 응답이 없을 때(약 20초) 끊어요 (기본값 3초×2회는 불안정한 와이파이·모바일에서 너무 빨리 끊었어요)
+// gracefullyShutdown:false → 종료 처리는 아래 shutdown()이 맡아요 (저장을 끝낸 뒤 종료)
+const gameServer = new Server({ transport: new WebSocketTransport({ server, maxPayload: 4096, pingInterval: 5000, pingMaxRetries: 4 }), gracefullyShutdown: false });
+let shuttingDown = false;
+server.keepAliveTimeout = 65000; // 프록시(Render/Heroku/Nginx 등)보다 길게: 재접속 요청이 가끔 실패하는 걸 막아요
+server.headersTimeout = 66000;
 ROOMS.forEach((r) => gameServer.define(r.id, GameRoom));
 
 process.on("unhandledRejection", (e) => console.error("처리되지 않은 오류:", e));
 process.on("uncaughtException", (e) => console.error("예상치 못한 오류:", e));
 
 const PORT = process.env.PORT || 2567;
+const guard = (fn) => { let busy = false; return async () => { if (busy) return; busy = true; try { await fn(); } finally { busy = false; } }; }; // 이전 저장이 끝나기 전엔 다시 시작하지 않아요
 gameServer.listen(PORT).then(async () => {
-  await loadPersisted();
-  await loadSnow();
-  setInterval(flushRecs, 10000);
-  setInterval(flushSnow, 10000);
-  setInterval(flushChat, 5000);
   try {
     for (const r of ROOMS) await matchMaker.createRoom(r.id, {});
     console.log("방 " + ROOMS.length + "개 생성 완료");
@@ -431,12 +459,17 @@ gameServer.listen(PORT).then(async () => {
     console.error("방 생성 실패:", e);
   }
   console.log("서버 실행 중: http://localhost:" + PORT);
+  setInterval(guard(flushRecs), 10000);
+  setInterval(guard(flushSnow), 10000);
+  setInterval(guard(flushChat), 5000);
+  // 저장소 불러오기는 접속을 막지 않게 뒤에서 해요 (Supabase가 느려도 방은 바로 열려요)
+  loadPersisted().then(loadSnow).catch((e) => console.error("저장소 불러오기 실패:", e));
 });
 
 // 서버가 꺼지기 직전(재배포 등)에 아직 저장 안 된 기록을 마저 저장해요
 let closing = false;
 async function shutdown() {
-  if (closing) return; closing = true;
+  if (closing) return; closing = true; shuttingDown = true;
   console.log("종료 준비: 저장 중...");
   await Promise.race([Promise.all([flushRecs(), flushChat(), flushSnow()]), new Promise((r) => setTimeout(r, 4000))]);
   process.exit(0);

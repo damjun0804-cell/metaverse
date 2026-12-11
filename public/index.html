@@ -1045,7 +1045,7 @@ function enter(id){
   if (busy) return; busy = true;
   var msg = $('msg'); msg.textContent = '접속 중...';
   if (!client) client = new Colyseus.Client((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
-  var opts = {name: myName || $('name').value, look: look};
+  var opts = {name: myName || $('name').value, look: look, cid: CID};
   return client.join(id, opts).catch(function(e){
     if (e && /no rooms found/.test(e.message)) return client.joinOrCreate(id, opts);
     throw e;
@@ -1063,7 +1063,9 @@ function enter(id){
   });
 }
 // ---- 연결 유지: 끊기면 자동 재접속 + 연결 상태 확인(ping) ----
-var lastPong = 0, rtt = 0, lostGen = 0, reconnKick = null, pongSeen = false;
+var lastPong = 0, rtt = 0, lostGen = 0, reconnKick = null, pongSeen = false, leaving = false;
+var CID = (function(){ try { var v = sessionStorage.getItem('cid'); if (!v){ v = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem('cid', v); } return v; } catch (e) { return Math.random().toString(36).slice(2); } })();   // 이 탭의 식별값 (새로고침해도 같아요)
+window.addEventListener('pagehide', function(e){ if (e.persisted || !room) return; leaving = true; try { room.leave(); } catch (x) {} });   // 탭을 닫거나 새로고침하면 서버에 "나갈게요"를 알려서 캐릭터가 남지 않게 해요
 function bindRoom(r){
   lastPong = Date.now(); pongSeen = false;
   r.onMessage('init', function(d){
@@ -1126,7 +1128,7 @@ function bindRoom(r){
 }
 // 연결이 끊겼을 때: ① 같은 자리로 재접속(서버가 20초간 자리를 비워 둬요) → ② 안 되면 같은 방에 새로 입장
 function connLost(r, why){
-  if (room !== r) return;
+  if (room !== r || leaving) return;
   console.warn('[연결] 끊김 감지 →', why || '?');   // 내가 일부러 방을 옮긴 경우는 무시
   room = null; var gen = ++lostGen, id = curId, token = r.reconnectionToken, n = 0, mode = token ? 'token' : 'fresh', inflight = false, timer = null;
   hud.textContent = '연결이 불안정해요 · 다시 연결하는 중... 📡';
@@ -1136,7 +1138,7 @@ function connLost(r, why){
   function attempt(){
     if (gen !== lostGen || room || inflight) return;
     inflight = true; n++;
-    var opts = {name: myName, look: look}, p;
+    var opts = {name: myName, look: look, cid: CID}, p;
     if (mode === 'token') p = client.reconnect(token);
     else p = client.join(id, opts).catch(function(e){ if (e && /no rooms found/.test(e.message)) return client.joinOrCreate(id, opts); throw e; });
     p.then(function(nr){
@@ -1787,7 +1789,7 @@ function snowRadii(d){ return d.b.map(function(v){ return v / 100; }); }
 // 눈사람 꾸미기: 서버가 보내는 k = {c 몸색, h 모자, s 목도리, u 단추, a 팔, g 안경} (숫자는 아래 목록의 번호)
 var BODY_COLS = [0xffffff, 0xffd6e7, 0xcfe8ff, 0xd4f5dc, 0xfff3b8, 0xe3d4ff, 0xffd9b8, 0xb8c2cc];
 var SCARF_COLS = [0, 0xe53935, 0x1e88e5, 0x43a047, 0xfdd835, 0xec407a, 0x8e24aa];
-var HAT_NAMES = ['없음', '🎩 신사모자', '🧶 털모자', '👑 왕관'];
+var HAT_NAMES = ['없음', '🎩 신사모자', '🧶 털모자'];
 var bodyMats = {};
 function bodyMat(c){ if (!c) return ballMat; return bodyMats[c] || (bodyMats[c] = (function(){ var m = ballMat.clone(); m.color.setHex(BODY_COLS[c]); return m; })()); }
 var cylU = new THREE.CylinderGeometry(1, 1, 1, 14), coneU = new THREE.ConeGeometry(1, 1, 6), boxU = new THREE.BoxGeometry(1, 1, 1);
@@ -1803,9 +1805,6 @@ function snowDeco(g, k, r, ys){
     add(halfU, cm(0xe53935), rt * .9, rt * .9, rt * .9, 0, yt + rt * .45, 0);
     add(cylU, cm(0xfafafa), rt * .93, rt * .16, rt * .93, 0, yt + rt * .45, 0);
     add(eyeGeo, cm(0xfafafa), rt * .17, rt * .17, rt * .17, 0, yt + rt * 1.43, 0);
-  } else if (k.h === 3){   // 왕관
-    add(cylU, cm(0xffc107), rt * .5, rt * .3, rt * .5, 0, yt + rt * .98, 0);
-    for (i = 0; i < 5; i++){ var a = i / 5 * Math.PI * 2; add(coneU, cm(0xffc107), rt * .09, rt * .28, rt * .09, Math.sin(a) * rt * .46, yt + rt * 1.27, Math.cos(a) * rt * .46); }
   }
   if (k.s > 0 && SCARF_COLS[k.s]){   // 목도리: 머리 아래를 한 바퀴 + 앞으로 늘어진 끝자락
     var sm = cm(SCARF_COLS[k.s]), ny = yt - rt * .72, ty = ny - rt * .34, dy = ty - yb;
@@ -1820,10 +1819,6 @@ function snowDeco(g, k, r, ys){
       var phi = .65, len = rb * 1.1, sxp = sx * rb * .92, syp = yb + rb * .25;
       add(cylU, cm(0x6d4c41), rb * .035, len, rb * .035, sxp + sx * Math.cos(phi) * len / 2, syp + Math.sin(phi) * len / 2, 0, -sx * (Math.PI / 2 - phi));
     });
-  }
-  if (k.g){   // 안경
-    [-1, 1].forEach(function(sx){ add(tubeU, cm(0x222222), rt * .17, rt * .17, rt * .17, sx * rt * .3, yt + rt * .25, rt * .94); });
-    add(boxU, cm(0x222222), rt * .14, rt * .025, rt * .025, 0, yt + rt * .25, rt * .96);
   }
 }
 function refreshSnowCols(){
@@ -1920,7 +1915,7 @@ function openSnowName(id){
   row('모자', function(r){ choices(r, 'h', HAT_NAMES, function(n){ return tag(n); }); });
   row('목도리', function(r){ choices(r, 's', SCARF_COLS, function(c){ return swatch(c); }); });
   row('소품', function(r){
-    [['u', '🔘 단추'], ['a', '🌿 나뭇가지 팔'], ['g', '👓 안경']].forEach(function(it){
+    [['u', '🔘 단추'], ['a', '🌿 나뭇가지 팔']].forEach(function(it){
       var el = tag(it[1]); function paint(){ el.style.border = work[it[0]] ? '2px solid var(--accent)' : '2px solid rgba(128,128,128,.4)'; }
       paint(); el.addEventListener('click', function(){ work[it[0]] = work[it[0]] ? 0 : 1; paint(); preview(); }); r.appendChild(el);
     });

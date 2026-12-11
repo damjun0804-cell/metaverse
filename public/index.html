@@ -1039,7 +1039,7 @@ $('done').addEventListener('click', closeDress);
 var hud = $('hud'), room = null, curId = null, myName = '', client = null, busy = false;
 function updateHud(){
   if (!room) return;
-  hud.textContent = THEMES[curId].name + ' · ' + (Object.keys(others).length + 1) + '명' + (touch ? '' : ' · WASD 이동 / 휠 확대·축소 / Enter 채팅');
+  hud.textContent = THEMES[curId].name + ' · ' + (Object.keys(others).length + 1) + '명' + (rtt ? ' · ' + rtt + 'ms' : '') + (touch ? '' : ' · WASD 이동 / 휠 확대·축소 / Enter 채팅');
 }
 function enter(id){
   if (busy) return; busy = true;
@@ -1050,71 +1050,125 @@ function enter(id){
     if (e && /no rooms found/.test(e.message)) return client.joinOrCreate(id, opts);
     throw e;
   }).then(function(r){
-    var old = room; room = r; curId = id; busy = false; joined = true;
+    var old = room; room = r; curId = id; busy = false; joined = true; lostGen++; reconnKick = null;
     if (old) old.leave();
     $('start').style.display = 'none'; $('roomBtn').style.display = ''; $('chatBtn').style.display = ''; $('dressBtn').style.display = ''; $('letterBtn').style.display = '';
     clearOthers(); buildRoom(id); resetRoomState();
     if (id === 'hill') showNote('눈사람은 언덕 전체에 200개까지 저장되며\n오래된 눈사람은 녹아 없어질 수 있습니다', 10000);
-    r.onMessage('init', function(d){
-      if (room !== r) return;
-      myName = d.me.n; look = cleanLook(d.me.l); saveLook(); applyLook(player, look);
-      setLabel(player, myName); cloud().then(function(){ setMover(); startPoll(); return sb.auth.getSession(); }).then(function(res){
-        var ss = res && res.data && res.data.session;
-        if (ss && room === r) r.send('auth', {t: ss.access_token});   // 서버가 확인해서 내 기록을 불러와요
-        if (curId === TREE_ROOM) return loadPosts();
-      }).catch(cloudErr);
-      player.position.set(d.me.x, 0, d.me.z); facing = 0; yaw = 0;
-      d.players.forEach(addOther); updateHud();
-      chatHist = []; (d.chat || []).forEach(function(c){ chatHist.push({n: c[0], t: c[1], ts: c[2]}); });   // 서버에 저장된 지난 채팅
-      chatHist.slice(-4).forEach(function(c){ addLog(c.n + ': ' + c.t, true); });
-      myIdx = d.me.i; if (curId === 'hill'){ updateRank(d.rank || []); (d.snow || []).forEach(upsertSnow); }
-      addLog(THEMES[id].name + '에 입장했어요', true);
-    });
-    r.onMessage('join', function(p){ if (room!==r) return; addOther(p); updateHud(); addLog(p.n + '님이 입장했어요', true); });
-    r.onMessage('leave', function(pid){ if (room!==r) return; var o = others[pid]; if (o) addLog(o.n + '님이 나갔어요', true); removeOther(pid); updateHud(); });
-    r.onMessage('sit', function(m){ if (room!==r) return; var o = others[idMap[m.i]]; if (!o) return; o.g.userData.sitTarget = m.c >= 0 ? 1 : 0; if (m.c >= 0 && chairs[m.c]) o.g.userData.sitY = chairs[m.c].sy; });
-    r.onMessage('sitok', function(m){ if (room!==r) return; if (seatPending === m.c) doSit(m.c); });
-    r.onMessage('sitno', function(m){ if (room!==r) return; seatPending = -1; toast('다른 사람이 앉아 있는 의자예요 🪑'); });
-    r.onMessage('roll', function(m){
-      if (room!==r) return;
-      if (m.i === myIdx){ if (!m.on && rolling){ rolling = false; myR = .5; roomUI(); } return; }   // 내려놓기가 서버에서 처리되면 굴리기가 끝나요
-      var o = others[idMap[m.i]]; if (o) o.bR = m.on ? m.b : 0;
-    });
-    r.onMessage('snow', function(m){ if (room!==r) return; var prev = snowmen[m.id], n0 = prev ? prev.d.b.length : 0; upsertSnow(m); if (m.m && n0 < 2 && m.b.length >= 2) toast('눈사람이 완성됐어요! ⛄ 가까이 가면 이름을 지어 줄 수 있어요', 4000); });
-    r.onMessage('snowall', function(a){ if (room!==r) return; clearSnow(); (a || []).forEach(upsertSnow); });
-    r.onMessage('snowdel', function(m){ if (room!==r) return; removeSnow(m.id); });
-    r.onMessage('balls', function(a){
-      if (room!==r) return;
-      for (var j=0; j+1<a.length; j+=2){
-        var R = a[j+1] / 100;
-        if (a[j] === myIdx){ myR = R; var me = $('rankMe'); if (me) me.textContent = '내 눈덩이 ' + (R*2).toFixed(1) + 'm'; }
-        else { var o = others[idMap[a[j]]]; if (o) o.bR = R; }
-      }
-    });
-    r.onMessage('rank', function(l){ if (room!==r) return; updateRank(l); });
-    r.onMessage('look', function(m){ if (room!==r) return; var o = others[m.id]; if (o) applyLook(o.g, m.l); });
-    r.onMessage('snap', function(a){
-      if (room !== r) return;
-      for (var j=0; j+4<a.length; j+=5){   // [번호, x*10, z*10, 각도*10, 점프높이*100] 반복
-        var o = others[idMap[a[j]]];
-        if (o){ o.tx=a[j+1]/10; o.tz=a[j+2]/10; o.tr=a[j+3]/10; o.ty=a[j+4]/100; }
-      }
-    });
-    r.onMessage('chat', function(m){
-      if (room !== r) return;
-      pushHist(m.n, m.t, m.ts);
-      addLog(m.n + ': ' + m.t, false);
-      var tgt = (m.id === r.sessionId) ? player : (others[m.id] && others[m.id].g);
-      if (tgt) say(tgt, m.t);
-    });
-    r.onLeave(function(){ if (room === r){ hud.textContent = '연결이 끊겼어요 · 새로고침 해주세요'; room = null; } });
-    r.send('ready');
+    bindRoom(r);
   }).catch(function(e){
     busy = false; console.error(e);
     var t = joined ? '그 방에 들어갈 수 없어요 (가득 찼거나 서버 오류)' : '서버에 연결하지 못했어요. 서버가 켜져 있는지 확인해 주세요.';
     if (joined) toast(t); else msg.textContent = t;
   });
 }
+// ---- 연결 유지: 끊기면 자동 재접속 + 연결 상태 확인(ping) ----
+var lastPong = 0, rtt = 0, lostGen = 0, reconnKick = null;
+function bindRoom(r){
+  lastPong = Date.now();
+  r.onMessage('init', function(d){
+    if (room !== r) return;
+    myName = d.me.n; look = cleanLook(d.me.l); saveLook(); applyLook(player, look);
+    setLabel(player, myName);
+    if (!d.re) cloud().then(function(){ setMover(); startPoll(); return sb.auth.getSession(); }).then(function(res){   // 재접속이면 로그인·편지 다시 불러오지 않아요 (서버가 내 정보를 기억해요)
+      var ss = res && res.data && res.data.session;
+      if (ss && room === r) r.send('auth', {t: ss.access_token});   // 서버가 확인해서 내 기록을 불러와요
+      if (curId === TREE_ROOM) return loadPosts();
+    }).catch(cloudErr);
+    if (!d.re){ player.position.set(d.me.x, 0, d.me.z); facing = 0; yaw = 0; }   // 재접속이면 내 위치·시점은 그대로 둬요
+    clearOthers(); d.players.forEach(addOther); updateHud();
+    chatHist = []; (d.chat || []).forEach(function(c){ chatHist.push({n: c[0], t: c[1], ts: c[2]}); });   // 서버에 저장된 지난 채팅
+    if (!d.re) chatHist.slice(-4).forEach(function(c){ addLog(c.n + ': ' + c.t, true); });
+    myIdx = d.me.i; if (curId === 'hill'){ updateRank(d.rank || []); clearSnow(); (d.snow || []).forEach(upsertSnow); }
+    if (d.re) addLog('다시 연결됐어요 ✅', true); else addLog(THEMES[curId].name + '에 입장했어요', true);
+  });
+  r.onMessage('join', function(p){ if (room!==r) return; addOther(p); updateHud(); addLog(p.n + '님이 입장했어요', true); });
+  r.onMessage('leave', function(pid){ if (room!==r) return; var o = others[pid]; if (o) addLog(o.n + '님이 나갔어요', true); removeOther(pid); updateHud(); });
+  r.onMessage('sit', function(m){ if (room!==r) return; var o = others[idMap[m.i]]; if (!o) return; o.g.userData.sitTarget = m.c >= 0 ? 1 : 0; if (m.c >= 0 && chairs[m.c]) o.g.userData.sitY = chairs[m.c].sy; });
+  r.onMessage('sitok', function(m){ if (room!==r) return; if (seatPending === m.c) doSit(m.c); });
+  r.onMessage('sitno', function(m){ if (room!==r) return; seatPending = -1; toast('다른 사람이 앉아 있는 의자예요 🪑'); });
+  r.onMessage('roll', function(m){
+    if (room!==r) return;
+    if (m.i === myIdx){ if (!m.on && rolling){ rolling = false; myR = .5; roomUI(); } return; }   // 내려놓기가 서버에서 처리되면 굴리기가 끝나요
+    var o = others[idMap[m.i]]; if (o) o.bR = m.on ? m.b : 0;
+  });
+  r.onMessage('snow', function(m){ if (room!==r) return; var prev = snowmen[m.id], n0 = prev ? prev.d.b.length : 0; upsertSnow(m); if (m.m && n0 < 2 && m.b.length >= 2) toast('눈사람이 완성됐어요! ⛄ 가까이 가면 이름을 지어 줄 수 있어요', 4000); });
+  r.onMessage('snowall', function(a){ if (room!==r) return; clearSnow(); (a || []).forEach(upsertSnow); });
+  r.onMessage('snowdel', function(m){ if (room!==r) return; removeSnow(m.id); });
+  r.onMessage('balls', function(a){
+    if (room!==r) return;
+    for (var j=0; j+1<a.length; j+=2){
+      var R = a[j+1] / 100;
+      if (a[j] === myIdx){ myR = R; var me = $('rankMe'); if (me) me.textContent = '내 눈덩이 ' + (R*2).toFixed(1) + 'm'; }
+      else { var o = others[idMap[a[j]]]; if (o) o.bR = R; }
+    }
+  });
+  r.onMessage('rank', function(l){ if (room!==r) return; updateRank(l); });
+  r.onMessage('look', function(m){ if (room!==r) return; var o = others[m.id]; if (o) applyLook(o.g, m.l); });
+  r.onMessage('snap', function(a){
+    if (room !== r) return;
+    for (var j=0; j+4<a.length; j+=5){   // [번호, x*10, z*10, 각도*10, 점프높이*100] 반복
+      var o = others[idMap[a[j]]];
+      if (o){ o.tx=a[j+1]/10; o.tz=a[j+2]/10; o.tr=a[j+3]/10; o.ty=a[j+4]/100; }
+    }
+  });
+  r.onMessage('chat', function(m){
+    if (room !== r) return;
+    pushHist(m.n, m.t, m.ts);
+    addLog(m.n + ': ' + m.t, false);
+    var tgt = (m.id === r.sessionId) ? player : (others[m.id] && others[m.id].g);
+    if (tgt) say(tgt, m.t);
+  });
+  r.onMessage('pong', function(t){ if (room !== r) return; lastPong = Date.now(); if (t) rtt = lastPong - t; });
+  r.onLeave(function(){ connLost(r); });   // 사용자가 직접 나간 게 아니면 자동으로 다시 연결해요
+  r.onError(function(c, m){ console.warn('room error', c, m); });
+  r.send('ready');
+}
+// 연결이 끊겼을 때: ① 같은 자리로 재접속(서버가 20초간 자리를 비워 둬요) → ② 안 되면 같은 방에 새로 입장
+function connLost(r){
+  if (room !== r) return;   // 내가 일부러 방을 옮긴 경우는 무시
+  room = null; var gen = ++lostGen, id = curId, token = r.reconnectionToken, n = 0, mode = token ? 'token' : 'fresh', inflight = false, timer = null;
+  hud.textContent = '연결이 불안정해요 · 다시 연결하는 중... 📡';
+  try { r.connection && r.connection.close(); } catch (e) {}
+  function giveUp(){ hud.textContent = '연결이 끊겼어요 · 새로고침 해주세요'; reconnKick = null; }
+  function later(ms){ clearTimeout(timer); timer = setTimeout(attempt, ms); }
+  function attempt(){
+    if (gen !== lostGen || room || inflight) return;
+    inflight = true; n++;
+    var opts = {name: myName, look: look}, p;
+    if (mode === 'token') p = client.reconnect(token);
+    else p = client.join(id, opts).catch(function(e){ if (e && /no rooms found/.test(e.message)) return client.joinOrCreate(id, opts); throw e; });
+    p.then(function(nr){
+      inflight = false;
+      if (gen !== lostGen || room){ try { nr.leave(); } catch (e) {} return; }
+      room = nr; reconnKick = null;
+      if (mode === 'fresh'){ clearOthers(); resetRoomState(); }   // 새로 입장한 경우: 서버가 내 예전 상태를 몰라요
+      bindRoom(nr); updateHud();
+    }).catch(function(e){
+      inflight = false; if (gen !== lostGen) return;
+      if (mode === 'token' && n >= 14){ mode = 'fresh'; n = 0; }   // 약 40초 동안 재접속이 안 되면 새로 입장
+      else if (mode === 'fresh' && n >= 40){ giveUp(); return; }
+      later(mode === 'token' ? Math.min(500 + n * 500, 3000) : Math.min(2000 + n * 1000, 8000));
+    });
+  }
+  reconnKick = function(){ clearTimeout(timer); attempt(); };   // 인터넷이 다시 연결되면 바로 시도
+  attempt();
+}
+// 5초마다 ping → 응답이 12초 넘게 없으면 (와이파이 전환·절전 등으로 몰래 끊긴 연결) 끊긴 것으로 보고 재접속
+setInterval(function(){
+  if (!room || document.hidden) return;
+  if (Date.now() - lastPong > 12000){ connLost(room); return; }
+  try { room.send('ping', Date.now()); } catch (e) {}
+  updateHud();
+}, 5000);
+// 탭으로 돌아오면 바로 연결을 확인해요 (백그라운드에서 소켓이 죽는 휴대폰 대응)
+document.addEventListener('visibilitychange', function(){
+  if (document.hidden) return;
+  if (room){ lastPong = Date.now() - 8000; try { room.send('ping', Date.now()); } catch (e) {} }
+  else if (reconnKick) reconnKick();
+});
+window.addEventListener('online', function(){ if (reconnKick) reconnKick(); });
+
 function go(){ enter('plaza'); }
 $('go').addEventListener('click', go);
 $('name').addEventListener('keydown', function(e){ if (e.key === 'Enter') go(); });

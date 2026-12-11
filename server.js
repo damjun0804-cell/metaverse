@@ -45,7 +45,18 @@ const SNOW_NAME_MAX = 12;
 const snowmen = new Map(); // id -> { id, owner, oname, x, z, a, b:[반지름 큰 순], name, t, dirty }
 const snowGone = new Set(); // 저장소에서 지울 id
 let snowDbOn = true;
-const snowPub = (s, key) => ({ id: s.id, x: +s.x.toFixed(2), z: +s.z.toFixed(2), a: +s.a.toFixed(2), b: s.b.map((r) => Math.round(r * 100)), n: s.name, o: s.oname, m: s.owner === key ? 1 : 0 });
+// 눈사람 꾸미기: 각 항목은 "몇 번째 모양/색인지"만 숫자로 저장해요 (화면에서 그림으로 바꿔요)
+//  c 몸 색(8가지, 0=기본 흰색) / h 모자(0없음·1신사모자·2털모자·3왕관) / s 목도리(0없음·1~6 색) / u 단추 / a 나뭇가지 팔 / g 안경
+const DECO = { c: 8, h: 4, s: 7, u: 2, a: 2, g: 2 };
+const defDeco = () => ({ c: 0, h: 0, s: 0, u: 0, a: 0, g: 0 });
+function cleanDeco(k) {
+  const o = defDeco();
+  if (k && typeof k === "object") for (const key of Object.keys(DECO)) { const v = Math.floor(Number(k[key])); if (Number.isFinite(v) && v >= 0 && v < DECO[key]) o[key] = v; }
+  return o;
+}
+let decoCol = true; // Supabase snowmen 테이블에 deco 컬럼이 있는지 (없으면 꾸밈은 서버를 켜 둔 동안만 유지돼요)
+const snowSum = (s) => s.b.reduce((a, r) => a + r, 0); // 눈사람 크기 = 각 층 눈덩이 크기의 합
+const snowPub = (s, key) => ({ id: s.id, x: +s.x.toFixed(2), z: +s.z.toFixed(2), a: +s.a.toFixed(2), b: s.b.map((r) => Math.round(r * 100)), n: s.name, o: s.oname, m: s.owner === key ? 1 : 0, k: s.k });
 
 // ---- 저장되는 데이터 (서버 메모리에 두고 주기적으로 Supabase에 반영) ----
 const recs = new Map(); // 로그인 확인된 사람의 눈덩이 기록: uid -> { name, dist, dirty }
@@ -86,11 +97,16 @@ async function flushRecs() {
 async function loadSnow() {
   if (!db) return;
   try {
-    const r = await db.from("snowmen").select("id,owner,owner_name,x,z,a,balls,name,created_at").order("created_at", { ascending: true }).limit(SNOW_MAX);
+    const cols = "id,owner,owner_name,x,z,a,balls,name,created_at";
+    let r = await db.from("snowmen").select(cols + (decoCol ? ",deco" : "")).order("created_at", { ascending: true }).limit(SNOW_MAX);
+    if (r.error && decoCol && /deco/i.test(r.error.message || "")) { // deco 컬럼이 아직 없어요 → 꾸밈 저장 없이 계속
+      decoCol = false; console.warn("snowmen 테이블에 deco 컬럼이 없어요. 눈사람 꾸밈을 저장하려면 Supabase SQL 편집기에서 실행하세요:  alter table snowmen add column if not exists deco jsonb;");
+      r = await db.from("snowmen").select(cols).order("created_at", { ascending: true }).limit(SNOW_MAX);
+    }
     if (r.error) throw r.error;
     (r.data || []).forEach((e) => {
       if (!Array.isArray(e.balls) || !e.balls.length || snowmen.has(e.id)) return;
-      snowmen.set(e.id, { id: e.id, owner: e.owner, oname: e.owner_name || "", x: e.x, z: e.z, a: e.a, b: e.balls.map(Number).sort((p, q) => q - p).slice(0, STACK_MAX), name: e.name || "", t: Date.parse(e.created_at) || Date.now(), dirty: false });
+      snowmen.set(e.id, { id: e.id, owner: e.owner, oname: e.owner_name || "", x: e.x, z: e.z, a: e.a, b: e.balls.map(Number).sort((p, q) => q - p).slice(0, STACK_MAX), name: e.name || "", k: cleanDeco(e.deco), t: Date.parse(e.created_at) || Date.now(), dirty: false });
     });
     console.log("눈사람 " + snowmen.size + "개 불러옴");
   } catch (e) {
@@ -101,13 +117,14 @@ async function loadSnow() {
 async function flushSnow() {
   if (!db || !snowDbOn) return;
   const rows = [];
-  snowmen.forEach((s) => { if (s.dirty) { s.dirty = false; rows.push({ id: s.id, owner: s.owner, owner_name: s.oname, x: s.x, z: s.z, a: s.a, balls: s.b, name: s.name }); } });
+  snowmen.forEach((s) => { if (s.dirty) { s.dirty = false; const row = { id: s.id, owner: s.owner, owner_name: s.oname, x: s.x, z: s.z, a: s.a, balls: s.b, name: s.name }; if (decoCol) row.deco = s.k; rows.push(row); } });
   const gone = [...snowGone]; snowGone.clear();
   try {
     if (rows.length) { const r = await db.from("snowmen").upsert(rows, { onConflict: "id" }); if (r.error) throw r.error; }
     if (gone.length) { const r = await db.from("snowmen").delete().in("id", gone); if (r.error) throw r.error; }
   } catch (e) {
-    console.error("눈사람 저장 실패:", e.message || e);
+    if (decoCol && /deco/i.test(e.message || "")) { decoCol = false; console.warn("snowmen 테이블에 deco 컬럼이 없어요. 눈사람 꾸밈을 저장하려면 Supabase SQL 편집기에서 실행하세요:  alter table snowmen add column if not exists deco jsonb;"); }
+    else console.error("눈사람 저장 실패:", e.message || e);
     rows.forEach((x) => { const s = snowmen.get(x.id); if (s) s.dirty = true; });
     gone.forEach((id) => snowGone.add(id));
   }
@@ -124,12 +141,12 @@ async function flushChat() {
   }
 }
 // 랭킹 상위 5명: 로그인 확인된 사람의 저장된 기록 + (확인 전/실패한) 임시 기록
-function topList(guests) {
+// 눈사람 랭킹 상위 5개: [이름표, 크기(각 층 반지름 합 ×100), 만든 사람]
+function topSnow() {
   const arr = [];
-  recs.forEach((e) => arr.push([e.name, ballR(e.dist)]));
-  guests.forEach((e) => arr.push([e.n, e.best]));
+  snowmen.forEach((s) => arr.push([s.name ? s.name : (s.oname || "누군가") + "의 눈사람", Math.round(snowSum(s) * 100), s.oname || ""]));
   arr.sort((a, b) => b[1] - a[1]);
-  return arr.slice(0, 5).map((e) => [e[0], Math.round(e[1] * 100)]);
+  return arr.slice(0, 5);
 }
 
 function cleanLook(l, base) {
@@ -155,7 +172,7 @@ class GameRoom extends Room {
   maxClients = MAX;
   autoDispose = false;
 
-  top() { return topList(this.board.values()); } // [이름, 반지름*100] 상위 5명
+  top() { return topSnow(); }
   keyOf(p) { return p.uid || p.id; } // 눈사람 주인 구분: 로그인한 사람은 계정, 아니면 접속 ID
   sendSnow(type, s) { // 받는 사람마다 "내 것인지"가 달라서 한 명씩 보내요
     this.clients.forEach((c) => { const q = this.players.get(c.sessionId); if (q && q.ready) c.send(type, snowPub(s, this.keyOf(q))); });
@@ -301,7 +318,7 @@ class GameRoom extends Room {
         this.sendSnow("snow", tgt);
       } else {
         const id = now.toString(36) + Math.random().toString(36).slice(2, 6);
-        const s = { id, owner: key, oname: p.n, x: dx, z: dz, a: p.r + Math.PI, b: [R], name: "", t: now, dirty: true }; // 얼굴은 내려놓은 사람 쪽을 봐요
+        const s = { id, owner: key, oname: p.n, x: dx, z: dz, a: p.r + Math.PI, b: [R], name: "", k: defDeco(), t: now, dirty: true }; // 얼굴은 내려놓은 사람 쪽을 봐요
         snowmen.set(id, s);
         this.sendSnow("snow", s);
         if (snowmen.size > SNOW_MAX) { // 너무 많으면 가장 오래된 것부터 치워요
@@ -318,6 +335,15 @@ class GameRoom extends Room {
       if (!s || s.owner !== this.keyOf(p) || s.b.length < 2) return;
       s.name = String(m.n || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, SNOW_NAME_MAX);
       s.dirty = true;
+      this.sendSnow("snow", s);
+    });
+    // 눈사람 꾸미기 (주인만, 눈덩이 2개 이상일 때): 색·모자·목도리·단추·팔·안경
+    this.onMessage("snowdeco", (client, m) => {
+      const p = this.players.get(client.sessionId);
+      if (!p || !p.ready || this.roomName !== "hill" || !m) return;
+      const s = snowmen.get(String(m.id));
+      if (!s || s.owner !== this.keyOf(p) || s.b.length < 2) return;
+      s.k = cleanDeco(m.k); s.dirty = true;
       this.sendSnow("snow", s);
     });
     // 내 눈사람 치우기
@@ -377,7 +403,9 @@ class GameRoom extends Room {
       if (flat.length) this.broadcast("balls", flat);
     }, 500);
     this.clock.setInterval(() => {
-      if (this.boardDirty) { this.boardDirty = false; this.broadcast("rank", this.top()); }
+      if (this.roomName !== "hill") return;
+      const list = this.top(), sig = JSON.stringify(list);
+      if (sig !== this.rankSig) { this.rankSig = sig; this.broadcast("rank", list); }
     }, 2000);
   }
 

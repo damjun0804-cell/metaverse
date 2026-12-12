@@ -403,21 +403,62 @@ function makeGlassEnv(){
   t.dispose(); pm.dispose();
   return env;
 }
+// ---- 전구 표현 ----
+// 원본(블렌더)의 전구는 '발광 + 번짐 효과'로 빛나 보여요. 웹에서는 번짐 효과가 없으니
+// ① 전구는 조명을 안 받는 따뜻한 색으로 칠하고 ② 전구 자리마다 부드러운 빛무리를 겹쳐서 비슷하게 만들어요.
+var bulbMats = {}, glowSpriteMat = null;
+function bulbMat(emissive){
+  var key = emissive.getHexString();
+  if (!bulbMats[key]) bulbMats[key] = new THREE.MeshBasicMaterial({color: emissive.clone().lerp(new THREE.Color(1, 1, 1), .35)});   // 주황 + 흰색 약간 = 따뜻한 전구색
+  return bulbMats[key];
+}
+function addBulbGlow(g, meshes){
+  if (!glowSpriteMat){
+    var tex = canvasTex(64, 64, function(c, w, h){
+      var gr = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      gr.addColorStop(0, 'rgba(255,225,170,1)'); gr.addColorStop(.25, 'rgba(255,170,80,.55)'); gr.addColorStop(1, 'rgba(255,140,40,0)');
+      c.fillStyle = gr; c.fillRect(0, 0, w, h);
+    });
+    glowSpriteMat = new THREE.SpriteMaterial({map: tex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .75});
+  }
+  var cl = [], v = new THREE.Vector3(), R = .09;   // 가까운 점들을 한 전구로 묶어요 (g 안쪽 좌표 기준)
+  meshes.forEach(function(m){
+    var pos = m.geometry.attributes.position;
+    for (var i = 0; i < pos.count; i++){
+      v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); g.worldToLocal(v);
+      var hit = null;
+      for (var k = 0; k < cl.length; k++){ if (cl[k].p.distanceTo(v) < R){ hit = cl[k]; break; } }
+      if (hit){ hit.s.add(v); hit.n++; hit.p.copy(hit.s).divideScalar(hit.n); } else cl.push({s: v.clone(), n: 1, p: v.clone()});
+    }
+  });
+  if (cl.length > 300) return;   // 예상 밖으로 많으면 빛무리는 생략 (성능 보호)
+  cl.forEach(function(b){
+    if (b.n < 20) return;        // 모서리에서 생긴 작은 조각은 건너뛰어요
+    var s = new THREE.Sprite(glowSpriteMat), out = Math.hypot(b.p.x, b.p.z) || 1;
+    s.position.set(b.p.x + b.p.x / out * .08, b.p.y, b.p.z + b.p.z / out * .08);   // 나무 바깥쪽으로 살짝 빼서 잎에 덜 가려져요
+    s.scale.set(.5, .5, 1); s.raycast = function(){}; g.add(s);
+  });
+}
 function loadGlb(cfg){
   if (!THREE.GLTFLoader){ console.error('GLTFLoader 로드 실패'); return; }
   var room = curId;
   if (cfg.env && !glassEnv) glassEnv = makeGlassEnv();
   new THREE.GLTFLoader().load(cfg.file, function(gltf){
     if (curId !== room) return;                          // 로딩 중 다른 방으로 이동했으면 버려요
-    var obj = gltf.scene;
+    var obj = gltf.scene, bulbs = [];
     obj.traverse(function(o){
       if (o.isLight) o.visible = false;                  // 파일 안 라이트는 끄고 사이트 조명만 써요
       if (o.isMesh && o.material){
-        (Array.isArray(o.material) ? o.material : [o.material]).forEach(function(m){
+        var arr = Array.isArray(o.material) ? o.material : [o.material];
+        arr.forEach(function(m, mi){
+          if (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > .05){   // 빛나는 전구: 기본색이 거의 흰색이라 조명을 받으면 하얗게 떠요
+            var bm2 = bulbMat(m.emissive);                                      // → 조명과 상관없이 따뜻한 전구색으로 그려요
+            if (Array.isArray(o.material)) o.material[mi] = bm2; else o.material = bm2;
+            if (bulbs.indexOf(o) < 0) bulbs.push(o);
+            return;
+          }
           if (cfg.env){ m.envMap = glassEnv; m.envMapIntensity = 1; }
           if (m.transmission > 0){ m.transparent = true; m.depthWrite = false; }   // 유리는 비쳐 보이게
-          var ex = m.userData && m.userData.gltfExtensions && m.userData.gltfExtensions.KHR_materials_emissive_strength;
-          if (ex && ex.emissiveStrength) m.emissiveIntensity = ex.emissiveStrength;   // 빛나는 장식의 밝기 (three r128은 이 값을 몰라서 직접 넣어요)
           m.needsUpdate = true;
         });
       }
@@ -429,6 +470,7 @@ function loadGlb(cfg){
     if (cfg.rot) g.rotation.y = cfg.rot;
     g.userData.keep = true; world.add(g);
     g.updateMatrixWorld(true);
+    if (bulbs.length) addBulbGlow(g, bulbs);             // 전구마다 빛무리
     if (cfg.solid !== false){                            // 캐릭터가 통과하지 않게 막아요
       var b = new THREE.Box3().setFromObject(g);
       rectCols.push({x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z, m: HOUSE_MARGIN});

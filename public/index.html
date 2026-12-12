@@ -380,10 +380,17 @@ function loadDoasroom(){
   }, undefined, function(e){ console.error('room.fbx 로드 실패', e); });
 }
 
-// ---- 유리 트리 넣기 (파일은 public/tree_small_web.glb) ----
-var GLASS_URL = 'tree_small_web.glb';
-var GLASS_POS = {x: -20, z: -12};   // 놓을 자리 (큰 트리 왼쪽. 큰 트리는 0,-12 / 집은 36,-12)
-var GLASS_H = 6;                     // 트리 키(칸, 1칸 = 1m). 크기는 이 키에 맞춰 자동으로 맞춰요
+// ---- GLB 모델(유리 트리 등) 넣기 ----
+// 넣을 모델 목록: 새 모델은 한 줄씩 추가하면 돼요 (파일은 모두 public 폴더에 두세요)
+//  file: 파일 이름 / x,z: 놓을 자리 / h: 키(칸, 1칸=1m, 크기는 이 키에 맞춰 자동 조절)
+//  env: 반사용 하늘 그림을 입힐지 (유리·금속 장식이 있으면 true. 없으면 금속 부분이 까맣게 보여요)
+//  선택: rot(방향, 라디안) / solid:false(캐릭터가 통과 가능)
+// 자리 참고: 큰 트리 (0,-12) / 집 (36,-12) / 유리 트리 (-20,-12)
+var GLB_LIST = [
+  {file: 'tree_small_web.glb',   x: -20, z: -12, h: 6, env: true},   // 유리 트리
+  {file: 'tree_web.glb',         x: -32, z: -12, h: 6, env: true},   // 새 트리 1
+  {file: 'tree_web_no_area.glb', x: -20, z:   4, h: 6, env: true}    // 새 트리 2
+];
 var glassEnv = null;                 // 유리에 비칠 하늘 그림 (한 번만 만들어요)
 function makeGlassEnv(){
   var c = document.createElement('canvas'); c.width = 256; c.height = 128;
@@ -396,31 +403,40 @@ function makeGlassEnv(){
   t.dispose(); pm.dispose();
   return env;
 }
-function loadGlassTree(){
+function loadGlb(cfg){
   if (!THREE.GLTFLoader){ console.error('GLTFLoader 로드 실패'); return; }
   var room = curId;
-  if (!glassEnv) glassEnv = makeGlassEnv();
-  new THREE.GLTFLoader().load(GLASS_URL, function(gltf){
+  if (cfg.env && !glassEnv) glassEnv = makeGlassEnv();
+  new THREE.GLTFLoader().load(cfg.file, function(gltf){
     if (curId !== room) return;                          // 로딩 중 다른 방으로 이동했으면 버려요
     var obj = gltf.scene;
     obj.traverse(function(o){
       if (o.isLight) o.visible = false;                  // 파일 안 라이트는 끄고 사이트 조명만 써요
       if (o.isMesh && o.material){
-        var m = o.material;
-        m.envMap = glassEnv; m.envMapIntensity = 1;
-        if (m.transmission > 0){ m.transparent = true; m.depthWrite = false; }   // 유리는 비쳐 보이게
-        m.needsUpdate = true;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(function(m){
+          if (cfg.env){ m.envMap = glassEnv; m.envMapIntensity = 1; }
+          if (m.transmission > 0){ m.transparent = true; m.depthWrite = false; }   // 유리는 비쳐 보이게
+          var ex = m.userData && m.userData.gltfExtensions && m.userData.gltfExtensions.KHR_materials_emissive_strength;
+          if (ex && ex.emissiveStrength) m.emissiveIntensity = ex.emissiveStrength;   // 빛나는 장식의 밝기 (three r128은 이 값을 몰라서 직접 넣어요)
+          m.needsUpdate = true;
+        });
       }
     });
     var box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
     var g = new THREE.Group(); g.add(obj);
     obj.position.set(-ctr.x, -box.min.y, -ctr.z);        // 가운데 정렬 + 바닥에 붙이기
-    g.scale.setScalar(GLASS_H / size.y); g.position.set(GLASS_POS.x, 0, GLASS_POS.z);
+    g.scale.setScalar(cfg.h / size.y); g.position.set(cfg.x, 0, cfg.z);
+    if (cfg.rot) g.rotation.y = cfg.rot;
     g.userData.keep = true; world.add(g);
     g.updateMatrixWorld(true);
-    var b = new THREE.Box3().setFromObject(g);           // 캐릭터가 트리를 통과하지 않게 막아요
-    rectCols.push({x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z, m: HOUSE_MARGIN});
-  }, undefined, function(e){ console.error('유리 트리 로드 실패', e); });
+    if (cfg.solid !== false){                            // 캐릭터가 통과하지 않게 막아요
+      var b = new THREE.Box3().setFromObject(g);
+      rectCols.push({x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z, m: HOUSE_MARGIN});
+    }
+  }, undefined, function(e){ console.error(cfg.file + ' 로드 실패', e); });
+}
+function loadGlassTree(){   // 목록의 모델을 모두 불러와요 (하나가 실패해도 나머지는 계속)
+  GLB_LIST.forEach(function(cfg){ try { loadGlb(cfg); } catch(e){ console.error(cfg.file, e); } });
 }
 
 // ---------- 2. 우체통 ----------

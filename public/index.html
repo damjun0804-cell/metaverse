@@ -988,10 +988,14 @@ function addLog(text, sys){
   setTimeout(function(){ if (d.parentNode) d.parentNode.removeChild(d); }, 20000);
 }
 var chatHist = [];
-function pushHist(n, t, ts){ chatHist.push({n: n, t: t, ts: ts}); if (chatHist.length > 100) chatHist.shift(); if ($('chatHist').style.display === 'block') renderChatHist(); }
+var CHAT_SHOW_MS = 30000;   // 게임 안에서는 30초 지난 채팅을 보여주지 않아요 (DB에는 서버가 계속 저장)
+function pruneHist(){ var lim = Date.now() - CHAT_SHOW_MS; while (chatHist.length && chatHist[0].at < lim) chatHist.shift(); }
+function pushHist(n, t, ts){ chatHist.push({n: n, t: t, ts: ts, at: Date.now()}); if (chatHist.length > 100) chatHist.shift(); if ($('chatHist').style.display === 'block') renderChatHist(); }
+setInterval(function(){ var n = chatHist.length; pruneHist(); if (n !== chatHist.length && $('chatHist').style.display === 'block') renderChatHist(); }, 1000);
 function renderChatHist(){
+  pruneHist();
   var el = $('chatHist'); el.textContent = '';
-  if (!chatHist.length){ var d0 = document.createElement('div'); d0.textContent = '아직 채팅이 없어요'; d0.style.opacity = '.6'; el.appendChild(d0); return; }
+  if (!chatHist.length) return;
   chatHist.slice(-40).forEach(function(c){
     var d = document.createElement('div'), tm = c.ts ? new Date(c.ts).toLocaleTimeString('ko-KR', {hour: '2-digit', minute: '2-digit'}) + ' ' : '';
     d.textContent = tm + c.n + ': ' + c.t; el.appendChild(d);
@@ -1136,7 +1140,8 @@ function bindRoom(r){
     }).catch(cloudErr);
     if (!d.re){ player.position.set(d.me.x, 0, d.me.z); facing = 0; yaw = 0; }   // 재접속이면 내 위치·시점은 그대로 둬요
     clearOthers(); d.players.forEach(addOther); updateHud();
-    chatHist = []; (d.chat || []).forEach(function(c){ chatHist.push({n: c[0], t: c[1], ts: c[2]}); });   // 서버에 저장된 지난 채팅
+    chatHist = []; var skew = d.now ? Date.now() - d.now : 0;   // 서버-내 시계 차이 보정
+    (d.chat || []).forEach(function(c){ chatHist.push({n: c[0], t: c[1], ts: c[2], at: c[2] + skew}); }); pruneHist();   // 최근 30초 채팅만
     if (!d.re) chatHist.slice(-4).forEach(function(c){ addLog(c.n + ': ' + c.t, true); });
     myIdx = d.me.i; if (curId === 'hill'){ updateRank(d.rank || []); clearSnow(); (d.snow || []).forEach(upsertSnow); }
     if (d.re) addLog('다시 연결됐어요 ✅', true); else addLog(THEMES[curId].name + '에 입장했어요', true);

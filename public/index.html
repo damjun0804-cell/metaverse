@@ -951,14 +951,18 @@ function zoomBy(f){   // f > 1: 멀어지기, f < 1: 가까워지기
   if (zoomT < 1.4) zoomT = 0;   // 가장 가까이 오면 1인칭
 }
 function minPitch(d){ return -1.2; }   // 3인칭·1인칭 모두 위를 올려다볼 수 있어요 (드래그를 아래로 내리면 위를 봐요)
+canvas.addEventListener('contextmenu', function(e){ e.preventDefault(); });   // 우클릭 메뉴 막기
 canvas.addEventListener('pointerdown', function(e){
+  if (e.pointerType === 'mouse' && e.button !== 0) return;   // 마우스는 왼쪽 버튼만 써요 (우클릭·휠클릭은 무시)
   pts[e.pointerId] = {x: e.clientX, y: e.clientY}; canvas.setPointerCapture(e.pointerId); $('panel').style.display='none';
   var n = nPts();
   if (n === 1){ lookId = e.pointerId; lx = e.clientX; ly = e.clientY; }
   else if (n === 2){ lookId = null; multiTouch = true; pinchD = pinchDist(); }
 });
 canvas.addEventListener('pointermove', function(e){
-  var q = pts[e.pointerId]; if (!q) return; q.x = e.clientX; q.y = e.clientY;
+  var q = pts[e.pointerId]; if (!q) return;
+  if (e.pointerType === 'mouse' && !(e.buttons & 1)){ lookEnd(e); return; }   // 왼쪽 버튼이 이미 떼어졌으면 시점 회전 종료 (pointerup을 놓쳐도 마우스를 안 따라가요)
+  q.x = e.clientX; q.y = e.clientY;
   if (nPts() >= 2){ var d = pinchDist(); if (pinchD > 0 && d > 0) zoomBy(pinchD / d); pinchD = d; return; }
   if (e.pointerId !== lookId) return;
   yaw -= (e.clientX-lx)*.006; pitch = Math.min(1.2, Math.max(minPitch(camD), pitch+(e.clientY-ly)*.005)); lx=e.clientX; ly=e.clientY;
@@ -2096,7 +2100,7 @@ $('rollBtn').addEventListener('click', function(){
 
 // 3D 물체를 직접 눌러도 열려요 (짧게 톡 누를 때만. 드래그는 시점 회전)
 var tapS = null;
-canvas.addEventListener('pointerdown', function(e){ tapS = {x: e.clientX, y: e.clientY, t: performance.now()}; });
+canvas.addEventListener('pointerdown', function(e){ if (e.pointerType === 'mouse' && e.button !== 0) return; tapS = {x: e.clientX, y: e.clientY, t: performance.now()}; });
 canvas.addEventListener('pointerup', function(e){
   var s0 = tapS; tapS = null;
   if (!s0 || !joined || uiOpen || dress || multiTouch) return;

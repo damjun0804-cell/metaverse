@@ -61,6 +61,7 @@ const snowPub = (s, key) => ({ id: s.id, x: +s.x.toFixed(2), z: +s.z.toFixed(2),
 // ---- 저장되는 데이터 (서버 메모리에 두고 주기적으로 Supabase에 반영) ----
 const recs = new Map(); // 로그인 확인된 사람의 눈덩이 기록: uid -> { name, dist, dirty }
 const CHAT_KEEP = 40; // 방마다 최근 채팅 몇 개를 보여줄지
+const CHAT_SHOW_MS = 30000; // 게임 안에서는 30초 지난 채팅을 보여주지 않아요 (DB에는 그대로 남아요)
 const chatCache = {}; ROOMS.forEach((r) => (chatCache[r.id] = []));
 let chatBuf = []; // 아직 저장 안 된 채팅
 
@@ -79,7 +80,6 @@ async function loadPersisted() {
       chatCache[rm.id] = (r.data || []).reverse().map((c) => [c.name, c.body, Date.parse(c.created_at)]);
     } catch (e) { console.error("채팅 불러오기 실패(" + rm.id + "):", e.message || e); }
   }
-  try { await db.from("chat_logs").delete().lt("created_at", new Date(Date.now() - 14 * 864e5).toISOString()); } catch (e) {} // 14일 지난 채팅은 정리
 }
 async function flushRecs() {
   if (!db) return;
@@ -202,7 +202,7 @@ class GameRoom extends Room {
       const first = !p.ready, re = !!p.resync; // re: 끊겼다가 돌아온 연결
       p.ready = true; p.resync = false;
       const others = [...this.players.values()].filter((q) => q.ready && q.id !== p.id).map(pub);
-      client.send("init", { id: p.id, me: pub(p), re: re ? 1 : 0, room: this.roomName, players: others, rank: this.roomName === "hill" ? this.top() : undefined, snow: this.roomName === "hill" ? this.allSnow(p) : undefined, chat: (chatCache[this.roomName] || []).slice() });
+      client.send("init", { id: p.id, me: pub(p), re: re ? 1 : 0, room: this.roomName, players: others, rank: this.roomName === "hill" ? this.top() : undefined, snow: this.roomName === "hill" ? this.allSnow(p) : undefined, chat: (chatCache[this.roomName] || []).filter((c) => Date.now() - c[2] < CHAT_SHOW_MS), now: Date.now() });
       if (first) this.broadcast("join", pub(p), { except: client }); // 재접속은 다른 사람에게 다시 알리지 않아요
       if (re && p.rolling) p.dirtyBall = true; // 굴리던 눈덩이 크기를 다시 보내요
     });
@@ -273,7 +273,7 @@ class GameRoom extends Room {
       p.last = now;
       const ts = Date.now();
       this.broadcast("chat", { id: p.id, n: p.n, t, ts });
-      const cc = chatCache[this.roomName]; cc.push([p.n, t, ts]); if (cc.length > CHAT_KEEP) cc.shift();
+      const cc = chatCache[this.roomName]; cc.push([p.n, t, ts]); while (cc.length && (cc.length > CHAT_KEEP || ts - cc[0][2] >= CHAT_SHOW_MS)) cc.shift(); // 30초 지난 건 메모리에서도 비워요 (DB는 chatBuf로 따로 저장)
       chatBuf.push({ room: this.roomName, uid: p.uid || null, name: p.n, body: t }); if (chatBuf.length > 500) chatBuf.shift();
     });
 

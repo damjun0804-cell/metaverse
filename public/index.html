@@ -454,6 +454,7 @@ function loadGlb(cfg){
             var bm2 = bulbMat(m.emissive);                                      // → 조명과 상관없이 따뜻한 전구색으로 그려요
             if (Array.isArray(o.material)) o.material[mi] = bm2; else o.material = bm2;
             if (bulbs.indexOf(o) < 0) bulbs.push(o);
+            o.userData.bulb = true;                                             // 복제본에서도 전구를 찾을 수 있게 표시
             return;
           }
           if (cfg.env){ m.envMap = skyEnv; m.envMapIntensity = 1; }
@@ -462,17 +463,22 @@ function loadGlb(cfg){
       }
     });
     var box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
-    var g = new THREE.Group(); g.add(obj);
-    obj.position.set(-ctr.x, -box.min.y, -ctr.z);        // 가운데 정렬 + 바닥에 붙이기
-    g.scale.setScalar(cfg.h / size.y); g.position.set(cfg.x, 0, cfg.z);
-    if (cfg.rot) g.rotation.y = cfg.rot;
-    g.userData.keep = true; world.add(g);
-    g.updateMatrixWorld(true);
-    if (bulbs.length) addBulbGlow(g, bulbs);             // 전구마다 빛무리
-    if (cfg.solid !== false){                            // 캐릭터가 통과하지 않게 막아요
-      var b = new THREE.Box3().setFromObject(g);
-      rectCols.push({x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z, m: HOUSE_MARGIN});
-    }
+    var spots = cfg.spots || [[cfg.x, cfg.z]];           // spots: [[x,z],...] 로 같은 모델을 여러 자리에 놓을 수 있어요
+    spots.forEach(function(sp, si){
+      var inst = si === 0 ? obj : obj.clone(true);       // 첫 자리는 원본, 나머지는 복제 (모양·재질은 공유해서 가벼워요)
+      var g = new THREE.Group(); g.add(inst);
+      inst.position.set(-ctr.x, -box.min.y, -ctr.z);     // 가운데 정렬 + 바닥에 붙이기
+      g.scale.setScalar(cfg.h / size.y); g.position.set(sp[0], 0, sp[1]);
+      if (cfg.rot) g.rotation.y = cfg.rot;
+      g.userData.keep = true; world.add(g);
+      g.updateMatrixWorld(true);
+      var bl = []; inst.traverse(function(o){ if (o.userData.bulb) bl.push(o); });
+      if (bl.length) addBulbGlow(g, bl);                 // 전구마다 빛무리
+      if (cfg.solid !== false){                          // 캐릭터가 통과하지 않게 막아요
+        var b = new THREE.Box3().setFromObject(g);
+        rectCols.push({x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z, m: HOUSE_MARGIN});
+      }
+    });
   }, undefined, function(e){ console.error(cfg.file + ' 로드 실패', e); });
 }
 function loadGlbModels(){   // 목록의 모델을 모두 불러와요 (하나가 실패해도 나머지는 계속)
@@ -618,11 +624,10 @@ function buildCafe(){
   function pend(x, z, y){ cyl(.02, .02, WH - y, 0x222222, x, (WH + y) / 2, z); put(new THREE.CylinderGeometry(.2, .7, .5, 14, 1, true), shade, x, y, z); sph(.17, 0xfff0b0, x, y - .1, z, undefined, true); }
   tables.forEach(function(t){ pend(t[0], t[1], 5.2); });
   [-18, -12, -6].forEach(function(x){ pend(x, CZ, 4.6); });
-  // 화분 + 크리스마스 트리
-  [[-36.6, -30.4], [36.6, -30.4], [-36.6, 30.2], [-36.6, 0], [36.6, 0]].forEach(function(p){
-    cyl(.5, .4, .7, 0xb4673a, p[0], .35, p[1]); sph(.6, 0x2f7d4f, p[0], 1.2, p[1]); sph(.45, 0x3a9a5e, p[0] + .3, 1.65, p[1] + .1); sph(.4, 0x2f7d4f, p[0] - .25, 1.55, p[1] - .1);
-    giftCols.push({x: p[0], z: p[1], r: .8});
-  });
+  // 화분 자리에 tree_web.glb 트리 (로비 트리 키 6칸의 50% = 3칸)
+  var CAFE_TREE_SPOTS = [[-36.6, -30.4], [36.6, -30.4], [-36.6, 30.2], [-36.6, 0], [36.6, 0]];
+  try { loadGlb({file: 'tree_web.glb', spots: CAFE_TREE_SPOTS, h: 3, env: true}); } catch(e){ console.error('카페 트리 모델 실패', e); }
+  // 크리스마스 트리
   var LC = [0xff4a4a, 0xffd84a, 0x6fd0ff, 0x7aff9a];
   [[35, 28], [-35, 22], [35, -22]].forEach(function(tp){
     var tx = tp[0], tz = tp[1];

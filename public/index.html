@@ -624,18 +624,10 @@ function buildCafe(){
   function pend(x, z, y){ cyl(.02, .02, WH - y, 0x222222, x, (WH + y) / 2, z); put(new THREE.CylinderGeometry(.2, .7, .5, 14, 1, true), shade, x, y, z); sph(.17, 0xfff0b0, x, y - .1, z, undefined, true); }
   tables.forEach(function(t){ pend(t[0], t[1], 5.2); });
   [-18, -12, -6].forEach(function(x){ pend(x, CZ, 4.6); });
-  // 화분 자리에 tree_web.glb 트리 (로비 트리 키 6칸의 50% = 3칸)
-  var CAFE_TREE_SPOTS = [[-36.6, -30.4], [36.6, -30.4], [-36.6, 30.2], [-36.6, 0], [36.6, 0]];
+  // 좌우 벽 쪽에 tree_web.glb 트리 (왼쪽 3, 오른쪽 3) (로비 트리 키 6칸의 50% = 3칸)
+  var CAFE_TREE_SPOTS = [[-36.6, -30.4], [-36.6, 0], [-36.6, 30.2], [36.6, -30.4], [36.6, 0], [36.6, 30.2]];   // 왼쪽 3 + 오른쪽 3
   try { loadGlb({file: 'tree_web.glb', spots: CAFE_TREE_SPOTS, h: 3, env: true}); } catch(e){ console.error('카페 트리 모델 실패', e); }
-  // 크리스마스 트리
   var LC = [0xff4a4a, 0xffd84a, 0x6fd0ff, 0x7aff9a];
-  [[35, 28], [-35, 22], [35, -22]].forEach(function(tp){
-    var tx = tp[0], tz = tp[1];
-    cyl(.2, .25, .8, 0x6b4a2f, tx, .4, tz);
-    [[1.5, 1.7, 1.1], [1.2, 1.5, 2.3], [.9, 1.3, 3.3]].forEach(function(t){ put(new THREE.ConeGeometry(t[0], t[1], 10), cm(0x2f7d4f), tx, t[2], tz); });
-    for (i = 0; i < 12; i++){ var an = i * 2.4, rr = .95 - (i % 4) * .18, yy = 1.2 + (i % 4) * .85; sph(.1, LC[i % 4], tx + Math.cos(an) * rr, yy, tz + Math.sin(an) * rr, undefined, true); }
-    sph(.2, 0xffd84a, tx, 4.1, tz, undefined, true); giftCols.push({x: tx, z: tz, r: 1.6});
-  });
   // 천장 전구 줄
   var pts = [], nb = Math.floor((HX * 2 - .8) / .8), ns = Math.floor((HZ * 2 - 1.2) / .8);
   for (i = 0; i < nb; i++) pts.push([-HX + .4 + i * .8, 6.55 - .25 * Math.abs(Math.sin(i * .5)), -HZ + .25]);

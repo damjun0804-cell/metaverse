@@ -431,8 +431,12 @@ function loadGlb(cfg){
       var bl = []; inst.traverse(function(o){ if (o.userData.bulb) bl.push(o); });
       if (bl.length) addBulbGlow(g, bl);                 // 전구마다 빛무리
       if (cfg.solid !== false){                          // 캐릭터가 통과하지 않게 막아요
+        // 회전한 집은 '회전 전' 상자를 재서, 집과 같은 각도로 돌린 상자로 막아요 (회전 후 상자를 재면 대각선으로 커져서 허공에 막혀요)
+        var rot0 = g.rotation.y; g.rotation.y = 0; g.updateMatrixWorld(true);
         var b = new THREE.Box3().setFromObject(g);
-        rectCols.push({x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z, m: SOLID_MARGIN});
+        g.rotation.y = rot0; g.updateMatrixWorld(true);
+        var lx0 = (b.min.x + b.max.x) / 2 - g.position.x, lz0 = (b.min.z + b.max.z) / 2 - g.position.z, c0 = Math.cos(rot0), s0 = Math.sin(rot0);
+        rectCols.push({rot: rot0, cx: g.position.x + lx0 * c0 + lz0 * s0, cz: g.position.z - lx0 * s0 + lz0 * c0, hx: (b.max.x - b.min.x) / 2, hz: (b.max.z - b.min.z) / 2, m: SOLID_MARGIN});
       }
     });
   }, undefined, function(e){ console.error('[GLB] ' + cfg.file + ' 로드 실패 (파일 경로/이름, 압축 방식을 확인하세요)', e); });
@@ -2002,6 +2006,15 @@ function collide(pos){
   });
   rectCols.forEach(function(rc){
     var m = rc.m === undefined ? .45 : rc.m;
+    if (rc.rot !== undefined){   // 회전한 상자: 상자 기준 좌표로 바꿔서 밀어낸 뒤 되돌려요
+      var rc_c = Math.cos(rc.rot), rc_s = Math.sin(rc.rot), rdx = pos.x - rc.cx, rdz = pos.z - rc.cz;
+      var lx = rdx * rc_c - rdz * rc_s, lz = rdx * rc_s + rdz * rc_c, hx = rc.hx + m, hz = rc.hz + m;
+      if (Math.abs(lx) < hx && Math.abs(lz) < hz){
+        if (hx - Math.abs(lx) < hz - Math.abs(lz)) lx = (lx < 0 ? -hx : hx); else lz = (lz < 0 ? -hz : hz);
+        pos.x = rc.cx + lx * rc_c + lz * rc_s; pos.z = rc.cz - lx * rc_s + lz * rc_c;
+      }
+      return;
+    }
     var x0 = rc.x0 - m, x1 = rc.x1 + m, z0 = rc.z0 - m, z1 = rc.z1 + m;
     if (pos.x > x0 && pos.x < x1 && pos.z > z0 && pos.z < z1){
       var dl = pos.x - x0, dr = x1 - pos.x, dt = pos.z - z0, db = z1 - pos.z, mn = Math.min(dl, dr, dt, db);

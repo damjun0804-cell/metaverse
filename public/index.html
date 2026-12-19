@@ -306,7 +306,7 @@ function buildRoom(id){
   else {
     var ground = put(new THREE.CircleGeometry(96, 96), cm(th.ground), 0, 0, 0); ground.rotation.x = -Math.PI / 2;
     var leafM = mat(th.leaf);
-    if (id === 'post') buildPost(leafM); else if (id === 'hill') buildHill(leafM); else buildPlaza(leafM);
+    if (id === 'post') buildPost(leafM); else if (id !== 'hill') buildPlaza(leafM);   // hill은 하얀 땅만 있어서 따로 만들 게 없어요
   }
   mergeWorld();
 }
@@ -379,7 +379,7 @@ function loadGlb(cfg){
   if (cfg.env && !skyEnv) skyEnv = makeSkyEnv();
   new THREE.GLTFLoader().load(cfg.file, function(gltf){
     if (curId !== room) return;                          // 로딩 중 다른 방으로 이동했으면 버려요
-    var obj = gltf.scene, bulbs = [];
+    var obj = gltf.scene;
     obj.traverse(function(o){
       if (o.isLight) o.visible = false;                  // 파일 안 라이트는 끄고 사이트 조명만 써요
       if (o.isMesh && o.material){
@@ -388,7 +388,6 @@ function loadGlb(cfg){
           if (cfg.bulbs !== false && m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > .05){   // 빛나는 전구: 기본색이 거의 흰색이라 조명을 받으면 하얗게 떠요
             var bm2 = bulbMat(m.emissive);                                      // → 조명과 상관없이 따뜻한 전구색으로 그려요
             if (Array.isArray(o.material)) o.material[mi] = bm2; else o.material = bm2;
-            if (bulbs.indexOf(o) < 0) bulbs.push(o);
             o.userData.bulb = true;                                             // 복제본에서도 전구를 찾을 수 있게 표시
             return;
           }
@@ -426,8 +425,10 @@ function bench(x, z, rot){
 // ---- 우체통 장소: 가운데 우체통 둘레에 집 5채 ----
 // 집을 만들 때마다 file에 glb 이름만 넣으면 돼요 (null이면 빈 자리). color는 그 집 앞 작은 우편함 색이에요.
 // mb: 집 중심 기준 우편함 자리 (x 오른쪽, z 현관 앞) - 집 크기가 다르면 집마다 바꿔주세요
+// 큰 glb는 깃허브에 못 올려서 Supabase Storage(public 버킷 'models')에서 불러와요
+var MODEL_BASE = 'https://kczfdmfazhuuxrtceyxg.supabase.co/storage/v1/object/public/models/';
 var POST_HOUSES = [
-  {file: 'cabin_xmas_nolight.glb', color: 0xd8343a},
+  {file: MODEL_BASE + 'cabin_xmas_nolight.glb', color: 0xd8343a},
   {file: null, color: 0x3a6fd8},
   {file: null, color: 0x2f9d5f},
   {file: null, color: 0xf2c230},
@@ -483,11 +484,6 @@ function buildPost(leafM){
   for (var t = 0; t < 36; t++){ var b = t / 36 * Math.PI * 2 + rnd() * .3, rr = 78 + rnd() * 9; tree(leafM, Math.cos(b) * rr, Math.sin(b) * rr, .9 + rnd() * .5); }
   for (var u = 0; u < 40; u++){ var b2 = rnd() * Math.PI * 2, r3 = 28 + rnd() * 44, ts = .9 + rnd() * .5; if (!nearHouseSlot(Math.cos(b2) * r3, Math.sin(b2) * r3)) tree(leafM, Math.cos(b2) * r3, Math.sin(b2) * r3, ts); }
   for (var v = 0; v < 40; v++){ var b3 = rnd() * Math.PI * 2, r4 = 16 + rnd() * 64, ms = .8 + rnd() * 1.2; if (!nearHouseSlot(Math.cos(b3) * r4, Math.sin(b3) * r4)) snowmound(Math.cos(b3) * r4, Math.sin(b3) * r4, ms); }
-}
-
-// ---------- 3. 눈 덮인 언덕 ----------
-function buildHill(leafM){
-  // 눈 덮인 언덕: 하얀 땅만 있어요 (나무·눈 언덕·표지판·장식 눈사람 없음)
 }
 
 // ---------- 4. 카페 (건물 안) ----------
@@ -582,7 +578,7 @@ function buildCafe(){
   [-18, -12, -6].forEach(function(x){ pend(x, CZ, 4.6); });
   // 좌우 벽 쪽에 tree_web.glb 트리 (왼쪽 3, 오른쪽 3) (로비 트리 키 6칸의 50% = 3칸)
   var CAFE_TREE_SPOTS = [[-36.6, -30.4], [-36.6, 0], [-36.6, 30.2], [36.6, -30.4], [36.6, 0], [36.6, 30.2]];   // 왼쪽 3 + 오른쪽 3
-  try { loadGlb({file: 'tree_web.glb', spots: CAFE_TREE_SPOTS, h: 3, env: true}); } catch(e){ console.error('카페 트리 모델 실패', e); }
+  try { loadGlb({file: MODEL_BASE + 'tree_web.glb', spots: CAFE_TREE_SPOTS, h: 3, env: true}); } catch(e){ console.error('카페 트리 모델 실패', e); }
   var LC = [0xff4a4a, 0xffd84a, 0x6fd0ff, 0x7aff9a];
   // 천장 전구 줄
   var pts = [], nb = Math.floor((HX * 2 - .8) / .8), ns = Math.floor((HZ * 2 - 1.2) / .8);

@@ -570,7 +570,7 @@ function buildCafe(){
   bx(2.8, 3.7, .16, 0x5a3a22, 0, 1.85, HZ - .08); bx(2.3, 3.3, .1, 0x8a5a3a, 0, 1.65, HZ - .17); bx(1.1, 1.3, .06, 0xcfe8ff, 0, 2.3, HZ - .24);
   sph(.09, 0xf2c230, .8, 1.6, HZ - .25); put(new THREE.TorusGeometry(.5, .13, 8, 18), cm(0x2f7d4f), 0, 3.0, HZ - .3); sph(.14, 0xd8343a, 0, 2.5, HZ - .32);
   // 카운터 · 계산대 · 커피머신 · 선반 (뒷벽을 따라 길게)
-  var CZ = -HZ + 2.2, CX = -10.5;
+  var CZ = -HZ + 2.2, CX = 0;   // 뒷벽 배치: 메뉴판 · 작업대(카운터) · 메뉴판 순서로, 카운터를 가운데에 놓아요
   bx(30, 1.2, 1.6, 0x7a4a2a, CX, .6, CZ); bx(30.4, .12, 1.9, 0xd9b98a, CX, 1.26, CZ);
   bx(.9, .55, .7, 0x333333, CX + 2.5, 1.6, CZ); bx(1.3, .95, .9, 0x666b73, CX - 3, 1.8, CZ - .2); sph(.08, 0xff4a4a, CX - 2.5, 2.0, CZ + .25, undefined, true);
   bx(.9, .55, .7, 0x333333, CX - 9, 1.6, CZ); bx(1.3, .95, .9, 0x666b73, CX + 8, 1.8, CZ - .2);
@@ -583,10 +583,10 @@ function buildCafe(){
   var menu = signPlane(3.4, 2.4, 512, 360, function(c, w, h){
     c.fillStyle = '#1f3a2a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c9a36a'; c.lineWidth = 10; c.strokeRect(8, 8, w - 16, h - 16);
     c.fillStyle = '#fff8ea'; c.textAlign = 'center'; c.font = '800 54px ' + FONT_KO; c.fillText('☕ MENU', w / 2, 80);
-    c.font = '600 36px ' + FONT_KO; ['핫초코', '따뜻한 라떼', '딸기 케이크', '눈꽃 쿠키', '생강 쿠키'].forEach(function(t, k){ c.fillText(t, w / 2, 140 + k * 44); });
+    c.font = '600 36px ' + FONT_KO; ['시아가 쓰던 소설책', '노트가 쓰던 만연필', '소리가 쓰던 안경', '오드가 쓰던 염주', '도담이가 쓰던 말랑이'].forEach(function(t, k){ c.fillText(t, w / 2, 140 + k * 44); });
   });
-  menu.position.set(21, 3.6, -HZ + .08); world.add(menu);
-  var menu2 = menu.clone(); menu2.position.set(29, 3.6, -HZ + .08); world.add(menu2);
+  menu.position.set(-22, 3.6, -HZ + .08);   // 왼쪽 메뉴판 world.add(menu);
+  var menu2 = menu.clone(); menu2.position.set(22, 3.6, -HZ + .08);   // 오른쪽 메뉴판 world.add(menu2);
   // 러그
   put(new THREE.CircleGeometry(16.5, 56), cm(0x8a2f2f), 0, .02, 6.6).rotation.x = -Math.PI / 2;
   put(new THREE.CircleGeometry(14.1, 56), cm(0xf0e2c8), 0, .04, 6.6).rotation.x = -Math.PI / 2;
@@ -595,13 +595,13 @@ function buildCafe(){
   chairGroup = new THREE.Group(); chairGroup.userData.keep = true; world.add(chairGroup);
   var tables = [];
   [-26, -13, 0, 13, 26].forEach(function(x, ix){ [-16, -2, 12].forEach(function(z, iz){ tables.push([x, z]); }); });
-  [-18, -15, -12, -9, -6, -3].forEach(function(x){ addChair(x, CZ + 1.5, Math.PI, true); });
+  [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5].forEach(function(x){ addChair(CX + x, CZ + 1.5, Math.PI, true); });
   tables.forEach(function(t, k){ cafeTable(t[0], t[1], 3, .6 + (k % 4) * .35); });
   // 조명
   var shade = new THREE.MeshLambertMaterial({color: 0xd9a14a, side: THREE.DoubleSide});
   function pend(x, z, y){ cyl(.02, .02, WH - y, 0x222222, x, (WH + y) / 2, z); put(new THREE.CylinderGeometry(.2, .7, .5, 14, 1, true), shade, x, y, z); sph(.17, 0xfff0b0, x, y - .1, z, undefined, true); }
   tables.forEach(function(t){ pend(t[0], t[1], 5.2); });
-  [-18, -12, -6].forEach(function(x){ pend(x, CZ, 4.6); });
+  [-7.5, -1.5, 4.5].forEach(function(x){ pend(CX + x, CZ, 4.6); });
   // 좌우 벽 쪽에 tree_web.glb 트리 (왼쪽 3, 오른쪽 3) (로비 트리 키 6칸의 50% = 3칸)
   var CAFE_TREE_SPOTS = [[-36.6, -30.4], [-36.6, 0], [-36.6, 30.2], [36.6, -30.4], [36.6, 0], [36.6, 30.2]];   // 왼쪽 3 + 오른쪽 3
   try { loadGlb({file: 'tree_web.glb', spots: CAFE_TREE_SPOTS, h: 3, env: true}); } catch(e){ console.error('카페 트리 모델 실패', e); }

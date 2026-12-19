@@ -427,9 +427,10 @@ function bench(x, z, rot){
 // ---- 우체통 장소: 가운데 우체통 둘레에 집 5채 ----
 // 집을 만들 때마다 file에 glb 이름만 넣으면 돼요 (null이면 빈 자리). color는 그 집 앞 작은 우편함 색이에요.
 // mb: 집 중심 기준 우편함 자리 (x 오른쪽, z 현관 앞) - 집 크기가 다르면 집마다 바꿔주세요
+// h: 그 집만 키(칸)를 따로 주고 싶을 때 (없으면 POST_HOUSE_H)
 var POST_HOUSES = [
-  {file: 'cabin_xmas_nolight.glb', color: 0xd8343a},
-  {file: null, color: 0x3a6fd8},
+  {file: 'cabin_xmas_nolight_web.glb', color: 0xd8343a},
+  {file: 'cabin_sia_web.glb', color: 0x3a6fd8},
   {file: null, color: 0x2f9d5f},
   {file: null, color: 0xf2c230},
   {file: null, color: 0x9b4ae2}
@@ -477,7 +478,7 @@ function buildPost(leafM){
   POST_HOUSES.forEach(function(hs, i){   // 집 + 그 집 앞 작은 우편함
     if (!hs.file) return;
     var sp = postHouseSpot(i), m = hs.mb || {x: 3.4, z: 6.8}, c = Math.cos(sp.rot), sn = Math.sin(sp.rot);
-    try { loadGlb({file: hs.file, spots: [[sp.x, sp.z]], rot: sp.rot, h: POST_HOUSE_H, env: true, bulbs: false}); } catch(e){ console.error(hs.file, e); }
+    try { loadGlb({file: hs.file, spots: [[sp.x, sp.z]], rot: sp.rot, h: hs.h || POST_HOUSE_H, env: true, bulbs: false}); } catch(e){ console.error(hs.file, e); }
     smallMailbox(sp.x + m.x * c + m.z * sn, sp.z - m.x * sn + m.z * c, sp.rot, hs.color);
   });
   var rnd = seeded(31);

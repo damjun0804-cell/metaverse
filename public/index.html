@@ -379,7 +379,7 @@ function loadGlb(cfg){
   var gl = new THREE.GLTFLoader();
   if (window.MeshoptDecoder) gl.setMeshoptDecoder(window.MeshoptDecoder);   // 압축(meshopt)된 glb도 읽어요
   gl.load(cfg.file, function(gltf){
-    if (gen !== buildGen) return;                        // 로딩 중 방이 바뀌었으면(다시 들어온 경우 포함) 버려요
+    if (gen !== buildGen){ console.warn('[GLB] 방이 바뀌어서 버렸어요:', cfg.file); return; }   // 로딩 중 방이 바뀌었으면(다시 들어온 경우 포함) 버려요
     var obj = gltf.scene;
     obj.traverse(function(o){
       if (o.isLight) o.visible = false;                  // 파일 안 라이트는 끄고 사이트 조명만 써요
@@ -399,6 +399,7 @@ function loadGlb(cfg){
     });
     var box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
     if (!(size.y > 0)){ console.error(cfg.file + ' 높이가 0이라 건너뛰어요'); return; }
+    console.info('[GLB] 로드됨:', cfg.file, '원본 크기', size.x.toFixed(2), size.y.toFixed(2), size.z.toFixed(2));
     var spots = cfg.spots || [[cfg.x, cfg.z]];           // spots: [[x,z],...] 로 같은 모델을 여러 자리에 놓을 수 있어요
     spots.forEach(function(sp, si){
       var inst = si === 0 ? obj : obj.clone(true);       // 첫 자리는 원본, 나머지는 복제 (모양·재질은 공유해서 가벼워요)
@@ -415,7 +416,7 @@ function loadGlb(cfg){
         rectCols.push({x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z, m: SOLID_MARGIN});
       }
     });
-  }, undefined, function(e){ console.error(cfg.file + ' 로드 실패', e); });
+  }, undefined, function(e){ console.error('[GLB] ' + cfg.file + ' 로드 실패 (파일 경로/이름, 압축 방식을 확인하세요)', e); });
 }
 // ---------- 2. 우체통 ----------
 function bench(x, z, rot){

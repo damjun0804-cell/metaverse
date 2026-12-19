@@ -397,7 +397,7 @@ function loadGlb(cfg){
     if (!dracoLoader){ dracoLoader = new THREE.DRACOLoader(); dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/'); }
     gl.setDRACOLoader(dracoLoader);
   }
-  gl.load(cfg.file, function(gltf){
+  gl.load(encodeURI(cfg.file), function(gltf){   // 파일 이름에 공백·한글·괄호가 있어도 불러와지게 인코딩
     if (gen !== buildGen){ console.warn('[GLB] 방이 바뀌어서 버렸어요:', cfg.file); return; }   // 로딩 중 방이 바뀌었으면(다시 들어온 경우 포함) 버려요
     var obj = gltf.scene;
     obj.traverse(function(o){
@@ -453,9 +453,9 @@ var POST_HOUSES = [
   // file이 null이면 집 모델 없이 같은 자리에 우편함만 놓여요
   {file: 'cabin_xmas_nolight_web.glb', color: 0xd8343a},
   {file: 'cabin_sia_web.glb', color: 0x3a6fd8},
-  {file: null, color: 0x2f9d5f},
-  {file: null, color: 0xf2c230},
-  {file: null, color: 0x9b4ae2}
+  {file: 'cabin_sia_web - 복사본.glb', color: 0x2f9d5f},      // 테스트용 복사본 집 (public 폴더에 같은 이름으로 넣어주세요)
+  {file: 'cabin_sia_web - 복사본.glb (2)', color: 0xf2c230},
+  {file: 'cabin_sia_web - 복사본.glb (3)', color: 0x9b4ae2}
 ];
 var POST_HOUSE_R = 28, POST_HOUSE_H = 8;   // 우체통에서 집까지 거리 / 집 키(칸, 1칸=1m)
 function postHouseSpot(i){   // i번째 집 자리: 뒤쪽 가운데부터 72°씩. 현관(+z)이 우체통을 바라봐요

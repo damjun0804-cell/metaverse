@@ -201,10 +201,6 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
   window.SBCreate = createClient;
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/fflate.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSUtils.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSCurve.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 (function(){
@@ -299,7 +295,7 @@ function snowmound(x, z, s){ var m = sph(s, 0xffffff, x, 0, z); m.scale.y = .5; 
 function buildRoom(id){
   var th = THEMES[id] || THEMES.plaza;
   clearWorld(); CM = {};
-  giant = null; papers = []; giftCols = []; rectCols = []; chairs = []; chairGroup = null; mailGroup = null; house = null; bagGroup = null; bagFig = null;
+  giant = null; papers = []; giftCols = []; rectCols = []; chairs = []; chairGroup = null; mailGroup = null; bagGroup = null; bagFig = null;
   roomBounds = {c: 87};
   scene.background = new THREE.Color(th.sky);
   scene.fog = th.indoor ? null : new THREE.Fog(th.sky, 35, 115);
@@ -318,78 +314,17 @@ function buildRoom(id){
 // ---------- 1. 로비 ----------
 function buildPlaza(leafM){
   buildGiantTree(leafM);
-  loadDoasroom();
-  try { loadGlbModels(); } catch(e){ console.error('트리 모델 실패', e); }   // 트리에 문제가 생겨도 입장은 되게 감싸요
   for (var i = 0; i < 30; i++){ var a = i / 30 * Math.PI * 2 + .15; lamp(Math.cos(a) * 75, Math.sin(a) * 75); }
 }
 
 
-// ---- 트리 옆에 room.fbx 넣기 (파일은 public/room.fbx) ----
-// FBX_SCALE = 0.02 → 원본(0.01)의 2배 크기예요. FBX 파일 단위(cm)를 월드 단위(1칸 = 1m)로 바꾸면서 2배로 키워요 → 방 바깥 크기 약 10.3칸. 비율은 그대로예요.
-// 벽(Wall_*)과 가구(침대·책상·식탁·냉장고·싱크대·벽난로·선반·의자 등)는 파일 안의 메시 위치를 읽어서 자동으로 막혀요.
-// 남쪽 벽 가운데 문으로 들어갈 수 있어요.
-var FBX_URL = 'room.fbx', FBX_SCALE = 0.02;             // 0.01 = 원본(cm→m), 0.02 = 2배. 1로 두면 FBX 숫자 그대로(515칸)라 월드보다 훨씬 커져요
-var FBX_POS = {x: 36, z: -12}, FBX_ROT = 0;              // 트리 오른쪽 옆. 회전은 0 / π/2 / π / 3π/2 (90° 단위)만 충돌이 정확해요
-var HOUSE_MARGIN = .25;                                  // 벽·가구에서 캐릭터가 떨어지는 거리 (문 폭 1칸을 지나갈 수 있게 작게)
-var house = null;                                        // 로드되면 {바깥/안쪽 범위, 천장}이 들어가요
-function loadDoasroom(){
-  if (!THREE.FBXLoader){ console.error('FBXLoader 로드 실패'); return; }
-  var room = curId;
-  new THREE.FBXLoader().load(FBX_URL, function(obj){
-    if (curId !== room || !giant) return;                 // 로딩 중 다른 방으로 이동했으면 버려요
-    var k = FBX_SCALE, box = new THREE.Box3().setFromObject(obj), ctr = box.getCenter(new THREE.Vector3());
-    var g = new THREE.Group(); g.add(obj);
-    obj.position.set(-ctr.x, -box.min.y, -ctr.z);         // 가운데 정렬 + 바닥에 붙이기
-    g.scale.setScalar(k); g.rotation.y = FBX_ROT; g.position.set(FBX_POS.x, 0, FBX_POS.z);
-    g.userData.keep = true; world.add(g);
-    g.updateMatrixWorld(true);
+var SOLID_MARGIN = .25;   // 트리 모델에서 캐릭터가 떨어지는 거리
 
-    // 1) 벽 메시마다 바닥 영역(상자)을 구해서 막아요. 문 위 가로대처럼 공중에 뜬 조각은 건너뛰어요 → 문이 열려 있어요
-    // 2) 가구 메시도 같은 방식으로 막아요. (바닥 카펫, 벽에 걸린 액자·조명, 식탁 위 소품은 건너뛰어요)
-    var ceil = null, ox0 = 1e9, ox1 = -1e9, oz0 = 1e9, oz1 = -1e9, thick = 1e9, furn = [], kept = [];
-    obj.traverse(function(o){
-      if (!o.isMesh) return;
-      if (/^ceiling/i.test(o.name)){ ceil = o; return; }
-      var b = new THREE.Box3().setFromObject(o);
-      if (/^wall/i.test(o.name)){
-        ox0 = Math.min(ox0, b.min.x); ox1 = Math.max(ox1, b.max.x); oz0 = Math.min(oz0, b.min.z); oz1 = Math.max(oz1, b.max.z);
-        thick = Math.min(thick, b.max.x - b.min.x, b.max.z - b.min.z);
-        if (b.min.y > 220 * k) return;                    // 캐릭터 키보다 높이 떠 있으면 지나갈 수 있어요
-        rectCols.push({x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z, m: HOUSE_MARGIN});
-        return;
-      }
-      var w = b.max.x - b.min.x, d = b.max.z - b.min.z;
-      if (b.max.y < 16 * k) return;                       // 바닥에 깔린 카펫·그릇
-      if (b.min.y > 100 * k) return;                      // 벽에 걸린 액자·조명·선반 위쪽 소품
-      if (b.min.y > 60 * k && w * d < 1600 * k * k) return; // 식탁·책상 위에 올려둔 작은 물건
-      furn.push({x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z});
-    });
-    // 큰 가구 안에 통째로 들어가는 작은 조각(의자 다리, 선반 위 병 등)은 합쳐서 하나로 둬요
-    furn.sort(function(a, c){ return (c.x1 - c.x0) * (c.z1 - c.z0) - (a.x1 - a.x0) * (a.z1 - a.z0); });
-    furn.forEach(function(f){
-      var e = 2 * k;
-      for (var i = 0; i < kept.length; i++){ var c = kept[i]; if (f.x0 >= c.x0 - e && f.x1 <= c.x1 + e && f.z0 >= c.z0 - e && f.z1 <= c.z1 + e) return; }
-      kept.push(f);
-    });
-    kept.forEach(function(f){ rectCols.push({x0: f.x0, x1: f.x1, z0: f.z0, z1: f.z1, m: HOUSE_MARGIN}); });
-    if (ceil){   // 건물 안에서 위를 보면 천장이 보이도록 (아래쪽에서도 그려지게 양면)
-      ceil.visible = true;
-      (Array.isArray(ceil.material) ? ceil.material : [ceil.material]).forEach(function(m){ if (m){ m.side = THREE.DoubleSide; m.needsUpdate = true; } });
-    }
-    if (ox1 > ox0) house = {ox0: ox0, ox1: ox1, oz0: oz0, oz1: oz1, ix0: ox0 + thick, ix1: ox1 - thick, iz0: oz0 + thick, iz1: oz1 - thick, ceil: ceil};
-  }, undefined, function(e){ console.error('room.fbx 로드 실패', e); });
-}
-
-// ---- GLB 모델(트리) 넣기 ----
-// 넣을 모델 목록: 새 모델은 한 줄씩 추가하면 돼요 (파일은 모두 public 폴더에 두세요)
+// ---- GLB 모델 넣기 ----
+// loadGlb({file, x, z, h, env}) 또는 loadGlb({file, spots: [[x,z],...], h, env}) 로 모델을 넣어요 (파일은 public 폴더에 두세요)
 //  file: 파일 이름 / x,z: 놓을 자리 / h: 키(칸, 1칸=1m, 크기는 이 키에 맞춰 자동 조절)
 //  env: 반사용 하늘 그림을 입힐지 (금속 장식이 있으면 true. 없으면 금속 부분이 까맣게 보여요)
 //  선택: rot(방향, 라디안) / solid:false(캐릭터가 통과 가능)
-// 자리 참고: 큰 트리 (0,-12) / 집 (36,-12)
-var GLB_LIST = [
-  {file: 'tree_web.glb',         x: -32, z: -12, h: 6, env: true},   // 트리 1
-  {file: 'tree_web_no_area.glb', x: -20, z: -12, h: 6, env: true}    // 트리 2
-];
 var skyEnv = null;                   // 금속 장식에 비칠 하늘 그림 (한 번만 만들어요)
 function makeSkyEnv(){
   var c = document.createElement('canvas'); c.width = 256; c.height = 128;
@@ -476,15 +411,11 @@ function loadGlb(cfg){
       if (bl.length) addBulbGlow(g, bl);                 // 전구마다 빛무리
       if (cfg.solid !== false){                          // 캐릭터가 통과하지 않게 막아요
         var b = new THREE.Box3().setFromObject(g);
-        rectCols.push({x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z, m: HOUSE_MARGIN});
+        rectCols.push({x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z, m: SOLID_MARGIN});
       }
     });
   }, undefined, function(e){ console.error(cfg.file + ' 로드 실패', e); });
 }
-function loadGlbModels(){   // 목록의 모델을 모두 불러와요 (하나가 실패해도 나머지는 계속)
-  GLB_LIST.forEach(function(cfg){ try { loadGlb(cfg); } catch(e){ console.error(cfg.file, e); } });
-}
-
 // ---------- 2. 우체통 ----------
 function bench(x, z, rot){
   var g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot;

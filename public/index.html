@@ -324,7 +324,7 @@ var SOLID_MARGIN = .25;   // 트리 모델에서 캐릭터가 떨어지는 거�
 // loadGlb({file, x, z, h, env}) 또는 loadGlb({file, spots: [[x,z],...], h, env}) 로 모델을 넣어요 (파일은 public 폴더에 두세요)
 //  file: 파일 이름 / x,z: 놓을 자리 / h: 키(칸, 1칸=1m, 크기는 이 키에 맞춰 자동 조절)
 //  env: 반사용 하늘 그림을 입힐지 (금속 장식이 있으면 true. 없으면 금속 부분이 까맣게 보여요)
-//  선택: rot(방향, 라디안) / solid:false(캐릭터가 통과 가능)
+//  선택: rot(방향, 라디안) / solid:false(캐릭터가 통과 가능) / bulbs:false(발광 재질을 전구로 바꾸지 않고 파일 그대로 써요)
 var skyEnv = null;                   // 금속 장식에 비칠 하늘 그림 (한 번만 만들어요)
 function makeSkyEnv(){
   var c = document.createElement('canvas'); c.width = 256; c.height = 128;
@@ -385,7 +385,7 @@ function loadGlb(cfg){
       if (o.isMesh && o.material){
         var arr = Array.isArray(o.material) ? o.material : [o.material];
         arr.forEach(function(m, mi){
-          if (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > .05){   // 빛나는 전구: 기본색이 거의 흰색이라 조명을 받으면 하얗게 떠요
+          if (cfg.bulbs !== false && m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > .05){   // 빛나는 전구: 기본색이 거의 흰색이라 조명을 받으면 하얗게 떠요
             var bm2 = bulbMat(m.emissive);                                      // → 조명과 상관없이 따뜻한 전구색으로 그려요
             if (Array.isArray(o.material)) o.material[mi] = bm2; else o.material = bm2;
             if (bulbs.indexOf(o) < 0) bulbs.push(o);
@@ -423,6 +423,32 @@ function bench(x, z, rot){
   bx(.12, .55, .6, 0x3a3a3a, -.9, .27, 0, g); bx(.12, .55, .6, 0x3a3a3a, .9, .27, 0, g);
   world.add(g); giftCols.push({x: x, z: z, r: 1.3});
 }
+// ---- 우체통 장소: 가운데 우체통 둘레에 집 5채 ----
+// 집을 만들 때마다 file에 glb 이름만 넣으면 돼요 (null이면 빈 자리). color는 그 집 앞 작은 우편함 색이에요.
+// mb: 집 중심 기준 우편함 자리 (x 오른쪽, z 현관 앞) - 집 크기가 다르면 집마다 바꿔주세요
+var POST_HOUSES = [
+  {file: 'cabin_xmas_nolight.glb', color: 0xd8343a},
+  {file: null, color: 0x3a6fd8},
+  {file: null, color: 0x2f9d5f},
+  {file: null, color: 0xf2c230},
+  {file: null, color: 0x9b4ae2}
+];
+var POST_HOUSE_R = 28, POST_HOUSE_H = 8;   // 우체통에서 집까지 거리 / 집 키(칸, 1칸=1m)
+function postHouseSpot(i){   // i번째 집 자리: 뒤쪽 가운데부터 72°씩. 현관(+z)이 우체통을 바라봐요
+  var a = i / POST_HOUSES.length * Math.PI * 2, x = MAIL_POS.x + Math.sin(a) * POST_HOUSE_R, z = MAIL_POS.z - Math.cos(a) * POST_HOUSE_R;
+  return {x: x, z: z, rot: Math.atan2(MAIL_POS.x - x, MAIL_POS.z - z)};
+}
+function nearHouseSlot(x, z){   // 집 자리 근처에는 나무·눈더미를 안 심어요
+  for (var i = 0; i < POST_HOUSES.length; i++){ var sp = postHouseSpot(i); if (Math.hypot(x - sp.x, z - sp.z) < 12) return true; }
+  return false;
+}
+function smallMailbox(x, z, rot, col){
+  var g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot;
+  cyl(.08, .08, 1.4, 0x6b4a2f, 0, .7, 0, g); bx(1.1, .8, .8, col, 0, 1.6, 0, g);
+  var r2 = put(new THREE.CylinderGeometry(.4, .4, 1.1, 10, 1, false, 0, Math.PI), cm(col), 0, 2.0, 0, g); r2.rotation.z = Math.PI / 2;
+  bx(.7, .08, .04, 0x111111, 0, 1.75, .42, g);
+  world.add(g); giftCols.push({x: x, z: z, r: .8});
+}
 function buildPost(leafM){
   var RED = 0xd8343a, DR = 0x9c2228, mg = new THREE.Group();
   mg.position.set(MAIL_POS.x, 0, MAIL_POS.z); mg.scale.setScalar(1.5);
@@ -447,17 +473,16 @@ function buildPost(leafM){
     bx(p[2], p[2] * .8, p[2], p[3], p[0], p[2] * .4, p[1]); bx(p[2] * .2, p[2] * .82, p[2] * 1.02, 0xf2e6c8, p[0], p[2] * .4, p[1]);
     giftCols.push({x: p[0], z: p[1], r: p[2] * .8});
   });
-  var MC = [0xd8343a, 0x3a6fd8, 0x2f9d5f, 0xf2c230, 0x9b4ae2, 0xff8fb1, 0xe27a4a];
-  for (var k = 0; k < 7; k++){      // 뒤쪽에 늘어선 작은 우체통들
-    var x = -12 + k * 4, z = -21;
-    cyl(.08, .08, 1.4, 0x6b4a2f, x, .7, z); bx(1.1, .8, .8, MC[k], x, 1.6, z);
-    var r2 = put(new THREE.CylinderGeometry(.4, .4, 1.1, 10, 1, false, 0, Math.PI), cm(MC[k]), x, 2.0, z); r2.rotation.z = Math.PI / 2;
-    bx(.7, .08, .04, 0x111111, x, 1.75, z + .42); giftCols.push({x: x, z: z, r: .8});
-  }
+  POST_HOUSES.forEach(function(hs, i){   // 집 + 그 집 앞 작은 우편함
+    if (!hs.file) return;
+    var sp = postHouseSpot(i), m = hs.mb || {x: 3.4, z: 6.8}, c = Math.cos(sp.rot), sn = Math.sin(sp.rot);
+    try { loadGlb({file: hs.file, spots: [[sp.x, sp.z]], rot: sp.rot, h: POST_HOUSE_H, env: true, bulbs: false}); } catch(e){ console.error(hs.file, e); }
+    smallMailbox(sp.x + m.x * c + m.z * sn, sp.z - m.x * sn + m.z * c, sp.rot, hs.color);
+  });
   var rnd = seeded(31);
   for (var t = 0; t < 36; t++){ var b = t / 36 * Math.PI * 2 + rnd() * .3, rr = 78 + rnd() * 9; tree(leafM, Math.cos(b) * rr, Math.sin(b) * rr, .9 + rnd() * .5); }
-  for (var u = 0; u < 40; u++){ var b2 = rnd() * Math.PI * 2, r3 = 28 + rnd() * 44; tree(leafM, Math.cos(b2) * r3, Math.sin(b2) * r3, .9 + rnd() * .5); }
-  for (var v = 0; v < 40; v++){ var b3 = rnd() * Math.PI * 2, r4 = 16 + rnd() * 64; snowmound(Math.cos(b3) * r4, Math.sin(b3) * r4, .8 + rnd() * 1.2); }
+  for (var u = 0; u < 40; u++){ var b2 = rnd() * Math.PI * 2, r3 = 28 + rnd() * 44, ts = .9 + rnd() * .5; if (!nearHouseSlot(Math.cos(b2) * r3, Math.sin(b2) * r3)) tree(leafM, Math.cos(b2) * r3, Math.sin(b2) * r3, ts); }
+  for (var v = 0; v < 40; v++){ var b3 = rnd() * Math.PI * 2, r4 = 16 + rnd() * 64, ms = .8 + rnd() * 1.2; if (!nearHouseSlot(Math.cos(b3) * r4, Math.sin(b3) * r4)) snowmound(Math.cos(b3) * r4, Math.sin(b3) * r4, ms); }
 }
 
 // ---------- 3. 눈 덮인 언덕 ----------

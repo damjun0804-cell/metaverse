@@ -31,8 +31,12 @@ const ROOMS = [
   { id: "cafe", name: "카페" },
   { id: "secret", name: "비밀방" },
 ];
+// 집 안 방: 우체통 마을의 집 5채 안쪽. 집마다 방이 따로라서 우체통 방이 끊겨도 집 안은 영향받지 않아요.
+// (방 이동 목록 /api/rooms에는 안 나오고, 화면에서 집을 눌러 들어갈 때만 접속해요. 화면 POST_HOUSES 순서 = house1~house5)
+const HOUSES = [1, 2, 3, 4, 5].map((n) => ({ id: "house" + n, name: "집 " + n }));
+const ALL_ROOMS = ROOMS.concat(HOUSES); // 실제로 서버에 만들어지는 방
 const counts = {};
-ROOMS.forEach((r) => (counts[r.id] = 0));
+ALL_ROOMS.forEach((r) => (counts[r.id] = 0));
 
 // 눈덩이 반지름: 굴린 거리에 비례해서 계속 커져요 (최대 크기 제한 없음)
 const ballR = (dist) => 0.5 + dist / 100;
@@ -62,7 +66,7 @@ const snowPub = (s, key) => ({ id: s.id, x: +s.x.toFixed(2), z: +s.z.toFixed(2),
 const recs = new Map(); // 로그인 확인된 사람의 눈덩이 기록: uid -> { name, dist, dirty }
 const CHAT_KEEP = 40; // 방마다 최근 채팅 몇 개를 보여줄지
 const CHAT_SHOW_MS = 30000; // 게임 안에서는 30초 지난 채팅을 보여주지 않아요 (DB에는 그대로 남아요)
-const chatCache = {}; ROOMS.forEach((r) => (chatCache[r.id] = []));
+const chatCache = {}; ALL_ROOMS.forEach((r) => (chatCache[r.id] = []));
 let chatBuf = []; // 아직 저장 안 된 채팅
 
 async function loadPersisted() {
@@ -73,7 +77,7 @@ async function loadPersisted() {
     (r.data || []).forEach((e) => { if (!recs.has(e.uid)) recs.set(e.uid, { name: e.name, dist: e.dist, dirty: false }); });
     console.log("눈덩이 기록 " + recs.size + "건 불러옴");
   } catch (e) { console.error("눈덩이 기록 불러오기 실패:", e.message || e); }
-  for (const rm of ROOMS) {
+  for (const rm of ALL_ROOMS) {
     try {
       const r = await db.from("chat_logs").select("name,body,created_at").eq("room", rm.id).order("id", { ascending: false }).limit(CHAT_KEEP);
       if (r.error) throw r.error;
@@ -162,6 +166,7 @@ function cleanLook(l, base) {
 }
 // 방마다 처음 서는 자리 (카페·비밀방은 벽 안쪽이어야 해요)
 function spawn(room) {
+  if (room.startsWith("house")) return { x: (Math.random() - 0.5) * 2, z: (Math.random() - 0.5) * 2 }; // 집 안: 실제 시작 자리는 화면이 집 모델을 불러온 뒤 정해서 알려줘요
   if (room === "secret") return { x: (Math.random() - 0.5) * 5, z: 1 + Math.random() * 4 };
   if (room === "cafe") return { x: (Math.random() - 0.5) * 6, z: 29.8 + Math.random() * 1.8 };
   return { x: (Math.random() - 0.5) * 8, z: 4 + Math.random() * 4 };
@@ -478,7 +483,7 @@ const gameServer = new Server({ transport: new WebSocketTransport({ server, maxP
 let shuttingDown = false;
 server.keepAliveTimeout = 65000; // 프록시(Render/Heroku/Nginx 등)보다 길게: 재접속 요청이 가끔 실패하는 걸 막아요
 server.headersTimeout = 66000;
-ROOMS.forEach((r) => gameServer.define(r.id, GameRoom));
+ALL_ROOMS.forEach((r) => gameServer.define(r.id, GameRoom));
 
 process.on("unhandledRejection", (e) => console.error("처리되지 않은 오류:", e));
 process.on("uncaughtException", (e) => console.error("예상치 못한 오류:", e));
@@ -487,8 +492,8 @@ const PORT = process.env.PORT || 2567;
 const guard = (fn) => { let busy = false; return async () => { if (busy) return; busy = true; try { await fn(); } finally { busy = false; } }; }; // 이전 저장이 끝나기 전엔 다시 시작하지 않아요
 gameServer.listen(PORT).then(async () => {
   try {
-    for (const r of ROOMS) await matchMaker.createRoom(r.id, {});
-    console.log("방 " + ROOMS.length + "개 생성 완료");
+    for (const r of ALL_ROOMS) await matchMaker.createRoom(r.id, {});
+    console.log("방 " + ALL_ROOMS.length + "개 생성 완료 (일반 " + ROOMS.length + " + 집 " + HOUSES.length + ")");
   } catch (e) {
     console.error("방 생성 실패:", e);
   }

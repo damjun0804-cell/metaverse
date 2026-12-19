@@ -450,6 +450,7 @@ function bench(x, z, rot){
 // h: 그 집만 키(칸)를 따로 주고 싶을 때 (없으면 POST_HOUSE_H)
 // dy: 그 집만 위아래로 미세조정 (m). 아직 떠 있으면 -0.3 처럼 마이너스, 땅에 박히면 +로
 var POST_HOUSES = [
+  // file이 null이면 집 모델 없이 같은 자리에 우편함만 놓여요
   {file: 'cabin_xmas_nolight_web.glb', color: 0xd8343a},
   {file: 'cabin_sia_web.glb', color: 0x3a6fd8},
   {file: null, color: 0x2f9d5f},
@@ -497,9 +498,8 @@ function buildPost(leafM){
     giftCols.push({x: p[0], z: p[1], r: p[2] * .8});
   });
   POST_HOUSES.forEach(function(hs, i){   // 집 + 그 집 앞 작은 우편함
-    if (!hs.file) return;
     var sp = postHouseSpot(i), m = hs.mb || {x: 3.4, z: 6.8}, c = Math.cos(sp.rot), sn = Math.sin(sp.rot);
-    try { loadGlb({file: hs.file, spots: [[sp.x, sp.z]], rot: sp.rot, h: hs.h || POST_HOUSE_H, dy: hs.dy, precise: true, env: true, bulbs: false}); } catch(e){ console.error(hs.file, e); }
+    if (hs.file) try { loadGlb({file: hs.file, spots: [[sp.x, sp.z]], rot: sp.rot, h: hs.h || POST_HOUSE_H, dy: hs.dy, precise: true, env: true, bulbs: false}); } catch(e){ console.error(hs.file, e); }
     smallMailbox(sp.x + m.x * c + m.z * sn, sp.z - m.x * sn + m.z * c, sp.rot, hs.color);
   });
   var rnd = seeded(31);

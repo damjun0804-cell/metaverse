@@ -324,7 +324,7 @@ var SOLID_MARGIN = .25;   // 트리 모델에서 캐릭터가 떨어지는 거�
 // loadGlb({file, x, z, h, env}) 또는 loadGlb({file, spots: [[x,z],...], h, env}) 로 모델을 넣어요 (파일은 public 폴더에 두세요)
 //  file: 파일 이름 / x,z: 놓을 자리 / h: 키(칸, 1칸=1m, 크기는 이 키에 맞춰 자동 조절)
 //  env: 반사용 하늘 그림을 입힐지 (금속 장식이 있으면 true. 없으면 금속 부분이 까맣게 보여요)
-//  선택: rot(방향, 라디안) / solid:false(캐릭터가 통과 가능) / bulbs:false(발광 재질을 전구로 바꾸지 않고 파일 그대로 써요)
+//  선택: precise:true(꼭짓점으로 정밀하게 바닥 맞춤) / dy(세로 위치 미세조정, m. 마이너스면 땅속으로) / rot(방향, 라디안) / solid:false(캐릭터가 통과 가능) / bulbs:false(발광 재질을 전구로 바꾸지 않고 파일 그대로 써요)
 var dracoLoader = null;              // Draco 압축 glb용 디코더 (한 번만 만들어서 계속 써요)
 var skyEnv = null;                   // 금속 장식에 비칠 하늘 그림 (한 번만 만들어요)
 function makeSkyEnv(){
@@ -374,6 +374,17 @@ function addBulbGlow(g, meshes){
     s.scale.set(.5, .5, 1); s.raycast = function(){}; g.add(s);
   });
 }
+// 보이는 메쉬의 실제 꼭짓점으로 크기를 재요 (Box3.setFromObject는 기울어진 부품의 상자를 크게 잡아서 바닥 기준이 낮아질 수 있어요)
+function preciseBox(obj){
+  obj.updateMatrixWorld(true);
+  var box = new THREE.Box3(), v = new THREE.Vector3(), any = false;
+  obj.traverseVisible(function(o){
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+    var pos = o.geometry.attributes.position;
+    for (var i = 0; i < pos.count; i++){ v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); box.expandByPoint(v); any = true; }
+  });
+  return any ? box : new THREE.Box3().setFromObject(obj);
+}
 function loadGlb(cfg){
   if (!THREE.GLTFLoader){ console.error('GLTFLoader 로드 실패'); return; }
   var gen = buildGen;
@@ -403,7 +414,7 @@ function loadGlb(cfg){
         });
       }
     });
-    var box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+    var box = cfg.precise ? preciseBox(obj) : new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
     if (!(size.y > 0)){ console.error(cfg.file + ' 높이가 0이라 건너뛰어요'); return; }
     console.info('[GLB] 로드됨:', cfg.file, '원본 크기', size.x.toFixed(2), size.y.toFixed(2), size.z.toFixed(2));
     var spots = cfg.spots || [[cfg.x, cfg.z]];           // spots: [[x,z],...] 로 같은 모델을 여러 자리에 놓을 수 있어요
@@ -411,7 +422,7 @@ function loadGlb(cfg){
       var inst = si === 0 ? obj : obj.clone(true);       // 첫 자리는 원본, 나머지는 복제 (모양·재질은 공유해서 가벼워요)
       var g = new THREE.Group(); g.add(inst);
       inst.position.set(-ctr.x, -box.min.y, -ctr.z);     // 가운데 정렬 + 바닥에 붙이기
-      g.scale.setScalar(cfg.h / size.y); g.position.set(sp[0], 0, sp[1]);
+      g.scale.setScalar(cfg.h / size.y); g.position.set(sp[0], cfg.dy || 0, sp[1]);
       if (cfg.rot) g.rotation.y = cfg.rot;
       g.userData.keep = true; world.add(g);
       g.updateMatrixWorld(true);
@@ -435,6 +446,7 @@ function bench(x, z, rot){
 // 집을 만들 때마다 file에 glb 이름만 넣으면 돼요 (null이면 빈 자리). color는 그 집 앞 작은 우편함 색이에요.
 // mb: 집 중심 기준 우편함 자리 (x 오른쪽, z 현관 앞) - 집 크기가 다르면 집마다 바꿔주세요
 // h: 그 집만 키(칸)를 따로 주고 싶을 때 (없으면 POST_HOUSE_H)
+// dy: 그 집만 위아래로 미세조정 (m). 아직 떠 있으면 -0.3 처럼 마이너스, 땅에 박히면 +로
 var POST_HOUSES = [
   {file: 'cabin_xmas_nolight_web.glb', color: 0xd8343a},
   {file: 'cabin_sia_web.glb', color: 0x3a6fd8},
@@ -485,7 +497,7 @@ function buildPost(leafM){
   POST_HOUSES.forEach(function(hs, i){   // 집 + 그 집 앞 작은 우편함
     if (!hs.file) return;
     var sp = postHouseSpot(i), m = hs.mb || {x: 3.4, z: 6.8}, c = Math.cos(sp.rot), sn = Math.sin(sp.rot);
-    try { loadGlb({file: hs.file, spots: [[sp.x, sp.z]], rot: sp.rot, h: hs.h || POST_HOUSE_H, env: true, bulbs: false}); } catch(e){ console.error(hs.file, e); }
+    try { loadGlb({file: hs.file, spots: [[sp.x, sp.z]], rot: sp.rot, h: hs.h || POST_HOUSE_H, dy: hs.dy, precise: true, env: true, bulbs: false}); } catch(e){ console.error(hs.file, e); }
     smallMailbox(sp.x + m.x * c + m.z * sn, sp.z - m.x * sn + m.z * c, sp.rot, hs.color);
   });
   var rnd = seeded(31);

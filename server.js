@@ -242,7 +242,7 @@ class GameRoom extends Room {
       if (++p.mc > 30) return;
       let { x, z, r } = m;
       if (![x, z, r].every(Number.isFinite)) return;
-      const y = Number.isFinite(m.y) ? Math.max(0, Math.min(8, m.y)) : 0; // 바닥 높이(집 2층 등) + 점프 높이 (다른 사람 화면에도 보이게 같이 전달)
+      const y = Number.isFinite(m.y) ? Math.max(0, Math.min(4, m.y)) : 0; // 점프 높이 (다른 사람 화면에도 보이게 같이 전달)
       const d = Math.hypot(x, z);
       if (d > LIMIT) { x = (x / d) * LIMIT; z = (z / d) * LIMIT; }
       if (p.rolling) { // 눈덩이는 "굴린 거리"만큼 커져요 (한 번에 너무 멀리 간 이동은 계산하지 않아요)

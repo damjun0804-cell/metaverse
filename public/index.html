@@ -237,11 +237,7 @@ var FONT_KO = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
 var buildGen = 0;   // 방을 새로 만들 때마다 +1 (로딩 중이던 GLB가 새 방에 끼어드는 걸 막아요)
 var CM = {}, MAIL_POS = {x: 0, z: -8}, NCH = 16;
 var roomBounds = {c: 29}, rectCols = [], chairs = [], chairGroup = null, mailGroup = null;
-// ---- 집 안 걷기 (계단 · 문 · 2층) ----
-var WALK = {STEP: .5, KNEE: .45, WAIST: .95, RAD: .3};   // 한 걸음에 오를 수 있는 높이 / 무릎·허리 높이 / 몸 반지름 (m)
-var walkHouses = [], baseY = 0, visY = 0, bobY = 0, walkTarget = 0;   // baseY: 지금 서 있는 바닥 높이 / visY: 화면에 보이는 높이(부드럽게 따라가요)
-var COL_MAT = new THREE.MeshBasicMaterial({side: THREE.DoubleSide});   // 충돌 계산 전용 (화면에는 안 그려요)
-var walkRC = new THREE.Raycaster(), wO = new THREE.Vector3(), wD = new THREE.Vector3(), wN = new THREE.Vector3(), wP = new THREE.Vector3();
+var bobY = 0;   // 걸을 때 위아래로 살짝 흔들리는 높이
 function cm(c){ return CM[c] || (CM[c] = new THREE.MeshLambertMaterial({color: c})); }
 function bm(c){ return CM['b' + c] || (CM['b' + c] = new THREE.MeshBasicMaterial({color: c})); }
 function put(geo, material, x, y, z, parent){ var m = new THREE.Mesh(geo, material); m.position.set(x, y, z); (parent || world).add(m); return m; }
@@ -301,7 +297,7 @@ function buildRoom(id){
   var th = THEMES[id] || THEMES.plaza;
   clearWorld(); CM = {};
   giant = null; papers = []; giftCols = []; rectCols = []; chairs = []; chairGroup = null; mailGroup = null; bagGroup = null; bagFig = null;
-  walkHouses = []; baseY = 0; visY = 0; bobY = 0; walkTarget = 0;
+  bobY = 0;
   roomBounds = {c: 87};
   scene.background = new THREE.Color(th.sky);
   scene.fog = th.indoor ? null : new THREE.Fog(th.sky, 35, 115);
@@ -330,7 +326,7 @@ var SOLID_MARGIN = .25;   // 트리 모델에서 캐릭터가 떨어지는 거�
 // loadGlb({file, x, z, h, env}) 또는 loadGlb({file, spots: [[x,z],...], h, env}) 로 모델을 넣어요 (파일은 public 폴더에 두세요)
 //  file: 파일 이름 / x,z: 놓을 자리 / h: 키(칸, 1칸=1m, 크기는 이 키에 맞춰 자동 조절)
 //  env: 반사용 하늘 그림을 입힐지 (금속 장식이 있으면 true. 없으면 금속 부분이 까맣게 보여요)
-//  선택: walk:{floors,walls,roofs,inside}(집 안을 걸어 다닐 수 있게 하는 설정. 아래 POST_HOUSES 참고) / precise:true(꼭짓점으로 정밀하게 바닥 맞춤) / dy(세로 위치 미세조정, m. 마이너스면 땅속으로) / rot(방향, 라디안) / solid:false(캐릭터가 통과 가능) / bulbs:false(발광 재질을 전구로 바꾸지 않고 파일 그대로 써요)
+//  선택: precise:true(꼭짓점으로 정밀하게 바닥 맞춤) / dy(세로 위치 미세조정, m. 마이너스면 땅속으로) / rot(방향, 라디안) / solid:false(캐릭터가 통과 가능) / bulbs:false(발광 재질을 전구로 바꾸지 않고 파일 그대로 써요)
 var dracoLoader = null;              // Draco 압축 glb용 디코더 (한 번만 만들어서 계속 써요)
 var skyEnv = null;                   // 금속 장식에 비칠 하늘 그림 (한 번만 만들어요)
 function makeSkyEnv(){
@@ -379,83 +375,6 @@ function addBulbGlow(g, meshes){
     s.position.set(b.p.x + b.p.x / out * .08, b.p.y, b.p.z + b.p.z / out * .08);   // 나무 바깥쪽으로 살짝 빼서 잎에 덜 가려져요
     s.scale.set(.5, .5, 1); s.raycast = function(){}; g.add(s);
   });
-}
-// ---- 집 안 걷기: 모델 안의 '바닥' 메쉬와 '벽' 메쉬를 이름으로 골라서 레이(ray)로 높이·벽을 계산해요 ----
-function matchName(o, names){
-  var n = (o.userData && o.userData.name) || o.name;
-  for (var i = 0; i < names.length; i++){
-    var w = names[i];
-    if (n === w || o.name === w || o.name === w.replace(/\s/g, '_').replace(/[\[\]\.:\/]/g, '')) return true;
-  }
-  return false;
-}
-function pickMeshes(inst, names){
-  var out = [], seen = {};
-  if (!names || !names.length) return out;
-  inst.traverse(function(o){
-    if (!matchName(o, names)) return;
-    o.traverse(function(c){ if (c.isMesh && !seen[c.uuid]){ seen[c.uuid] = 1; out.push(c); } });
-  });
-  return out;
-}
-function proxyOf(c){ var p = new THREE.Mesh(c.geometry, COL_MAT); p.matrixAutoUpdate = false; p.matrixWorld.copy(c.matrixWorld); return p; }
-function dbgWire(c, color){
-  var d = new THREE.Mesh(c.geometry, new THREE.MeshBasicMaterial({color: color, wireframe: true, transparent: true, opacity: .55, depthTest: false}));
-  d.renderOrder = 999; c.add(d);
-}
-function addWalkHouse(g, inst, w, file){
-  var b = new THREE.Box3().setFromObject(g), sx = (b.max.x - b.min.x) / 2, sz = (b.max.z - b.min.z) / 2, rr = Math.hypot(sx, sz) + 2;
-  var fl = pickMeshes(inst, w.floors), wl = pickMeshes(inst, w.walls);
-  walkHouses.push({
-    floors: fl.map(proxyOf), walls: wl.map(proxyOf), roofs: pickMeshes(inst, w.roofs), inst: inst, inside: w.inside || null, hidden: false,
-    cx: (b.min.x + b.max.x) / 2, cz: (b.min.z + b.max.z) / 2, r2: rr * rr
-  });
-  console.info('[WALK]', file, '바닥 메쉬', fl.length, '/ 벽 메쉬', wl.length, '/ 지붕 메쉬', walkHouses[walkHouses.length - 1].roofs.length);
-  if (!fl.length || !wl.length) console.warn('[WALK] ' + file + ': 이름이 맞는 메쉬가 없어요. POST_HOUSES의 walk 이름을 확인하세요');
-  if (/[?&]col(=|&|$)/.test(location.search)){ fl.forEach(function(c){ dbgWire(c, 0x22dd66); }); wl.forEach(function(c){ dbgWire(c, 0xff3355); }); }   // 주소 뒤에 ?col 을 붙이면 충돌 메쉬가 보여요 (초록=바닥, 빨강=벽)
-}
-function rayFirst(list, ox, oy, oz, dx, dy, dz, far){
-  wO.set(ox, oy, oz); wD.set(dx, dy, dz); walkRC.set(wO, wD); walkRC.near = 0; walkRC.far = far;
-  var hits = walkRC.intersectObjects(list, false);
-  return hits.length ? hits[0] : null;
-}
-// 이동 한 번(ox,oz → pos)마다: 벽에 막히고(벽 따라 미끄러짐) 서 있을 바닥 높이를 구해요
-function houseWalk(pos, ox, oz){
-  try {
-    var tgt = 0;
-    for (var i = 0; i < walkHouses.length; i++){
-      var h = walkHouses[i], dx = pos.x - h.cx, dz = pos.z - h.cz;
-      if (dx * dx + dz * dz > h.r2) continue;
-      var mx = pos.x - ox, mz = pos.z - oz, ml = Math.hypot(mx, mz);
-      if (ml > 1e-6 && h.walls.length){
-        var ux = mx / ml, uz = mz / ml, px = -uz, pz = ux, best = null;
-        var HH = [WALK.KNEE, WALK.WAIST, WALK.WAIST, WALK.WAIST], OFF = [0, 0, -.8 * WALK.RAD, .8 * WALK.RAD];
-        for (var k = 0; k < 4; k++){
-          var hit = rayFirst(h.walls, ox + px * OFF[k], baseY + HH[k], oz + pz * OFF[k], ux, 0, uz, ml + WALK.RAD);
-          if (hit && (!best || hit.distance < best.distance)) best = hit;
-        }
-        if (best && best.face){
-          wN.copy(best.face.normal).transformDirection(best.object.matrixWorld); wN.y = 0;
-          if (wN.lengthSq() > 1e-6){
-            wN.normalize(); if (wN.x * ux + wN.z * uz > 0) wN.negate();       // 법선이 나를 향하게
-            var okLen = Math.max(0, Math.min(ml, best.distance - WALK.RAD)), rest = ml - okLen, sl = ux * wN.x + uz * wN.z;
-            var sx2 = ux - wN.x * sl, sz2 = uz - wN.z * sl;                  // 벽을 따라 미끄러지는 방향
-            pos.x = ox + ux * okLen + sx2 * rest; pos.z = oz + uz * okLen + sz2 * rest;
-          }
-        }
-      }
-      if (h.floors.length){
-        var f = rayFirst(h.floors, pos.x, baseY + WALK.STEP, pos.z, 0, -1, 0, baseY + WALK.STEP + 1);
-        if (f && f.point.y > tgt) tgt = f.point.y;
-      }
-      if (h.inside && h.roofs.length){   // 집 안에 들어가면 지붕을 숨겨서 안이 보이게 해요
-        h.inst.worldToLocal(wP.set(pos.x, 0, pos.z));
-        var ins = wP.x > h.inside.x0 && wP.x < h.inside.x1 && wP.z > h.inside.z0 && wP.z < h.inside.z1;
-        if (ins !== h.hidden){ h.hidden = ins; h.roofs.forEach(function(m){ m.visible = !ins; }); }
-      }
-    }
-    walkTarget = tgt;
-  } catch (e){ console.error('[WALK] 오류로 집 걷기를 끕니다', e); walkHouses = []; walkTarget = 0; }
 }
 // 보이는 메쉬의 실제 꼭짓점으로 크기를 재요 (Box3.setFromObject는 기울어진 부품의 상자를 크게 잡아서 바닥 기준이 낮아질 수 있어요)
 function preciseBox(obj){
@@ -511,8 +430,7 @@ function loadGlb(cfg){
       g.updateMatrixWorld(true);
       var bl = []; inst.traverse(function(o){ if (o.userData.bulb) bl.push(o); });
       if (bl.length) addBulbGlow(g, bl);                 // 전구마다 빛무리
-      if (cfg.walk) addWalkHouse(g, inst, cfg.walk, cfg.file);   // 걸어 들어갈 수 있는 집은 통짜 박스로 막지 않아요
-      else if (cfg.solid !== false){                     // 캐릭터가 통과하지 않게 막아요
+      if (cfg.solid !== false){                          // 캐릭터가 통과하지 않게 막아요
         var b = new THREE.Box3().setFromObject(g);
         rectCols.push({x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z, m: SOLID_MARGIN});
       }
@@ -530,17 +448,10 @@ function bench(x, z, rot){
 // 집을 만들 때마다 file에 glb 이름만 넣으면 돼요 (null이면 빈 자리). color는 그 집 앞 작은 우편함 색이에요.
 // mb: 집 중심 기준 우편함 자리 (x 오른쪽, z 현관 앞) - 집 크기가 다르면 집마다 바꿔주세요
 // h: 그 집만 키(칸)를 따로 주고 싶을 때 (없으면 POST_HOUSE_H)
-// walk: 걸어 들어갈 수 있게 하는 설정 (없으면 통짜 박스로 막혀요)
 // dy: 그 집만 위아래로 미세조정 (m). 아직 떠 있으면 -0.3 처럼 마이너스, 땅에 박히면 +로
 var POST_HOUSES = [
   {file: 'cabin_xmas_nolight_web.glb', color: 0xd8343a},
-  {file: 'cabin_sia_web.glb', color: 0x3a6fd8, walk: {
-    // 아래 이름은 glb 안의 오브젝트 이름이에요 (블렌더 아웃라이너 이름 그대로)
-    floors: ['deck_boards.001', 'deck_frame.001', 'deck_stairs.001', 'floor_2F.001', 'stair.001'],   // 밟고 서는 곳: 데크 · 데크 계단 · 2층 바닥 · 실내 계단
-    walls: ['room.001', 'frame.001', 'window_frames.001', 'small_room.001', 'stair handrail.001', 'side carrier.001', 'deck_frame.001'],   // 막히는 곳: 벽 · 창틀 · 난간
-    roofs: ['roof.001', 'snow_roof.001', 'roof_small.001'],        // 집 안에 들어가면 숨길 지붕
-    inside: {x0: -3.8, x1: 3.8, z0: -4.4, z1: 4.4}                 // '집 안'으로 칠 구역 (모델 좌표)
-  }},
+  {file: 'cabin_sia_web.glb', color: 0x3a6fd8},
   {file: null, color: 0x2f9d5f},
   {file: null, color: 0xf2c230},
   {file: null, color: 0x9b4ae2}
@@ -588,7 +499,7 @@ function buildPost(leafM){
   POST_HOUSES.forEach(function(hs, i){   // 집 + 그 집 앞 작은 우편함
     if (!hs.file) return;
     var sp = postHouseSpot(i), m = hs.mb || {x: 3.4, z: 6.8}, c = Math.cos(sp.rot), sn = Math.sin(sp.rot);
-    try { loadGlb({file: hs.file, spots: [[sp.x, sp.z]], rot: sp.rot, h: hs.h || POST_HOUSE_H, dy: hs.dy, walk: hs.walk, precise: true, env: true, bulbs: false}); } catch(e){ console.error(hs.file, e); }
+    try { loadGlb({file: hs.file, spots: [[sp.x, sp.z]], rot: sp.rot, h: hs.h || POST_HOUSE_H, dy: hs.dy, precise: true, env: true, bulbs: false}); } catch(e){ console.error(hs.file, e); }
     smallMailbox(sp.x + m.x * c + m.z * sn, sp.z - m.x * sn + m.z * c, sp.rot, hs.color);
   });
   var rnd = seeded(31);
@@ -2224,19 +2135,12 @@ function loop(){
     var spd = SPEED * (rolling ? Math.max(.45, 1 - (myR - .5) * .2) : 1) * (canMove && (keys.ShiftLeft || keys.ShiftRight || runOn) ? 1.8 : 1);
     var nSub = Math.max(1, Math.ceil(spd*dt/.12));   // 얇은 벽을 빠르게 뚫고 지나가지 않게 잘게 나눠서 이동
     for (var si = 0; si < nSub; si++){
-      var wox = player.position.x, woz = player.position.z;
       player.position.x += mx*spd*dt/nSub; player.position.z += mz*spd*dt/nSub; collide(player.position);
-      if (walkHouses.length) houseWalk(player.position, wox, woz);   // 집 벽·계단
     }
     facing = angleLerp(facing, Math.atan2(mx,mz), Math.min(1,dt*12)); player.rotation.y = facing;
     walk += dt*10*len; bobY = Math.abs(Math.sin(walk))*.07;
   } else bobY *= .85;
-  // 서 있는 바닥 높이: 올라갈 땐 바로, 내려갈 땐 떨어지듯이
-  if (walkHouses.length){
-    if (walkTarget > baseY) baseY = walkTarget; else if (baseY > walkTarget) baseY = Math.max(walkTarget, baseY - 14 * dt);
-  } else if (baseY !== 0) baseY = 0;
-  visY += (baseY - visY) * Math.min(1, dt * 18); if (Math.abs(baseY - visY) < .002) visY = baseY;
-  if (!seat) player.position.y = visY + bobY;
+  if (!seat) player.position.y = bobY;
   if (canMove && !seat){   // 점프: 스페이스바 (모바일은 점프 버튼)
     if (keys.Space && moving && jy === 0 && jv === 0) jv = 9;
     if (jv !== 0 || jy > 0){ jv -= 24 * dt; jy += jv * dt; if (jy <= 0){ jy = 0; jv = 0; } }
@@ -2250,7 +2154,7 @@ function loop(){
   sendT += dt;
   if (room && sendT >= .1){
     sendT = 0;
-    var m = {x:+player.position.x.toFixed(2), z:+player.position.z.toFixed(2), r:+facing.toFixed(2), y:+(visY + jy).toFixed(2)};   // y: 바닥 높이 + 점프 높이
+    var m = {x:+player.position.x.toFixed(2), z:+player.position.z.toFixed(2), r:+facing.toFixed(2), y:+jy.toFixed(2)};   // y: 점프 높이
     var key = m.x+','+m.z+','+m.r+','+m.y;
     if (key !== lastSent){ lastSent = key; room.send('move', m); }
   }
@@ -2297,7 +2201,7 @@ function loop(){
   var tx = player.position.x, tz = player.position.z;
   var eyeLift = player.userData.rig.position.y * fpW;   // 앉아 있으면 눈높이도 올라가요
   var cp = Math.cos(pitch), cdx3 = Math.sin(yaw)*cp, cdy3 = Math.sin(pitch), cdz3 = Math.cos(yaw)*cp;
-  camera.position.set(tx + cdx3*camD, camLook + .2 + eyeLift + visY + cdy3*camD, tz + cdz3*camD);
+  camera.position.set(tx + cdx3*camD, camLook + .2 + eyeLift + cdy3*camD, tz + cdz3*camD);
   if (roomBounds.hx){   // 건물 안에서는 카메라가 벽 밖으로 나가지 않게
     camera.position.x = Math.max(-roomBounds.cx, Math.min(roomBounds.cx, camera.position.x));
     camera.position.z = Math.max(-roomBounds.cz, Math.min(roomBounds.cz, camera.position.z));
@@ -2307,7 +2211,7 @@ function loop(){
   camera.position.y = Math.max(camera.position.y, .3);
   if (camD >= .5 && camera.position.y > rawCamY + .001){   // 3인칭에서 카메라가 땅에 닿아도 올려다보는 각도는 그대로 (하늘·천장이 보여요)
     camera.lookAt(camera.position.x - cdx3*camD, camera.position.y - cdy3*camD, camera.position.z - cdz3*camD);
-  } else if (camD >= .5) camera.lookAt(tx, camLook + .2 + eyeLift + visY, tz);
+  } else if (camD >= .5) camera.lookAt(tx, camLook + .2 + eyeLift, tz);
   else camera.lookAt(camera.position.x - cdx3*.5, camera.position.y - cdy3*.5, camera.position.z - cdz3*.5);
   var p = sg.attributes.position.array;
   for (var i=0;i<N;i++){ p[i*3+1] -= dt*1.6; if (p[i*3+1]<0) p[i*3+1]=20; }

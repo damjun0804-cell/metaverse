@@ -202,6 +202,7 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/meshopt_decoder.js"></script>
 <script>
 (function(){
 var touch = matchMedia('(pointer:coarse)').matches;
@@ -377,7 +378,9 @@ function loadGlb(cfg){
   if (!THREE.GLTFLoader){ console.error('GLTFLoader 로드 실패'); return; }
   var room = curId;
   if (cfg.env && !skyEnv) skyEnv = makeSkyEnv();
-  new THREE.GLTFLoader().load(cfg.file, function(gltf){
+  var gl = new THREE.GLTFLoader();
+  if (window.MeshoptDecoder) gl.setMeshoptDecoder(window.MeshoptDecoder);   // 압축(meshopt)된 glb도 읽어요
+  gl.load(cfg.file, function(gltf){
     if (curId !== room) return;                          // 로딩 중 다른 방으로 이동했으면 버려요
     var obj = gltf.scene;
     obj.traverse(function(o){

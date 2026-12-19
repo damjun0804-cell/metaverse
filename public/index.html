@@ -585,8 +585,8 @@ function buildCafe(){
     c.fillStyle = '#fff8ea'; c.textAlign = 'center'; c.font = '800 54px ' + FONT_KO; c.fillText('☕ MENU', w / 2, 80);
     c.font = '600 36px ' + FONT_KO; ['시아가 쓰던 소설책', '노트가 쓰던 만연필', '소리가 쓰던 안경', '오드가 쓰던 염주', '도담이가 쓰던 말랑이'].forEach(function(t, k){ c.fillText(t, w / 2, 140 + k * 44); });
   });
-  menu.position.set(-22, 3.6, -HZ + .08);   // 왼쪽 메뉴판 world.add(menu);
-  var menu2 = menu.clone(); menu2.position.set(22, 3.6, -HZ + .08);   // 오른쪽 메뉴판 world.add(menu2);
+  menu.position.set(-22, 3.6, -HZ + .08); world.add(menu);   // 왼쪽 메뉴판
+  var menu2 = menu.clone(); menu2.position.set(22, 3.6, -HZ + .08); world.add(menu2);   // 오른쪽 메뉴판
   // 러그
   put(new THREE.CircleGeometry(16.5, 56), cm(0x8a2f2f), 0, .02, 6.6).rotation.x = -Math.PI / 2;
   put(new THREE.CircleGeometry(14.1, 56), cm(0xf0e2c8), 0, .04, 6.6).rotation.x = -Math.PI / 2;

@@ -1672,7 +1672,7 @@ function renderCompose(body){
 }
 
 // ---- 편지 ----
-var lt = {tab: 'in', to: null, text: '', photo: null, atBox: false};
+var lt = {tab: 'in', to: null, text: '', photo: null, atBox: false, isMember: false};
 // 편지를 보낼 수 있는 사람은 이 5명뿐이에요. 받는 사람은 아래 순서로 찾아요.
 //  1) id        : 그 사람의 사용자 id(Supabase profiles 표의 id)를 직접 적기 — 가장 정확해요
 //  2) Supabase  : letter_members 표의 (member_key, user_id) 줄 — 코드를 고치지 않고 연결할 수 있어요
@@ -1685,9 +1685,11 @@ var MEMBERS = [
   {key: 'od',    name: '오드', color: '#7f0021', id: '', names: []},
   {key: 'dodam', name: '도담', color: '#3950a1', id: '', names: []}
 ];
-var myKeyCache = null;
-async function getMyKey(){   // 내가 5명 중 누구인지 (연결돼 있으면 그 멤버 key, 아니면 null)
+var myKeyCache = null, myKeyAt = 0;
+async function getMyKey(force){   // 내가 5명 중 누구인지 (연결돼 있으면 그 멤버 key, 아니면 null = 받은 편지 기능 없음)
   if (myKeyCache) return myKeyCache;
+  if (!force && Date.now() - myKeyAt < 120000) return null;   // 멤버가 아니면 2분 동안은 다시 묻지 않아요
+  myKeyAt = Date.now();
   var hit = MEMBERS.filter(function(m){ return m.id && m.id === uid; })[0];
   if (!hit){
     try {
@@ -1724,6 +1726,7 @@ async function pollLetters(){
   try {
     var seen = lsGet('xmasSeen') || '1970-01-01T00:00:00Z';
     var key = await getMyKey();
+    if (!key){ setBadge(0); lastN = 0; return; }   // 받는 대상이 아니면 새 편지 알림도 없어요
     var r = await inboxFilter(sb.from('letters').select('id', {count: 'exact', head: true}), key).gt('created_at', seen);
     if (r.error) return;
     var n = r.count || 0; setBadge(n);
@@ -1739,12 +1742,12 @@ function startPoll(){
 async function openLetters(tab, to, atBox){
   openModal('tm');
   $('tmTitle').textContent = '💌 편지함'; $('tmTabs').innerHTML = ''; $('tmBody').textContent = '불러오는 중...';
-  try { await cloud(); lt.atBox = !!atBox; if (to) lt.to = to; lt.tab = tab || 'in'; renderLetters(); }
+  try { await cloud(); lt.isMember = !!(await getMyKey(true)); lt.atBox = !!atBox; if (to) lt.to = to; lt.tab = tab || 'in'; if (lt.tab === 'in' && !lt.isMember) lt.tab = 'out'; renderLetters(); }
   catch(e){ cloudErr(e); closeModals(); }
 }
 function renderLetters(){
   var tabs = $('tmTabs'); tabs.innerHTML = '';
-  [['in', '받은 편지'], ['out', '보낸 편지'], ['write', '✉️ 편지 쓰기']].forEach(function(t){
+  [['in', '받은 편지'], ['out', '보낸 편지'], ['write', '✉️ 편지 쓰기']].filter(function(t){ return t[0] !== 'in' || lt.isMember; }).forEach(function(t){
     var b = h('button', 'opt' + (lt.tab === t[0] ? ' on' : ''), t[1]);
     b.addEventListener('click', function(){ lt.tab = t[0]; renderLetters(); });
     tabs.appendChild(b);

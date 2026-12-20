@@ -678,7 +678,10 @@ function houseReady(i, g, info){   // 집 모델이 불러와지면: 바닥을 y
   var railL = mk(st.x0 - .4, st.zt - .1, st.x0, st.zb), railR = mk(st.x1, st.zt - .1, st.x1 + .4, st.zb);   // 계단 양옆 난간
   var rects = {1: [], 2: [], S: [railL, railR]};
   sh.walls.forEach(function(w){ rects[1].push(mk(w[0], w[1], w[2], w[3])); });                       // 1층: 벽 (문 자리는 비어 있음)
-  rects[1] = rects[1].concat(outside(sh.deck, 200), [railL, railR, mk(st.x0 - .4, st.zt - .3, st.x1 + .4, st.zt - .1)]);   // 데크 가장자리 + 계단 옆/뒤 막힘
+  // 1층에서는 계단 밑을 자유롭게 지나다닐 수 있어요 (층은 '입구를 지날 때'만 바뀌니까 옆을 열어도 계단으로 새지 않아요).
+  // 다만 계단 앞쪽은 계단이 낮아서 머리가 계단에 박히니까, 키가 들어가는 높이가 안 되는 앞부분(lowZ보다 남쪽)만 막아요.
+  var lowZ = Math.min(st.zb - .3, st.z0 + (st.y0 - (sh.floorY + 1.9 / s + .45)) / st.slope);
+  rects[1] = rects[1].concat(outside(sh.deck, 200), [mk(st.x0 - .4, lowZ, st.x0, st.zb), mk(st.x1, lowZ, st.x1 + .4, st.zb), mk(st.x0, lowZ, st.x1, st.zb - .26)]);   // 데크 가장자리 + 계단 앞 낮은 부분
   rects[2] = outside(f2, 200).concat([mk(st.x0 - .4, st.zt + .2, st.x0, f2.holeZ1), mk(st.x1, st.zt + .2, st.x1 + .4, f2.holeZ1),   // 2층: 바닥 가장자리 + 계단 구멍 난간(위쪽 입구만 열려 있어요)
     mk(st.x0 - .4, f2.holeZ1, st.x1 + .4, f2.holeZ1 + .2)]);
   houseM = {s: s, cx: info.ctr.x, cz: info.ctr.z, sh: sh, lv: 1, rects: rects};

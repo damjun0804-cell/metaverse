@@ -215,7 +215,7 @@ var THEMES = {
   hill:   {name:'눈 덮인 언덕',sky:0xbfd9ff, ground:0xffffff, leaf:0x3a6f8f, light:1},
   cafe:   {name:'카페',        sky:0x2a1d14, light:1.05, hc:0xfff0dc, hg:0xc9a27a, indoor:true},
   secret: {name:'비밀방',      sky:0x15171c, light:.95, hc:0xe8edf7, hg:0x6a6f7c, indoor:true},   // 감옥 안: 차가운 회색 조명
-  house:  {name:'집 안',       sky:0xf6dcc8, ground:0xfcf3ea, fog:true, light:.85, sun:.3, hc:0xfff1dc, hg:0xb89878, indoor:true}   // 집 안 밝기: light(전체 조명) / sun(햇빛) — 더 어둡게/밝게는 이 두 값과 아래 HOUSE_LAMP·HOUSE_ENV로 조절   // 집 안쪽 맵 (서버 방 house1~house5가 모두 이 분위기를 써요)
+  house:  {name:'집 안',       sky:0xf6dcc8, ground:0xfcf3ea, fog:true, light:.55, sun:0, hc:0xfff1dc, hg:0xb89878, indoor:true}   // 집 안 밝기: light(전체 조명) / sun(햇빛) — 더 어둡게/밝게는 이 두 값과 아래 HOUSE_LAMP·HOUSE_ENV로 조절   // 집 안쪽 맵 (서버 방 house1~house5가 모두 이 분위기를 써요)
 };
 for (var hn = 1; hn <= 5; hn++) THEMES['house' + hn] = THEMES.house;
 
@@ -518,7 +518,7 @@ function bench(x, z, rot){
 // ▼ 집 안으로 들어가기 (집 앞에서 집을 누르거나 '들어가기' 버튼) — 아래 값은 모두 선택이에요
 //  inside: 집 안쪽 맵으로 쓸 glb (없으면 위의 file을 그대로 써요)
 //  name: 들어가기 버튼에 보일 이름 (없으면 '집 1', '집 2' ...)
-//  ih: 집 안에서의 집 키(m). 기본은 (h 또는 POST_HOUSE_H) × HOUSE_IN_SCALE(2배). 벽·계단 감지도 같이 커져요
+//  ih: 집 안에서의 집 키(m). 기본은 (h 또는 POST_HOUSE_H) × HOUSE_IN_SCALE(4배). 벽·계단 감지도 같이 커져요
 //  spawn: {x, z} 시작 자리 (glb 원본 좌표). 없으면 HOUSE_SHELL.spawn (문 안쪽)
 //  벽·바닥·문 감지는 5채 모두 같은 HOUSE_SHELL을 써요 (아래 '3. 집 안' 부분)
 var POST_HOUSES = [
@@ -597,9 +597,9 @@ function buildPost(leafM){
 // 같은 집에 있는 사람끼리 보이고 채팅도 그 집 안에서만 오가요. 우체통 방 서버가 끊겨도 집 방은 따로 돌아가요.
 var inHouse = -1, houseInfo = {}, houseGroups = [], houseG = null, houseExitPos = null, houseReturn = null, pendingSpawn = null;
 var HOUSE_NEAR_R = 9;                    // 현관 앞에서 이 거리 안이면 '들어가기' 버튼이 떠요
-var HOUSE_LAMP = .7, HOUSE_ENV = .6;     // 집 안 전등 세기(1층; 2층은 85%) / 주변 하늘이 가구에 비치는 반사 세기 (예전 값: 1, 1)
+var HOUSE_LAMP = .4, HOUSE_ENV = .2;     // 집 안 전등 세기(1층; 2층은 85%) / 주변 하늘이 가구에 비치는 반사 세기 (처음 값: 1, 1 → 한 번 줄여 .7, .6 → 지금 .4, .2)
 var HOUSE_R = .3;                        // 캐릭터 몸 반지름(m): 벽에서 이만큼 떨어져 막혀요
-var HOUSE_IN_SCALE = 2;                  // 집 안 맵에서 집을 바깥보다 몇 배로 키울지 (벽·계단 감지도 같이 커져요)
+var HOUSE_IN_SCALE = 4;                  // 집 안 맵에서 집을 바깥보다 몇 배로 키울지 (벽·계단 감지도 같이 커져요)
 var houseM = null, houseLift = 0;
 // 집 조명 2개는 처음부터 장면에 달아 두고, 집 밖에서는 밝기만 0으로 해요. (조명 개수가 바뀌면 모든 재질의 화면 처리(셰이더)가 다시 만들어져서 방을 드나들 때 크게 끊겨요)
 var hLight1 = new THREE.PointLight(0xffd9a0, 0, 80, 1.2), hLight2 = new THREE.PointLight(0xffe2b8, 0, 80, 1.2);
@@ -684,6 +684,7 @@ function houseReady(i, g, info){   // 집 모델이 불러와지면: 바닥을 y
   houseM = {s: s, cx: info.ctr.x, cz: info.ctr.z, sh: sh, lv: 1, rects: rects};
   rectCols = rects[1]; houseLift = 0;
   if (HOUSE_HIDE_DOOR) g.traverse(function(o){ if (o.name === 'Door') o.visible = false; });
+  hLight1.distance = hLight2.distance = Math.max(80, s * 30);   // 집이 커진 만큼 빛이 닿는 거리도
   hLight1.intensity = HOUSE_LAMP; hLight1.position.set(gx(0), (4.4 - sh.floorY) * s, gz(0));                              // 1층 조명
   hLight2.intensity = HOUSE_LAMP * .85; hLight2.position.set(gx(0), (sh.floor2Y + 1.6 - sh.floorY) * s, gz(0));               // 2층 조명
   var sp = hs.spawn || sh.spawn;

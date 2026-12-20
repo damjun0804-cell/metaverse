@@ -52,8 +52,6 @@ button.pill{cursor:pointer;font:inherit;font-size:13px}
 body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress #letterBtn,body.dress #treeNear,body.dress #rollBtn,body.dress #nameBtn,body.dress #rank{display:none !important}
 #letterBtn{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 94px)}
 #lbadge{background:var(--accent);color:#fff;border-radius:999px;padding:0 6px;margin-left:6px;font-size:11px;display:none}
-#houseExit{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 136px);display:none;background:var(--accent);color:#fff;z-index:4}
-body.dress #houseExit{display:none !important}
 #treeNear{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(40px + env(safe-area-inset-bottom,0px));background:var(--accent);color:#fff;font-size:15px;padding:12px 18px;z-index:4}
 @media (pointer:coarse){#treeNear{bottom:calc(190px + env(safe-area-inset-bottom,0px))}}
 .pgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
@@ -164,7 +162,6 @@ body.dress #houseExit{display:none !important}
 <button id="dressBtn" class="pill" style="display:none">✨ 꾸미기</button>
 <button id="letterBtn" class="pill" style="display:none">💌 편지<span id="lbadge"></span></button>
 <button id="treeNear" class="pill" style="display:none">🎄 크리스마스 트리 보기</button>
-<button id="houseExit" class="pill">🚪 집에서 나가기</button>
 <button id="rollBtn" class="pill" style="display:none">⛄ 눈 굴리기 시작</button>
 <div id="note"></div>
 <button id="nameBtn" class="pill" style="display:none">✏️ 눈사람 이름·꾸미기</button>
@@ -214,7 +211,7 @@ var THEMES = {
   hill:   {name:'눈 덮인 언덕',sky:0xbfd9ff, ground:0xffffff, leaf:0x3a6f8f, light:1},
   cafe:   {name:'카페',        sky:0x2a1d14, light:1.05, hc:0xfff0dc, hg:0xc9a27a, indoor:true},
   secret: {name:'비밀방',      sky:0xffe6f2, light:1, indoor:true},
-  house:  {name:'집 안',       sky:0x1b1511, light:1.15, hc:0xfff1dc, hg:0xb89878, indoor:true}   // 집 안쪽 맵 (서버 방 house1~house5가 모두 이 분위기를 써요)
+  house:  {name:'집 안',       sky:0xf6dcc8, ground:0xfcf3ea, fog:true, light:1.15, hc:0xfff1dc, hg:0xb89878, indoor:true}   // 집 안쪽 맵 (서버 방 house1~house5가 모두 이 분위기를 써요)
 };
 for (var hn = 1; hn <= 5; hn++) THEMES['house' + hn] = THEMES.house;
 
@@ -303,10 +300,10 @@ function buildRoom(id){
   clearWorld(); CM = {};
   giant = null; papers = []; giftCols = []; rectCols = []; chairs = []; chairGroup = null; mailGroup = null; bagGroup = null; bagFig = null;
   bobY = 0;
-  houseInfo = {}; houseGroups = []; houseG = null; houseExitPos = null;
+  houseInfo = {}; houseGroups = []; houseG = null; houseM = null; houseLift = 0; houseExitPos = null;
   roomBounds = {c: 87};
   scene.background = new THREE.Color(th.sky);
-  scene.fog = th.indoor ? null : new THREE.Fog(th.sky, 35, 115);
+  scene.fog = (th.indoor && !th.fog) ? null : new THREE.Fog(th.sky, 35, 115);
   hemi.color.setHex(th.hc || 0xffffff); hemi.groundColor.setHex(th.hg || 0x8899bb); hemi.intensity = th.light;
   snow.visible = !th.indoor;
   if (id === 'cafe') buildCafe();
@@ -465,8 +462,8 @@ function bench(x, z, rot){
 // ▼ 집 안으로 들어가기 (집 앞에서 집을 누르거나 '들어가기' 버튼) — 아래 값은 모두 선택이에요
 //  inside: 집 안쪽 맵으로 쓸 glb (없으면 위의 file을 그대로 써요)
 //  name: 들어가기 버튼에 보일 이름 (없으면 '집 1', '집 2' ...)
-//  ih: 집 안에서의 집 키(칸). 더 크게 보고 싶으면 키우세요 (벽 감지도 같이 커져요)
-//  spawn: {x, z} 시작 자리 (glb 원본 좌표). 없으면 HOUSE_SHELL.spawn (데크 계단 위)
+//  ih: 집 안에서의 집 키(m). 기본은 (h 또는 POST_HOUSE_H) × HOUSE_IN_SCALE(2배). 벽·계단 감지도 같이 커져요
+//  spawn: {x, z} 시작 자리 (glb 원본 좌표). 없으면 HOUSE_SHELL.spawn (문 안쪽)
 //  벽·바닥·문 감지는 5채 모두 같은 HOUSE_SHELL을 써요 (아래 '3. 집 안' 부분)
 var POST_HOUSES = [
   // file이 null이면 집 모델 없이 같은 자리에 우편함만 놓여요
@@ -534,25 +531,29 @@ function buildPost(leafM){
 var inHouse = -1, houseInfo = {}, houseGroups = [], houseG = null, houseExitPos = null, houseReturn = null, pendingSpawn = null;
 var HOUSE_NEAR_R = 9;                    // 현관 앞에서 이 거리 안이면 '들어가기' 버튼이 떠요
 var HOUSE_R = .3;                        // 캐릭터 몸 반지름(m): 벽에서 이만큼 떨어져 막혀요
+var HOUSE_IN_SCALE = 2;                  // 집 안 맵에서 집을 바깥보다 몇 배로 키울지 (벽·계단 감지도 같이 커져요)
+var houseM = null, houseLift = 0;        // 집 안 변환 정보 / 지금 바닥 높이(m, 2층이면 위로 올라가요)
 var HOUSE_HIDE_DOOR = false;             // true면 문짝을 숨겨서 문이 열린 것처럼 보여요 (문은 어차피 통과돼요)
 // ▼ 집 5채는 벽·바닥·문 위치가 모두 같아서, 감지는 한 번만 정의해서 5채에 똑같이 써요. (좌표는 glb 파일 원본 단위, 마커가 아니라 숫자예요)
 //   · 레이캐스트를 안 써서 가볍고, 카메라는 전혀 건드리지 않아요
-//   · walls: 집 벽 [x0, z0, x1, z1] — 서쪽 벽의 문 자리(z 0.9~3.1)는 비워 둬서 문을 그냥 통과해요
+//   · walls: 집 벽 [x0, z0, x1, z1] — 문 자리도 막혀 있어서 문을 통과할 수 없어요
 //   · deck: 걸어 다닐 수 있는 데크 가장자리 (밖은 낭떠러지)
-//   · floorY: 바닥(데크 윗면) 높이 / spawn: 처음 서는 자리 / door: 문 위치 / exit: '밖으로 나가기'가 뜨는 자리(데크 계단 위)
+//   · floorY: 바닥(데크 윗면) 높이 / spawn: 집 안에서 처음 서는 자리(문 안쪽) / door: 문 위치 / exit: 이 자리 가까이 가면 '밖으로 나가기'가 떠요(문 안쪽)
 var HOUSE_SHELL = {
   floorY: 1.76,
   deck: {x0: -8.0, x1: 8.0, z0: -6.4, z1: 7.9},
   walls: [
-    [-4.2, -4.85, -3.7, .9],   // 서쪽 벽 (문 아래쪽)
-    [-4.2, 3.1, -3.7, 4.85],   // 서쪽 벽 (문 위쪽)
+    [-4.2, -4.85, -3.7, 4.85], // 서쪽 벽 (문도 막혀 있어요 — 문 앞에서 '밖으로 나가기'로만 나가요)
     [3.9, -4.85, 4.3, 4.85],   // 동쪽 벽
     [-4.2, -4.85, 4.3, -4.5],  // 북쪽(뒤) 벽
     [-4.2, 4.5, 4.3, 4.85]     // 남쪽(앞) 벽
   ],
+  floor2Y: 6.24,                                           // 2층 바닥 높이
+  stair: {x0: 1.3, x1: 2.64, zb: 2.86, zt: -3.5, y0: 2.24, z0: 2.19, slope: .70},   // 계단: 폭(x0~x1), 아래 끝(zb, 남쪽)·위 끝(zt, 북쪽), 높이 = y0 + (z0 - z) * slope
+  f2: {x0: -3.45, x1: 3.45, z0: -4.22, z1: 4.12, holeZ1: -.3},                       // 2층 바닥 범위, 계단 구멍의 남쪽 끝
   door: {x: -3.9, z: 2.0},
-  spawn: {x: -6.0, z: 3.0},    // 문 바로 앞 데크에서 시작
-  exit: {x: -5.8, z: 6.9}
+  spawn: {x: -2.6, z: 2.0},    // 문 안쪽(집 내부)에서 시작
+  exit: {x: -3.5, z: 2.0}      // 문 안쪽 — 이 근처에서 '밖으로 나가기'
 };
 function houseName(i){ return POST_HOUSES[i].name || ('집 ' + (i + 1)); }
 function houseDoor(i){   // i번째 집 현관 앞 바깥 자리 (집 모델이 불러와진 뒤에만 있어요)
@@ -567,7 +568,7 @@ function nearHouse(){   // 지금 현관 가까이에 있는 집 번호 (없으�
   }
   return -1;
 }
-function updateHouseUI(){ $('houseExit').style.display = inHouse >= 0 ? '' : 'none'; }
+function updateHouseUI(){}   // (예전에 항상 떠 있던 나가기 버튼은 없앴어요 — 이제 문 가까이 가면 나가기 버튼이 떠요)
 function enterHouse(i){
   if (inHouse >= 0 || curId !== 'post' || !joined || uiOpen || busy) return;
   var hs = POST_HOUSES[i], d = houseDoor(i);
@@ -584,33 +585,59 @@ function leaveHouse(){
   toast('밖으로 나가는 중...', 2500);
   enter('post');
 }
-$('houseExit').addEventListener('click', leaveHouse);
 function buildHouse(i){
-  var hs = POST_HOUSES[i], H = hs.ih || hs.h || POST_HOUSE_H;
-  var fl = put(new THREE.CircleGeometry(60, 48), cm(0x3a2c22), 0, -.05, 0); fl.rotation.x = -Math.PI / 2;   // 모델 밖은 어두운 바닥
-  var warm = new THREE.PointLight(0xffd9a0, 1, 40, 1.2); warm.position.set(0, 3, 0); warm.userData.keep = true; world.add(warm);
+  var hs = POST_HOUSES[i], H = hs.ih || (hs.h || POST_HOUSE_H) * HOUSE_IN_SCALE;
+  var warm = new THREE.PointLight(0xffd9a0, 1, 80, 1.2); warm.position.set(0, 3, 0); warm.userData.keep = true; world.add(warm);
   loadGlb({file: hs.inside || hs.file, x: 0, z: 0, h: H, precise: true, env: true, bulbs: false, double: true, solid: false,
     onLoad: function(g, info){ houseReady(i, g, info, warm); }});
 }
-function houseReady(i, g, info, warm){   // 집 모델이 불러와지면: 바닥을 y=0에 맞추고, 벽·데크 감지를 만들고, 시작 자리에 서요
+function houseReady(i, g, info, warm){   // 집 모델이 불러와지면: 바닥을 y=0에 맞추고, 벽·계단 감지를 만들고, 시작 자리에 서요
   if (inHouse !== i) return;   // 그 사이 다른 방으로 옮겼으면 버려요
   var hs = POST_HOUSES[i], sh = hs.shell || HOUSE_SHELL, s = info.s;
   function gx(X){ return (X - info.ctr.x) * s; }   // glb 원본 좌표 → 화면 좌표
   function gz(Z){ return (Z - info.ctr.z) * s; }
+  function mk(x0, z0, x1, z1){ return {x0: gx(x0), z0: gz(z0), x1: gx(x1), z1: gz(z1), m: HOUSE_R}; }
+  function outside(r, B){   // 사각형 r 바깥으로는 못 나가게: 바깥쪽에 큰 막힘 4개
+    return [mk(r.x0 - B, r.z0 - B, r.x0, r.z1 + B), mk(r.x1, r.z0 - B, r.x1 + B, r.z1 + B), mk(r.x0, r.z0 - B, r.x1, r.z0), mk(r.x0, r.z1, r.x1, r.z1 + B)];
+  }
   houseG = g;
   g.position.y -= (sh.floorY - info.minY) * s; g.updateMatrixWorld(true);   // 바닥(데크 윗면)이 y=0이 되게 내려요
-  var m = HOUSE_R, B = 200;
-  sh.walls.forEach(function(w){ rectCols.push({x0: gx(w[0]), z0: gz(w[1]), x1: gx(w[2]), z1: gz(w[3]), m: m}); });
-  var d = sh.deck, dx0 = gx(d.x0), dx1 = gx(d.x1), dz0 = gz(d.z0), dz1 = gz(d.z1);   // 데크 밖으로는 못 나가요 (바깥쪽에 큰 막힘 4개)
-  rectCols.push({x0: dx0 - B, x1: dx0, z0: dz0 - B, z1: dz1 + B, m: m}, {x0: dx1, x1: dx1 + B, z0: dz0 - B, z1: dz1 + B, m: m},
-                {x0: dx0, x1: dx1, z0: dz0 - B, z1: dz0, m: m}, {x0: dx0, x1: dx1, z0: dz1, z1: dz1 + B, m: m});
+  var gnd = new THREE.Mesh(new THREE.CircleGeometry(96, 96), cm(THEMES.post.ground));   // 창밖 바닥: 우체통 맵과 같은 눈 덮인 땅 (집 기둥 아래 높이)
+  gnd.rotation.x = -Math.PI / 2; gnd.position.y = -(sh.floorY - info.minY) * s; gnd.userData.keep = true; world.add(gnd);
+  var st = sh.stair, f2 = sh.f2;
+  var railL = mk(st.x0 - .4, st.zt - .1, st.x0, st.zb), railR = mk(st.x1, st.zt - .1, st.x1 + .4, st.zb);   // 계단 양옆 난간
+  var rects = {1: [], 2: [], S: [railL, railR]};
+  sh.walls.forEach(function(w){ rects[1].push(mk(w[0], w[1], w[2], w[3])); });                       // 1층: 벽 (문 자리는 비어 있음)
+  rects[1] = rects[1].concat(outside(sh.deck, 200), [railL, railR, mk(st.x0 - .4, st.zt - .3, st.x1 + .4, st.zt - .1)]);   // 데크 가장자리 + 계단 옆/뒤 막힘
+  rects[2] = outside(f2, 200).concat([mk(st.x0 - .4, st.zt + .2, st.x0, f2.holeZ1), mk(st.x1, st.zt + .2, st.x1 + .4, f2.holeZ1),   // 2층: 바닥 가장자리 + 계단 구멍 난간(위쪽 입구만 열려 있어요)
+    mk(st.x0 - .4, f2.holeZ1, st.x1 + .4, f2.holeZ1 + .2)]);
+  houseM = {s: s, cx: info.ctr.x, cz: info.ctr.z, sh: sh, lv: 1, rects: rects};
+  rectCols = rects[1]; houseLift = 0;
   if (HOUSE_HIDE_DOOR) g.traverse(function(o){ if (o.name === 'Door') o.visible = false; });
-  warm.position.set(gx(0), 2.2, gz(0)); warm.distance = 30;   // 집 안 은은한 조명 (1층 천장 아래)
+  warm.position.set(gx(0), (4.4 - sh.floorY) * s, gz(0)); warm.distance = 80;   // 1층 조명
+  var w2 = new THREE.PointLight(0xffe2b8, .9, 80, 1.2); w2.userData.keep = true; world.add(w2);   // 2층 조명
+  w2.position.set(gx(0), (sh.floor2Y + 1.6 - sh.floorY) * s, gz(0));
   var sp = hs.spawn || sh.spawn;
   player.position.set(gx(sp.x), 0, gz(sp.z));
   facing = Math.atan2(gx(sh.door.x) - player.position.x, gz(sh.door.z) - player.position.z);   // 시작할 때 문 쪽을 바라봐요 (카메라는 이때 한 번만 맞추고, 그 뒤로는 내 마음대로예요)
   player.rotation.y = facing; yaw = facing + Math.PI; lastSent = '';
   houseExitPos = {x: gx(sh.exit.x), z: gz(sh.exit.z)};
+}
+function houseSetLevel(lv){ houseM.lv = lv; rectCols = houseM.rects[lv]; }   // 1층 / 2층 / 계단(S)마다 막히는 곳이 달라요
+function houseStep(dt, px0, pz0){   // 매 프레임: 계단 입구를 지나면 계단 상태로, 끝에서 벗어나면 1층·2층으로 바꾸고 바닥 높이를 맞춰요
+  var M = houseM, sh = M.sh, st = sh.stair;
+  var X = player.position.x / M.s + M.cx, Z = player.position.z / M.s + M.cz, Z0 = pz0 / M.s + M.cz;
+  var inX = X > st.x0 && X < st.x1;
+  if (M.lv === 'S'){
+    if (Z > st.zb + .1) houseSetLevel(1); else if (Z < st.zt - .1) houseSetLevel(2);
+  } else if (M.lv === 1){
+    if (inX && Z0 >= st.zb && Z < st.zb) houseSetLevel('S');         // 계단 아래 입구로 들어섬
+  } else {
+    if (inX && Z0 <= st.zt && Z > st.zt) houseSetLevel('S');         // 2층 계단 위 입구로 들어섬 (내려가기)
+  }
+  var rawY = M.lv === 1 ? sh.floorY : M.lv === 2 ? sh.floor2Y : Math.max(sh.floorY, Math.min(sh.floor2Y, st.y0 + (st.z0 - Z) * st.slope));
+  var target = (rawY - sh.floorY) * M.s;
+  houseLift += (target - houseLift) * Math.min(1, dt * 14);
 }
 
 // ---------- 4. 카페 (건물 안) ----------
@@ -2172,7 +2199,7 @@ function openMail(){   // 큰 우체통 가까이에서만 편지를 쓸 수 있
   openLetters('write', null, true);
 }
 function interactSpec(){   // 가까이 가면 나타나는 버튼
-  if (inHouse >= 0) return houseExitPos ? {x: houseExitPos.x, z: houseExitPos.z, r: 2.2, label: '🚪 밖으로 나가기', fn: leaveHouse} : null;
+  if (inHouse >= 0) return houseExitPos ? {x: houseExitPos.x, z: houseExitPos.z, r: 3.2, label: '🚪 밖으로 나가기', fn: leaveHouse} : null;
   if (curId === 'post' && mailGroup){ var hi = nearHouse(); if (hi >= 0){ var hd0 = houseDoor(hi); return {x: hd0.x, z: hd0.z, r: HOUSE_NEAR_R, label: '🏠 ' + houseName(hi) + ' 들어가기', fn: function(){ enterHouse(hi); }}; } }
   if (curId === TREE_ROOM && giant) return {x: TREE_POS.x, z: TREE_POS.z, r: 16, label: '🎄 크리스마스 트리 보기', fn: openTreeModal};
   if (curId === 'post' && mailGroup) return {x: MAIL_POS.x, z: MAIL_POS.z, r: 11, label: '✉️ 편지 작성하기', fn: openMail};
@@ -2284,6 +2311,7 @@ var DRESS_SPIN = .15;   // 꾸미기 중 카메라가 도는 속도 (값이 작�
 function angleLerp(a,b,t){ var d = ((b-a+Math.PI*3)%(Math.PI*2))-Math.PI; return a+d*t; }
 function loop(){
   var dt = Math.min(clock.getDelta(), .05);
+  var hpx = player.position.x, hpz = player.position.z;   // 이번 프레임 이동 전 위치 (계단 입구 지나는지 보려고)
   if (joined && !document.hidden){
     fpsAcc += dt;
     if (++fpsN >= 90){ if (fpsAcc / fpsN > 1 / 26 && qLevel < 3) applyQuality(qLevel + 1); fpsAcc = 0; fpsN = 0; }
@@ -2307,7 +2335,8 @@ function loop(){
     facing = angleLerp(facing, Math.atan2(mx,mz), Math.min(1,dt*12)); player.rotation.y = facing;
     walk += dt*10*len; bobY = Math.abs(Math.sin(walk))*.07;
   } else bobY *= .85;
-  if (!seat) player.position.y = bobY;
+  if (inHouse >= 0 && houseM) houseStep(dt, hpx, hpz); else houseLift = 0;
+  if (!seat) player.position.y = bobY + houseLift;   // 2층에 있으면 그만큼 위에 서요
   if (canMove && !seat){   // 점프: 스페이스바 (모바일은 점프 버튼)
     if (keys.Space && moving && jy === 0 && jv === 0) jv = 9;
     if (jv !== 0 || jy > 0){ jv -= 24 * dt; jy += jv * dt; if (jy <= 0){ jy = 0; jv = 0; } }
@@ -2321,7 +2350,7 @@ function loop(){
   sendT += dt;
   if (room && sendT >= .1){
     sendT = 0;
-    var m = {x:+player.position.x.toFixed(2), z:+player.position.z.toFixed(2), r:+facing.toFixed(2), y:+jy.toFixed(2)};   // y: 점프 높이
+    var m = {x:+player.position.x.toFixed(2), z:+player.position.z.toFixed(2), r:+facing.toFixed(2), y:+(jy + houseLift).toFixed(2)};   // y: 점프 높이 + 2층 높이 (다른 사람 화면에도 같은 층으로 보이게)
     var key = m.x+','+m.z+','+m.r+','+m.y;
     if (key !== lastSent){ lastSent = key; room.send('move', m); }
   }
@@ -2366,7 +2395,7 @@ function loop(){
   var fp = camD < FP_D && !dress;   // 1인칭: 내 캐릭터는 숨기고 눈높이에서 봐요
   player.visible = !fp;
   var tx = player.position.x, tz = player.position.z;
-  var eyeLift = player.userData.rig.position.y * fpW;   // 앉아 있으면 눈높이도 올라가요
+  var eyeLift = player.userData.rig.position.y * fpW + houseLift;   // 앉아 있으면 눈높이도 올라가요 / 2층이면 카메라도 같이 올라가요 (방향·거리는 그대로)
   var cp = Math.cos(pitch), cdx3 = Math.sin(yaw)*cp, cdy3 = Math.sin(pitch), cdz3 = Math.cos(yaw)*cp;
   camera.position.set(tx + cdx3*camD, camLook + .2 + eyeLift + cdy3*camD, tz + cdz3*camD);
   if (roomBounds.hx){   // 건물 안에서는 카메라가 벽 밖으로 나가지 않게

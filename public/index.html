@@ -52,6 +52,9 @@ button.pill{cursor:pointer;font:inherit;font-size:13px}
 body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress #letterBtn,body.dress #treeNear,body.dress #rollBtn,body.dress #nameBtn,body.dress #rank{display:none !important}
 #letterBtn{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 94px)}
 #lbadge{background:var(--accent);color:#fff;border-radius:999px;padding:0 6px;margin-left:6px;font-size:11px;display:none}
+#loadOv{position:fixed;inset:0;z-index:55;background:var(--bg);color:var(--fg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-size:16px;font-weight:600;text-align:center;padding:24px}
+.lspin{width:46px;height:46px;border:5px solid rgba(128,128,128,.3);border-top-color:var(--accent);border-radius:50%;animation:lspin 1s linear infinite}
+@keyframes lspin{to{transform:rotate(360deg)}}
 #treeNear{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(40px + env(safe-area-inset-bottom,0px));background:var(--accent);color:#fff;font-size:15px;padding:12px 18px;z-index:4}
 @media (pointer:coarse){#treeNear{bottom:calc(190px + env(safe-area-inset-bottom,0px))}}
 .pgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
@@ -162,6 +165,7 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 <button id="dressBtn" class="pill" style="display:none">✨ 꾸미기</button>
 <button id="letterBtn" class="pill" style="display:none">💌 편지<span id="lbadge"></span></button>
 <button id="treeNear" class="pill" style="display:none">🎄 크리스마스 트리 보기</button>
+<div id="loadOv"><div class="lspin"></div><div id="loadTxt"></div></div>
 <button id="rollBtn" class="pill" style="display:none">⛄ 눈 굴리기 시작</button>
 <div id="note"></div>
 <button id="nameBtn" class="pill" style="display:none">✏️ 눈사람 이름·꾸미기</button>
@@ -211,7 +215,7 @@ var THEMES = {
   hill:   {name:'눈 덮인 언덕',sky:0xbfd9ff, ground:0xffffff, leaf:0x3a6f8f, light:1},
   cafe:   {name:'카페',        sky:0x2a1d14, light:1.05, hc:0xfff0dc, hg:0xc9a27a, indoor:true},
   secret: {name:'비밀방',      sky:0x15171c, light:.95, hc:0xe8edf7, hg:0x6a6f7c, indoor:true},   // 감옥 안: 차가운 회색 조명
-  house:  {name:'집 안',       sky:0xf6dcc8, ground:0xfcf3ea, fog:true, light:1.15, hc:0xfff1dc, hg:0xb89878, indoor:true}   // 집 안쪽 맵 (서버 방 house1~house5가 모두 이 분위기를 써요)
+  house:  {name:'집 안',       sky:0xf6dcc8, ground:0xfcf3ea, fog:true, light:.85, sun:.3, hc:0xfff1dc, hg:0xb89878, indoor:true}   // 집 안 밝기: light(전체 조명) / sun(햇빛) — 더 어둡게/밝게는 이 두 값과 아래 HOUSE_LAMP·HOUSE_ENV로 조절   // 집 안쪽 맵 (서버 방 house1~house5가 모두 이 분위기를 써요)
 };
 for (var hn = 1; hn <= 5; hn++) THEMES['house' + hn] = THEMES.house;
 
@@ -297,6 +301,7 @@ function snowmound(x, z, s){ var m = sph(s, 0xffffff, x, 0, z); m.scale.y = .5; 
 
 function buildRoom(id){
   buildGen++;
+  hideLoading();   // (우체국이면 아래 buildPost가 다시 띄워요)
   var th = THEMES[id] || THEMES.plaza;
   clearWorld(); CM = {};
   if (id !== 'post' && id.indexOf('house') !== 0) releaseGlbCache();   // 우체통·집이 아닌 방에서는 큰 모델 메모리를 돌려줘요
@@ -307,7 +312,7 @@ function buildRoom(id){
   roomBounds = {c: 87};
   scene.background = new THREE.Color(th.sky);
   scene.fog = (th.indoor && !th.fog) ? null : new THREE.Fog(th.sky, 35, 115);
-  hemi.color.setHex(th.hc || 0xffffff); hemi.groundColor.setHex(th.hg || 0x8899bb); hemi.intensity = th.light;
+  hemi.color.setHex(th.hc || 0xffffff); hemi.groundColor.setHex(th.hg || 0x8899bb); hemi.intensity = th.light; sun.intensity = th.sun === undefined ? .6 : th.sun;   // 햇빛 세기는 방마다 (집 안은 약하게)
   snow.visible = !th.indoor;
   if (id === 'cafe') buildCafe();
   else if (id === 'secret') buildSecret();
@@ -397,6 +402,15 @@ function preciseBox(obj){
 // ---- glb 보관소: 같은 모델을 다시 쓸 때(우체통 방 다시 들어오기, 집 밖↔안) 처음부터 읽고 풀고 크기 재지 않게 한 번만 가공해서 보관해요.
 //      (예전에는 방에 들어올 때마다 11MB짜리 집 5개를 매번 새로 읽고, 나갈 때 GPU에서 통째로 지워서 끊겼어요)
 var glbCache = {};
+// ---- 로딩 화면: 우체국처럼 큰 모델을 기다릴 때 화면을 가리고, 이동·버튼 입력을 잠가요. 다 불러오면 풀려요.
+var loadLock = false, loadTimer = null;
+function showLoading(text){
+  loadLock = true; keys = {}; joyVec.x = joyVec.y = 0;
+  $('loadTxt').textContent = text; $('loadOv').style.display = 'flex';
+  clearTimeout(loadTimer);
+  loadTimer = setTimeout(function(){ if (loadLock){ hideLoading(); toast('일부 건물을 불러오지 못했어요'); } }, 45000);   // 혹시 멈춰도 45초 뒤엔 풀어요
+}
+function hideLoading(){ loadLock = false; clearTimeout(loadTimer); $('loadOv').style.display = 'none'; }
 function glbKey(cfg){ return [cfg.file, cfg.env ? 1 : 0, cfg.bulbs === false ? 0 : 1, cfg.precise ? 1 : 0].join('|'); }
 function glbFetch(cfg, cb){   // 이미 불러와 둔 게 있으면 바로, 없으면 불러와서 가공한 뒤 돌려줘요
   var key = glbKey(cfg), e = glbCache[key];
@@ -428,16 +442,16 @@ function glbFetch(cfg, cb){   // 이미 불러와 둔 게 있으면 바로, 없�
       }
     });
     var box = cfg.precise ? preciseBox(obj) : new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
-    if (!(size.y > 0)){ console.error(cfg.file + ' 높이가 0이라 건너뛰어요'); delete glbCache[key]; return; }
+    if (!(size.y > 0)){ console.error(cfg.file + ' 높이가 0이라 건너뛰어요'); delete glbCache[key]; var w0 = e.waiters; e.waiters = []; w0.forEach(function(f){ f(null); }); return; }
     console.info('[GLB] 로드됨:', cfg.file, '원본 크기', size.x.toFixed(2), size.y.toFixed(2), size.z.toFixed(2));
     e.scene = obj; e.size = size; e.ctr = ctr; e.minY = box.min.y; e.ready = true;
     var w = e.waiters; e.waiters = []; w.forEach(function(f){ f(e); });
-  }, undefined, function(err){ delete glbCache[key]; console.error('[GLB] ' + cfg.file + ' 로드 실패 (파일 경로/이름, 압축 방식을 확인하세요)', err); });
+  }, undefined, function(err){ delete glbCache[key]; console.error('[GLB] ' + cfg.file + ' 로드 실패 (파일 경로/이름, 압축 방식을 확인하세요)', err); var w1 = e.waiters; e.waiters = []; w1.forEach(function(f){ f(null); }); });
 }
 function glbDouble(e){   // 안에서 벽·천장을 봐야 하는 '양면' 버전 (모양·그림은 공유하고 재질만 따로 복제해서 가벼워요)
   if (e.dbl) return e.dbl;
   var done = {};
-  function dm(m){ return done[m.uuid] || (done[m.uuid] = (function(){ var c = m.clone(); c.side = THREE.DoubleSide; c.needsUpdate = true; return c; })()); }
+  function dm(m){ return done[m.uuid] || (done[m.uuid] = (function(){ var c = m.clone(); c.side = THREE.DoubleSide; if (c.envMapIntensity !== undefined) c.envMapIntensity = HOUSE_ENV; c.needsUpdate = true; return c; })()); }
   e.dbl = e.scene.clone(true);
   e.dbl.traverse(function(o){ if (o.isMesh && o.material) o.material = Array.isArray(o.material) ? o.material.map(dm) : dm(o.material); });
   e.dblMats = done;
@@ -459,11 +473,12 @@ function releaseGlbCache(){   // 우체통·집이 아닌 방으로 가면 보�
   glbCache = {};
 }
 function loadGlb(cfg){
-  if (!THREE.GLTFLoader){ console.error('GLTFLoader 로드 실패'); return; }
+  if (!THREE.GLTFLoader){ console.error('GLTFLoader 로드 실패'); if (cfg.onError) cfg.onError(); return; }
   var gen = buildGen;
   if (cfg.env && !skyEnv) skyEnv = makeSkyEnv();
   glbFetch(cfg, function(e){
-    if (gen !== buildGen){ console.warn('[GLB] 방이 바뀌어서 버렸어요:', cfg.file); return; }   // 로딩 중 방이 바뀌었으면(다시 들어온 경우 포함) 버려요
+    if (gen !== buildGen){ console.warn('[GLB] 방이 바뀌어서 버렸어요:', cfg.file); return; }
+    if (!e){ if (cfg.onError) cfg.onError(); return; }   // 불러오기 실패   // 로딩 중 방이 바뀌었으면(다시 들어온 경우 포함) 버려요
     var obj = cfg.double ? glbDouble(e) : e.scene, size = e.size, ctr = e.ctr, minY = e.minY;
     var spots = cfg.spots || [[cfg.x, cfg.z]];           // spots: [[x,z],...] 로 같은 모델을 여러 자리에 놓을 수 있어요
     spots.forEach(function(sp, si){
@@ -554,12 +569,21 @@ function buildPost(leafM){
     bx(p[2], p[2] * .8, p[2], p[3], p[0], p[2] * .4, p[1]); bx(p[2] * .2, p[2] * .82, p[2] * 1.02, 0xf2e6c8, p[0], p[2] * .4, p[1]);
     giftCols.push({x: p[0], z: p[1], r: p[2] * .8});
   });
-  var g0 = buildGen;
+  var g0 = buildGen, need = 0, done = 0;
+  POST_HOUSES.forEach(function(h){ if (h.file) need++; });
+  function oneDone(){   // 집 하나 도착(또는 실패). 전부 끝나면 로딩 화면을 닫고 이동·버튼이 다시 움직여요
+    if (g0 !== buildGen) return;
+    done++;
+    if (done < need){ $('loadTxt').textContent = '우체국 건물 불러오는 중... (' + done + '/' + need + ')'; return; }
+    $('loadTxt').textContent = '우체국 건물 불러오는 중... (' + need + '/' + need + ')';
+    setTimeout(function(){ if (g0 === buildGen) hideLoading(); }, 350);   // 첫 화면이 그려질 시간을 잠깐 줘요
+  }
+  if (need) showLoading('우체국 건물 불러오는 중... (0/' + need + ')'); else hideLoading();
   POST_HOUSES.forEach(function(hs, i){   // 집 + 그 집 앞 작은 우편함
     var sp = postHouseSpot(i), m = hs.mb || {x: 3.4, z: 6.8}, c = Math.cos(sp.rot), sn = Math.sin(sp.rot);
-    var wait = glbCache[glbKey({file: hs.file, env: true, bulbs: false, precise: true})] ? 0 : i * 250;   // 처음이면 집마다 .25초씩 간격을 둬서 한꺼번에 멈추지 않게
+    var wait = 0;   // 로딩 화면이 가려 주니까 한꺼번에 불러와요
     if (hs.file) setTimeout(function(){ if (g0 !== buildGen) return; try { loadGlb({file: hs.file, spots: [[sp.x, sp.z]], rot: sp.rot, h: hs.h || POST_HOUSE_H, dy: hs.dy, precise: true, env: true, bulbs: false,
-      tag: i, onLoad: function(g, info){ houseInfo[i] = {g: g, x: sp.x, z: sp.z, rot: sp.rot, hw: info.size.x * info.s / 2, hd: info.size.z * info.s / 2}; houseGroups.push(g); }}); } catch(e){ console.error(hs.file, e); } }, wait);
+      tag: i, onLoad: function(g, info){ houseInfo[i] = {g: g, x: sp.x, z: sp.z, rot: sp.rot, hw: info.size.x * info.s / 2, hd: info.size.z * info.s / 2}; houseGroups.push(g); oneDone(); }, onError: oneDone}); } catch(e){ console.error(hs.file, e); oneDone(); } }, wait);
     smallMailbox(sp.x + m.x * c + m.z * sn, sp.z - m.x * sn + m.z * c, sp.rot, hs.color);
   });
   var rnd = seeded(31);
@@ -573,6 +597,7 @@ function buildPost(leafM){
 // 같은 집에 있는 사람끼리 보이고 채팅도 그 집 안에서만 오가요. 우체통 방 서버가 끊겨도 집 방은 따로 돌아가요.
 var inHouse = -1, houseInfo = {}, houseGroups = [], houseG = null, houseExitPos = null, houseReturn = null, pendingSpawn = null;
 var HOUSE_NEAR_R = 9;                    // 현관 앞에서 이 거리 안이면 '들어가기' 버튼이 떠요
+var HOUSE_LAMP = .7, HOUSE_ENV = .6;     // 집 안 전등 세기(1층; 2층은 85%) / 주변 하늘이 가구에 비치는 반사 세기 (예전 값: 1, 1)
 var HOUSE_R = .3;                        // 캐릭터 몸 반지름(m): 벽에서 이만큼 떨어져 막혀요
 var HOUSE_IN_SCALE = 2;                  // 집 안 맵에서 집을 바깥보다 몇 배로 키울지 (벽·계단 감지도 같이 커져요)
 var houseM = null, houseLift = 0;
@@ -659,8 +684,8 @@ function houseReady(i, g, info){   // 집 모델이 불러와지면: 바닥을 y
   houseM = {s: s, cx: info.ctr.x, cz: info.ctr.z, sh: sh, lv: 1, rects: rects};
   rectCols = rects[1]; houseLift = 0;
   if (HOUSE_HIDE_DOOR) g.traverse(function(o){ if (o.name === 'Door') o.visible = false; });
-  hLight1.intensity = 1; hLight1.position.set(gx(0), (4.4 - sh.floorY) * s, gz(0));                              // 1층 조명
-  hLight2.intensity = .9; hLight2.position.set(gx(0), (sh.floor2Y + 1.6 - sh.floorY) * s, gz(0));               // 2층 조명
+  hLight1.intensity = HOUSE_LAMP; hLight1.position.set(gx(0), (4.4 - sh.floorY) * s, gz(0));                              // 1층 조명
+  hLight2.intensity = HOUSE_LAMP * .85; hLight2.position.set(gx(0), (sh.floor2Y + 1.6 - sh.floorY) * s, gz(0));               // 2층 조명
   var sp = hs.spawn || sh.spawn;
   player.position.set(gx(sp.x), 0, gz(sp.z));
   facing = Math.atan2(gx(sh.door.x) - player.position.x, gz(sh.door.z) - player.position.z);   // 시작할 때 문 쪽을 바라봐요 (카메라는 이때 한 번만 맞추고, 그 뒤로는 내 마음대로예요)
@@ -1179,7 +1204,7 @@ function setMover(){
 }
 addEventListener('keydown', function(e){
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'){ if (e.target.id === 'chatIn'){ if (e.key==='Enter') sendChat(); if (e.key==='Escape') closeChat(); } return; }
-  if (e.key === 'Enter' && room && !dress && !uiOpen) { openChat(); return; }
+  if (e.key === 'Enter' && room && !dress && !uiOpen && !loadLock) { openChat(); return; }
   keys[e.code] = true;
 });
 addEventListener('keyup', function(e){ keys[e.code] = false; });
@@ -1364,6 +1389,7 @@ function updateHud(){
 }
 function enter(id){
   if (busy) return; busy = true;
+  if (id === 'post') showLoading('우체국으로 이동 중...');
   var msg = $('msg'); msg.textContent = '접속 중...';
   if (!client) client = new Colyseus.Client((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
   var opts = {name: myName || $('name').value, look: look, cid: CID};
@@ -1381,7 +1407,7 @@ function enter(id){
     if (id === 'hill') showNote('눈사람은 언덕 전체에 200개까지 저장되며\n오래된 눈사람은 녹아 없어질 수 있습니다', 10000);
     bindRoom(r);
   }).catch(function(e){
-    busy = false; console.error(e);
+    busy = false; console.error(e); hideLoading();
     var t = joined ? '그 방에 들어갈 수 없어요 (가득 찼거나 서버 오류)' : '서버에 연결하지 못했어요. 서버가 켜져 있는지 확인해 주세요.';
     if (joined) toast(t); else msg.textContent = t;
   });
@@ -2417,7 +2443,7 @@ var tapS = null;
 canvas.addEventListener('pointerdown', function(e){ if (e.pointerType === 'mouse' && e.button !== 0) return; tapS = {x: e.clientX, y: e.clientY, t: performance.now()}; });
 canvas.addEventListener('pointerup', function(e){
   var s0 = tapS; tapS = null;
-  if (!s0 || !joined || uiOpen || dress || multiTouch) return;
+  if (!s0 || !joined || uiOpen || dress || multiTouch || loadLock) return;
   if (Math.hypot(e.clientX - s0.x, e.clientY - s0.y) > 8 || performance.now() - s0.t > 400) return;
   var rc = new THREE.Raycaster();
   rc.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
@@ -2465,11 +2491,12 @@ function angleLerp(a,b,t){ var d = ((b-a+Math.PI*3)%(Math.PI*2))-Math.PI; return
 function loop(){
   var dt = Math.min(clock.getDelta(), .05);
   var hpx = player.position.x, hpz = player.position.z;   // 이번 프레임 이동 전 위치 (계단 입구 지나는지 보려고)
-  if (joined && !document.hidden){
+  if (loadLock){ fpsAcc = 0; fpsN = 0; }   // 로딩 중 끊김은 화질 자동 하향에 안 세요
+  else if (joined && !document.hidden){
     fpsAcc += dt;
     if (++fpsN >= 90){ if (fpsAcc / fpsN > 1 / 26 && qLevel < 3) applyQuality(qLevel + 1); fpsAcc = 0; fpsN = 0; }
   }
-  var moving = joined && !dress && !uiOpen;
+  var moving = joined && !dress && !uiOpen && !loadLock;
   var ix = moving ? (keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joyVec.x : 0;
   var iy = moving ? (keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joyVec.y : 0;
   var len = Math.hypot(ix,iy); if (len>1){ ix/=len; iy/=len; len=1; }
@@ -2524,7 +2551,7 @@ function loop(){
     if (o.bs.m) o.bs.m.visible = g.visible;
   }
 
-  var spec = (joined && !uiOpen && !dress) ? interactSpec() : null;
+  var spec = (joined && !uiOpen && !dress && !loadLock) ? interactSpec() : null;
   var nearNow = !!spec && Math.hypot(player.position.x - spec.x, player.position.z - spec.z) < spec.r;
   if (nearNow !== nearOn || (nearNow && curSpec !== spec.label)){
     nearOn = nearNow; curSpec = nearNow ? spec.label : ''; nearFn = nearNow ? spec.fn : null;

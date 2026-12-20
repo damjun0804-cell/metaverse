@@ -33,7 +33,8 @@ const ROOMS = [
 ];
 // 집 안 방: 우체통 마을의 집 5채 안쪽. 집마다 방이 따로라서 우체통 방이 끊겨도 집 안은 영향받지 않아요.
 // (방 이동 목록 /api/rooms에는 안 나오고, 화면에서 집을 눌러 들어갈 때만 접속해요. 화면 POST_HOUSES 순서 = house1~house5)
-const HOUSES = [1, 2, 3, 4, 5].map((n) => ({ id: "house" + n, name: "집 " + n }));
+const HOUSE_NAMES = ["도담이네", "노트네", "오드네", "시아네", "소리네"]; // 화면 POST_HOUSES 순서와 같아요
+const HOUSES = [1, 2, 3, 4, 5].map((n) => ({ id: "house" + n, name: HOUSE_NAMES[n - 1] }));
 const ALL_ROOMS = ROOMS.concat(HOUSES); // 실제로 서버에 만들어지는 방
 const counts = {};
 ALL_ROOMS.forEach((r) => (counts[r.id] = 0));

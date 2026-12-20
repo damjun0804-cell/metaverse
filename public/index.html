@@ -558,7 +558,6 @@ function buildPost(leafM){
     c.fillStyle = '#c0262d'; c.textAlign = 'center'; c.font = '800 96px ' + FONT_KO; c.fillText('우체통', w / 2, 118);
   });
   sign.position.set(0, 2.4, 1.23); mg.add(sign);
-  var env = bx(.9, .05, .6, 0xffffff, .5, 3.7, 1.55, mg); env.rotation.z = .25;   // 입구에 꽂힌 편지
   world.add(mg); mg.userData.keep = true; mailGroup = mg;
   giftCols.push({x: MAIL_POS.x, z: MAIL_POS.z, r: 3.9});
 

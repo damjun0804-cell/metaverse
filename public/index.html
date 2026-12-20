@@ -518,12 +518,13 @@ function bench(x, z, rot){
 // ▼ 집 안으로 들어가기 (집 앞에서 집을 누르거나 '들어가기' 버튼) — 아래 값은 모두 선택이에요
 //  inside: 집 안쪽 맵으로 쓸 glb (없으면 위의 file을 그대로 써요)
 //  name: 들어가기 버튼에 보일 이름 (없으면 '집 1', '집 2' ...)
+//  trash: {h: 높이(m), dx: 우체통에서 옆으로 떨어진 거리, dz: 앞뒤로, file: 파일명} — 우체통 옆에 쓰레기통(trash_can.glb)을 놓아요. 이 설정이 있는 집만 생겨요
 //  ih: 집 안에서의 집 키(m). 기본은 (h 또는 POST_HOUSE_H) × HOUSE_IN_SCALE(4배). 벽·계단 감지도 같이 커져요
 //  spawn: {x, z} 시작 자리 (glb 원본 좌표). 없으면 HOUSE_SHELL.spawn (문 안쪽)
 //  벽·바닥·문 감지는 5채 모두 같은 HOUSE_SHELL을 써요 (아래 '3. 집 안' 부분)
 var POST_HOUSES = [
   // file이 null이면 집 모델 없이 같은 자리에 우편함만 놓여요
-  {file: 'cabin_dodam_nolight.glb', color: 0x3950a1, name: '도담이네'},   // Dazzling Blue  #3950a1 — 하도담
+  {file: 'cabin_dodam_nolight.glb', color: 0x3950a1, name: '도담이네', trash: {h: 1.2, dx: 2.0}},   // Dazzling Blue  #3950a1 — 하도담
   {file: 'cabin_nado_nolight.glb', color: 0xb4a0c9, name: '노트네'},      // Lilac Breeze   #B4A0C9 — note
   {file: 'cabin_nolight.glb', color: 0x7f0021, name: '오드네'},           // Burgundy       #7f0021 — OD
   {file: 'cabin_sia_nolight.glb', color: 0x000000, name: '시아네'},        // Black          #000000 — 시아
@@ -569,7 +570,7 @@ function buildPost(leafM){
     giftCols.push({x: p[0], z: p[1], r: p[2] * .8});
   });
   var g0 = buildGen, need = 0, done = 0;
-  POST_HOUSES.forEach(function(h){ if (h.file) need++; });
+  POST_HOUSES.forEach(function(h){ if (h.file) need++; if (h.trash) need++; });   // 집 + (있으면) 쓰레기통 개수
   function oneDone(){   // 집 하나 도착(또는 실패). 전부 끝나면 로딩 화면을 닫고 이동·버튼이 다시 움직여요
     if (g0 !== buildGen) return;
     done++;
@@ -584,6 +585,11 @@ function buildPost(leafM){
     if (hs.file) setTimeout(function(){ if (g0 !== buildGen) return; try { loadGlb({file: hs.file, spots: [[sp.x, sp.z]], rot: sp.rot, h: hs.h || POST_HOUSE_H, dy: hs.dy, precise: true, env: true, bulbs: false,
       tag: i, onLoad: function(g, info){ houseInfo[i] = {g: g, x: sp.x, z: sp.z, rot: sp.rot, hw: info.size.x * info.s / 2, hd: info.size.z * info.s / 2}; houseGroups.push(g); oneDone(); }, onError: oneDone}); } catch(e){ console.error(hs.file, e); oneDone(); } }, wait);
     smallMailbox(sp.x + m.x * c + m.z * sn, sp.z - m.x * sn + m.z * c, sp.rot, hs.color);
+    if (hs.trash){   // 우체통 바로 옆 쓰레기통
+      var tr = hs.trash, tdx = m.x + (tr.dx === undefined ? 2 : tr.dx), tdz = m.z + (tr.dz || 0);
+      setTimeout(function(){ if (g0 !== buildGen) return; try { loadGlb({file: tr.file || 'trash_can.glb', x: sp.x + tdx * c + tdz * sn, z: sp.z - tdx * sn + tdz * c, rot: sp.rot, h: tr.h || 1.2, precise: true, env: true, bulbs: false,
+        onLoad: oneDone, onError: oneDone}); } catch(e){ console.error('trash_can.glb', e); oneDone(); } }, 0);
+    }
   });
   var rnd = seeded(31);
   for (var t = 0; t < 36; t++){ var b = t / 36 * Math.PI * 2 + rnd() * .3, rr = 78 + rnd() * 9; tree(leafM, Math.cos(b) * rr, Math.sin(b) * rr, .9 + rnd() * .5); }

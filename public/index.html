@@ -252,6 +252,7 @@ function signPlane(w, h, cw, ch, fn){ return new THREE.Mesh(new THREE.PlaneGeome
 function clearWorld(){
   papers.forEach(function(m){ var pg = m.userData.pg; if (pg){ pg.dead = true; clearTimeout(pg.timer); } });
   world.traverse(function(o){
+    if (o.userData && o.userData.glbShared) return;   // 보관소가 같이 쓰는 모델은 GPU에서 지우지 않아요 (다시 들어올 때 끊기지 않게)
     if (o.geometry) o.geometry.dispose();
     if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(function(m){
       ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap'].forEach(function(k){ if (m[k]) m[k].dispose(); });
@@ -298,6 +299,8 @@ function buildRoom(id){
   buildGen++;
   var th = THEMES[id] || THEMES.plaza;
   clearWorld(); CM = {};
+  if (id !== 'post' && id.indexOf('house') !== 0) releaseGlbCache();   // 우체통·집이 아닌 방에서는 큰 모델 메모리를 돌려줘요
+  hLight1.intensity = 0; hLight2.intensity = 0;
   giant = null; papers = []; giftCols = []; rectCols = []; chairs = []; chairGroup = null; mailGroup = null; bagGroup = null; bagFig = null;
   bobY = 0;
   houseInfo = {}; houseGroups = []; houseG = null; houseM = null; houseLift = 0; houseExitPos = null;
@@ -391,10 +394,14 @@ function preciseBox(obj){
   });
   return any ? box : new THREE.Box3().setFromObject(obj);
 }
-function loadGlb(cfg){
-  if (!THREE.GLTFLoader){ console.error('GLTFLoader 로드 실패'); return; }
-  var gen = buildGen;
-  if (cfg.env && !skyEnv) skyEnv = makeSkyEnv();
+// ---- glb 보관소: 같은 모델을 다시 쓸 때(우체통 방 다시 들어오기, 집 밖↔안) 처음부터 읽고 풀고 크기 재지 않게 한 번만 가공해서 보관해요.
+//      (예전에는 방에 들어올 때마다 11MB짜리 집 5개를 매번 새로 읽고, 나갈 때 GPU에서 통째로 지워서 끊겼어요)
+var glbCache = {};
+function glbKey(cfg){ return [cfg.file, cfg.env ? 1 : 0, cfg.bulbs === false ? 0 : 1, cfg.precise ? 1 : 0].join('|'); }
+function glbFetch(cfg, cb){   // 이미 불러와 둔 게 있으면 바로, 없으면 불러와서 가공한 뒤 돌려줘요
+  var key = glbKey(cfg), e = glbCache[key];
+  if (e){ if (e.ready) cb(e); else e.waiters.push(cb); return; }
+  e = glbCache[key] = {ready: false, waiters: [cb]};
   var gl = new THREE.GLTFLoader();
   if (window.MeshoptDecoder) gl.setMeshoptDecoder(window.MeshoptDecoder);   // 압축(meshopt)된 glb도 읽어요
   if (THREE.DRACOLoader){                                                    // 압축(draco)된 glb도 읽어요
@@ -402,11 +409,11 @@ function loadGlb(cfg){
     gl.setDRACOLoader(dracoLoader);
   }
   gl.load(encodeURI(cfg.file), function(gltf){   // 파일 이름에 공백·한글·괄호가 있어도 불러와지게 인코딩
-    if (gen !== buildGen){ console.warn('[GLB] 방이 바뀌어서 버렸어요:', cfg.file); return; }   // 로딩 중 방이 바뀌었으면(다시 들어온 경우 포함) 버려요
     var obj = gltf.scene;
     obj.traverse(function(o){
       if (o.isLight) o.visible = false;                  // 파일 안 라이트는 끄고 사이트 조명만 써요
       if (o.isMesh && o.material){
+        o.userData.glbShared = true;                     // 보관소가 같이 쓰는 모델이라는 표시 (방을 바꿔도 GPU에서 안 지워요)
         var arr = Array.isArray(o.material) ? o.material : [o.material];
         arr.forEach(function(m, mi){
           if (cfg.bulbs !== false && m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > .05){   // 빛나는 전구: 기본색이 거의 흰색이라 조명을 받으면 하얗게 떠요
@@ -415,20 +422,54 @@ function loadGlb(cfg){
             o.userData.bulb = true;                                             // 복제본에서도 전구를 찾을 수 있게 표시
             return;
           }
-          if (cfg.double) m.side = THREE.DoubleSide;         // 집 안쪽처럼 안에서 벽·천장을 봐야 할 때 (얇은 벽도 안 사라져요)
           if (cfg.env){ m.envMap = skyEnv; m.envMapIntensity = 1; }
           m.needsUpdate = true;
         });
       }
     });
     var box = cfg.precise ? preciseBox(obj) : new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
-    if (!(size.y > 0)){ console.error(cfg.file + ' 높이가 0이라 건너뛰어요'); return; }
+    if (!(size.y > 0)){ console.error(cfg.file + ' 높이가 0이라 건너뛰어요'); delete glbCache[key]; return; }
     console.info('[GLB] 로드됨:', cfg.file, '원본 크기', size.x.toFixed(2), size.y.toFixed(2), size.z.toFixed(2));
+    e.scene = obj; e.size = size; e.ctr = ctr; e.minY = box.min.y; e.ready = true;
+    var w = e.waiters; e.waiters = []; w.forEach(function(f){ f(e); });
+  }, undefined, function(err){ delete glbCache[key]; console.error('[GLB] ' + cfg.file + ' 로드 실패 (파일 경로/이름, 압축 방식을 확인하세요)', err); });
+}
+function glbDouble(e){   // 안에서 벽·천장을 봐야 하는 '양면' 버전 (모양·그림은 공유하고 재질만 따로 복제해서 가벼워요)
+  if (e.dbl) return e.dbl;
+  var done = {};
+  function dm(m){ return done[m.uuid] || (done[m.uuid] = (function(){ var c = m.clone(); c.side = THREE.DoubleSide; c.needsUpdate = true; return c; })()); }
+  e.dbl = e.scene.clone(true);
+  e.dbl.traverse(function(o){ if (o.isMesh && o.material) o.material = Array.isArray(o.material) ? o.material.map(dm) : dm(o.material); });
+  e.dblMats = done;
+  return e.dbl;
+}
+function disposeMats(o, seen){
+  if (o.geometry) o.geometry.dispose();
+  if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(function(m){
+    ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap'].forEach(function(k){ if (m[k]) m[k].dispose(); });
+    m.dispose();
+  });
+}
+function releaseGlbCache(){   // 우체통·집이 아닌 방으로 가면 보관해 둔 모델을 비워서 메모리를 돌려줘요
+  for (var k in glbCache){
+    var e = glbCache[k]; if (!e.scene) continue;
+    e.scene.traverse(function(o){ disposeMats(o); });
+    if (e.dblMats) for (var u in e.dblMats) e.dblMats[u].dispose();
+  }
+  glbCache = {};
+}
+function loadGlb(cfg){
+  if (!THREE.GLTFLoader){ console.error('GLTFLoader 로드 실패'); return; }
+  var gen = buildGen;
+  if (cfg.env && !skyEnv) skyEnv = makeSkyEnv();
+  glbFetch(cfg, function(e){
+    if (gen !== buildGen){ console.warn('[GLB] 방이 바뀌어서 버렸어요:', cfg.file); return; }   // 로딩 중 방이 바뀌었으면(다시 들어온 경우 포함) 버려요
+    var obj = cfg.double ? glbDouble(e) : e.scene, size = e.size, ctr = e.ctr, minY = e.minY;
     var spots = cfg.spots || [[cfg.x, cfg.z]];           // spots: [[x,z],...] 로 같은 모델을 여러 자리에 놓을 수 있어요
     spots.forEach(function(sp, si){
-      var inst = si === 0 ? obj : obj.clone(true);       // 첫 자리는 원본, 나머지는 복제 (모양·재질은 공유해서 가벼워요)
+      var inst = obj.clone(true);                        // 보관소 원본은 그대로 두고 복제 (모양·재질은 공유해서 가벼워요)
       var g = new THREE.Group(); g.add(inst);
-      inst.position.set(-ctr.x, -box.min.y, -ctr.z);     // 가운데 정렬 + 바닥에 붙이기
+      inst.position.set(-ctr.x, -minY, -ctr.z);          // 가운데 정렬 + 바닥에 붙이기
       g.scale.setScalar(cfg.h / size.y); g.position.set(sp[0], cfg.dy || 0, sp[1]);
       if (cfg.rot) g.rotation.y = cfg.rot;
       g.userData.keep = true; if (cfg.tag !== undefined) g.userData.tag = cfg.tag; world.add(g);
@@ -443,9 +484,9 @@ function loadGlb(cfg){
         var lx0 = (b.min.x + b.max.x) / 2 - g.position.x, lz0 = (b.min.z + b.max.z) / 2 - g.position.z, c0 = Math.cos(rot0), s0 = Math.sin(rot0);
         rectCols.push({rot: rot0, cx: g.position.x + lx0 * c0 + lz0 * s0, cz: g.position.z - lx0 * s0 + lz0 * c0, hx: (b.max.x - b.min.x) / 2, hz: (b.max.z - b.min.z) / 2, m: SOLID_MARGIN});
       }
-      if (cfg.onLoad) cfg.onLoad(g, {size: size, s: cfg.h / size.y, si: si, ctr: ctr, minY: box.min.y});   // 불러온 뒤 하고 싶은 일 (집 정보 저장 등)
+      if (cfg.onLoad) cfg.onLoad(g, {size: size, s: cfg.h / size.y, si: si, ctr: ctr, minY: minY});   // 불러온 뒤 하고 싶은 일 (집 정보 저장 등)
     });
-  }, undefined, function(e){ console.error('[GLB] ' + cfg.file + ' 로드 실패 (파일 경로/이름, 압축 방식을 확인하세요)', e); });
+  });
 }
 // ---------- 2. 우체통 ----------
 function bench(x, z, rot){
@@ -513,10 +554,12 @@ function buildPost(leafM){
     bx(p[2], p[2] * .8, p[2], p[3], p[0], p[2] * .4, p[1]); bx(p[2] * .2, p[2] * .82, p[2] * 1.02, 0xf2e6c8, p[0], p[2] * .4, p[1]);
     giftCols.push({x: p[0], z: p[1], r: p[2] * .8});
   });
+  var g0 = buildGen;
   POST_HOUSES.forEach(function(hs, i){   // 집 + 그 집 앞 작은 우편함
     var sp = postHouseSpot(i), m = hs.mb || {x: 3.4, z: 6.8}, c = Math.cos(sp.rot), sn = Math.sin(sp.rot);
-    if (hs.file) try { loadGlb({file: hs.file, spots: [[sp.x, sp.z]], rot: sp.rot, h: hs.h || POST_HOUSE_H, dy: hs.dy, precise: true, env: true, bulbs: false,
-      tag: i, onLoad: function(g, info){ houseInfo[i] = {g: g, x: sp.x, z: sp.z, rot: sp.rot, hw: info.size.x * info.s / 2, hd: info.size.z * info.s / 2}; houseGroups.push(g); }}); } catch(e){ console.error(hs.file, e); }
+    var wait = glbCache[glbKey({file: hs.file, env: true, bulbs: false, precise: true})] ? 0 : i * 250;   // 처음이면 집마다 .25초씩 간격을 둬서 한꺼번에 멈추지 않게
+    if (hs.file) setTimeout(function(){ if (g0 !== buildGen) return; try { loadGlb({file: hs.file, spots: [[sp.x, sp.z]], rot: sp.rot, h: hs.h || POST_HOUSE_H, dy: hs.dy, precise: true, env: true, bulbs: false,
+      tag: i, onLoad: function(g, info){ houseInfo[i] = {g: g, x: sp.x, z: sp.z, rot: sp.rot, hw: info.size.x * info.s / 2, hd: info.size.z * info.s / 2}; houseGroups.push(g); }}); } catch(e){ console.error(hs.file, e); } }, wait);
     smallMailbox(sp.x + m.x * c + m.z * sn, sp.z - m.x * sn + m.z * c, sp.rot, hs.color);
   });
   var rnd = seeded(31);
@@ -532,7 +575,10 @@ var inHouse = -1, houseInfo = {}, houseGroups = [], houseG = null, houseExitPos 
 var HOUSE_NEAR_R = 9;                    // 현관 앞에서 이 거리 안이면 '들어가기' 버튼이 떠요
 var HOUSE_R = .3;                        // 캐릭터 몸 반지름(m): 벽에서 이만큼 떨어져 막혀요
 var HOUSE_IN_SCALE = 2;                  // 집 안 맵에서 집을 바깥보다 몇 배로 키울지 (벽·계단 감지도 같이 커져요)
-var houseM = null, houseLift = 0;        // 집 안 변환 정보 / 지금 바닥 높이(m, 2층이면 위로 올라가요)
+var houseM = null, houseLift = 0;
+// 집 조명 2개는 처음부터 장면에 달아 두고, 집 밖에서는 밝기만 0으로 해요. (조명 개수가 바뀌면 모든 재질의 화면 처리(셰이더)가 다시 만들어져서 방을 드나들 때 크게 끊겨요)
+var hLight1 = new THREE.PointLight(0xffd9a0, 0, 80, 1.2), hLight2 = new THREE.PointLight(0xffe2b8, 0, 80, 1.2);
+scene.add(hLight1); scene.add(hLight2);        // 집 안 변환 정보 / 지금 바닥 높이(m, 2층이면 위로 올라가요)
 var HOUSE_HIDE_DOOR = false;             // true면 문짝을 숨겨서 문이 열린 것처럼 보여요 (문은 어차피 통과돼요)
 // ▼ 집 5채는 벽·바닥·문 위치가 모두 같아서, 감지는 한 번만 정의해서 5채에 똑같이 써요. (좌표는 glb 파일 원본 단위, 마커가 아니라 숫자예요)
 //   · 레이캐스트를 안 써서 가볍고, 카메라는 전혀 건드리지 않아요
@@ -587,11 +633,10 @@ function leaveHouse(){
 }
 function buildHouse(i){
   var hs = POST_HOUSES[i], H = hs.ih || (hs.h || POST_HOUSE_H) * HOUSE_IN_SCALE;
-  var warm = new THREE.PointLight(0xffd9a0, 1, 80, 1.2); warm.position.set(0, 3, 0); warm.userData.keep = true; world.add(warm);
   loadGlb({file: hs.inside || hs.file, x: 0, z: 0, h: H, precise: true, env: true, bulbs: false, double: true, solid: false,
-    onLoad: function(g, info){ houseReady(i, g, info, warm); }});
+    onLoad: function(g, info){ houseReady(i, g, info); }});
 }
-function houseReady(i, g, info, warm){   // 집 모델이 불러와지면: 바닥을 y=0에 맞추고, 벽·계단 감지를 만들고, 시작 자리에 서요
+function houseReady(i, g, info){   // 집 모델이 불러와지면: 바닥을 y=0에 맞추고, 벽·계단 감지를 만들고, 시작 자리에 서요
   if (inHouse !== i) return;   // 그 사이 다른 방으로 옮겼으면 버려요
   var hs = POST_HOUSES[i], sh = hs.shell || HOUSE_SHELL, s = info.s;
   function gx(X){ return (X - info.ctr.x) * s; }   // glb 원본 좌표 → 화면 좌표
@@ -614,9 +659,8 @@ function houseReady(i, g, info, warm){   // 집 모델이 불러와지면: 바�
   houseM = {s: s, cx: info.ctr.x, cz: info.ctr.z, sh: sh, lv: 1, rects: rects};
   rectCols = rects[1]; houseLift = 0;
   if (HOUSE_HIDE_DOOR) g.traverse(function(o){ if (o.name === 'Door') o.visible = false; });
-  warm.position.set(gx(0), (4.4 - sh.floorY) * s, gz(0)); warm.distance = 80;   // 1층 조명
-  var w2 = new THREE.PointLight(0xffe2b8, .9, 80, 1.2); w2.userData.keep = true; world.add(w2);   // 2층 조명
-  w2.position.set(gx(0), (sh.floor2Y + 1.6 - sh.floorY) * s, gz(0));
+  hLight1.intensity = 1; hLight1.position.set(gx(0), (4.4 - sh.floorY) * s, gz(0));                              // 1층 조명
+  hLight2.intensity = .9; hLight2.position.set(gx(0), (sh.floor2Y + 1.6 - sh.floorY) * s, gz(0));               // 2층 조명
   var sp = hs.spawn || sh.spawn;
   player.position.set(gx(sp.x), 0, gz(sp.z));
   facing = Math.atan2(gx(sh.door.x) - player.position.x, gz(sh.door.z) - player.position.z);   // 시작할 때 문 쪽을 바라봐요 (카메라는 이때 한 번만 맞추고, 그 뒤로는 내 마음대로예요)

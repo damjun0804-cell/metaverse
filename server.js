@@ -25,11 +25,11 @@ const NCH = 64; // 카페 의자 개수 상한 (화면의 카페 의자 51개 �
 const PALETTE = ["#4a90e2", "#e24a6f", "#4ae29a", "#e2b84a", "#9b4ae2", "#e27a4a", "#4ac8e2", "#7ae24a", "#f2f2f2", "#2b2f3a", "#ff8fb1", "#2f7d4f"];
 const MAX_IDX = { h: 6, f: 5, a: 6 };
 const ROOMS = [
-  { id: "plaza", name: "로비" },
-  { id: "post", name: "우체통" },
-  { id: "hill", name: "눈 덮인 언덕" },
-  { id: "cafe", name: "카페" },
-  { id: "secret", name: "비밀방" },
+  { id: "plaza", name: "1. 트리 (롤링페이퍼)" },
+  { id: "post", name: "2. 만연 마을 (편지)" },
+  { id: "hill", name: "3. 눈사람 마을 (랭킹)" },
+  { id: "cafe", name: "4. 카페 (쉼터)" },
+  { id: "secret", name: "5. 도담이의 창고" },
 ];
 // 집 안 방: 우체통 마을의 집 5채 안쪽. 집마다 방이 따로라서 우체통 방이 끊겨도 집 안은 영향받지 않아요.
 // (방 이동 목록 /api/rooms에는 안 나오고, 화면에서 집을 눌러 들어갈 때만 접속해요. 화면 POST_HOUSES 순서 = house1~house5)

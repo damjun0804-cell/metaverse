@@ -16,10 +16,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 button.pill{cursor:pointer;font:inherit;font-size:13px}
 #roomBtn{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px)}
 #dressBtn{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 52px)}
-#panel{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 96px);background:var(--panel);border-radius:14px;padding:8px;width:210px;display:none;flex-direction:column;gap:6px}
-#panel button{font:inherit;font-size:14px;padding:10px;border-radius:10px;border:1px solid rgba(128,128,128,.35);background:transparent;color:var(--fg);display:flex;justify-content:space-between;cursor:pointer}
+#panel{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 48px);background:var(--panel);border-radius:14px;padding:8px;width:280px;max-width:calc(100vw - 24px);display:none;flex-direction:column;gap:6px}
+#panel button{font:inherit;font-size:14px;padding:10px;white-space:nowrap;gap:10px;border-radius:10px;border:1px solid rgba(128,128,128,.35);background:transparent;color:var(--fg);display:flex;justify-content:space-between;cursor:pointer}
 #panel button:disabled{opacity:.5;cursor:default}
-#chatBtn{position:fixed;right:14px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:6;width:52px;height:52px;padding:0;font-size:22px}
+#chatBtn{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 136px);z-index:4}   /* 편지 버튼 바로 아래 (방 이동 목록보다는 아래 겹침) */
 #log{position:fixed;left:12px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(320px,62vw);display:flex;flex-direction:column;gap:4px;pointer-events:none}
 @media (pointer:coarse){#log{bottom:calc(180px + env(safe-area-inset-bottom,0px))}}
 #log div{background:rgba(0,0,0,.45);color:#fff;font-size:13px;padding:4px 10px;border-radius:10px;word-break:break-all}
@@ -172,7 +172,7 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 <div id="rank" style="display:none"></div>
 <div id="panel"></div>
 <div id="log"></div>
-<button id="chatBtn" class="pill" style="display:none">💬</button>
+<button id="chatBtn" class="pill" style="display:none">💬 채팅입력</button>
 <div id="chatHist"></div>
 <div id="chatbar"><input id="chatIn" maxlength="60" placeholder="메시지 입력 (최대 60자)" autocomplete="off"><button id="chatSend">전송</button></div>
 <div id="joy"><div id="knob"></div></div>
@@ -210,11 +210,11 @@ var $ = function(id){ return document.getElementById(id); };
 
 // ---- 방별 분위기 ----
 var THEMES = {
-  plaza:  {name:'로비',        sky:0xcfe3f5, ground:0xf4f8ff, leaf:0x2f7d4f, light:.9},
-  post:   {name:'우체통',      sky:0xf6dcc8, ground:0xfcf3ea, leaf:0x6f8f4e, light:.95},
-  hill:   {name:'눈 덮인 언덕',sky:0xbfd9ff, ground:0xffffff, leaf:0x3a6f8f, light:1},
-  cafe:   {name:'카페',        sky:0x2a1d14, light:1.05, hc:0xfff0dc, hg:0xc9a27a, indoor:true},
-  secret: {name:'비밀방',      sky:0x15171c, light:.95, hc:0xe8edf7, hg:0x6a6f7c, indoor:true},   // 감옥 안: 차가운 회색 조명
+  plaza:  {name:'1. 트리 (롤링페이퍼)', sky:0xcfe3f5, ground:0xf4f8ff, leaf:0x2f7d4f, light:.9},
+  post:   {name:'2. 만연 마을 (편지)', sky:0xf6dcc8, ground:0xfcf3ea, leaf:0x6f8f4e, light:.95},
+  hill:   {name:'3. 눈사람 마을 (랭킹)', sky:0xbfd9ff, ground:0xffffff, leaf:0x3a6f8f, light:1},
+  cafe:   {name:'4. 카페 (쉼터)', sky:0x2a1d14, light:1.05, hc:0xfff0dc, hg:0xc9a27a, indoor:true},
+  secret: {name:'5. 도담이의 창고', sky:0x15171c, light:.95, hc:0xe8edf7, hg:0x6a6f7c, indoor:true},   // 감옥 안: 차가운 회색 조명
   house:  {name:'집 안',       sky:0xf6dcc8, ground:0xfcf3ea, fog:true, light:.55, sun:0, hc:0xfff1dc, hg:0xb89878, indoor:true}   // 집 안 밝기: light(전체 조명) / sun(햇빛) — 더 어둡게/밝게는 이 두 값과 아래 HOUSE_LAMP·HOUSE_ENV로 조절   // 집 안쪽 맵 (서버 방 house1~house5가 모두 이 분위기를 써요)
 };
 for (var hn = 1; hn <= 5; hn++) THEMES['house' + hn] = THEMES.house;
@@ -574,11 +574,11 @@ function buildPost(leafM){
   function oneDone(){   // 집 하나 도착(또는 실패). 전부 끝나면 로딩 화면을 닫고 이동·버튼이 다시 움직여요
     if (g0 !== buildGen) return;
     done++;
-    if (done < need){ $('loadTxt').textContent = '우체국 건물 불러오는 중... (' + done + '/' + need + ')'; return; }
-    $('loadTxt').textContent = '우체국 건물 불러오는 중... (' + need + '/' + need + ')';
+    if (done < need){ $('loadTxt').textContent = '만연 마을 건물 불러오는 중... (' + done + '/' + need + ')'; return; }
+    $('loadTxt').textContent = '만연 마을 건물 불러오는 중... (' + need + '/' + need + ')';
     setTimeout(function(){ if (g0 === buildGen) hideLoading(); }, 350);   // 첫 화면이 그려질 시간을 잠깐 줘요
   }
-  if (need) showLoading('우체국 건물 불러오는 중... (0/' + need + ')'); else hideLoading();
+  if (need) showLoading('만연 마을 건물 불러오는 중... (0/' + need + ')'); else hideLoading();
   POST_HOUSES.forEach(function(hs, i){   // 집 + 그 집 앞 작은 우편함
     var sp = postHouseSpot(i), m = hs.mb || {x: 3.4, z: 6.8}, c = Math.cos(sp.rot), sn = Math.sin(sp.rot);
     var wait = 0;   // 로딩 화면이 가려 주니까 한꺼번에 불러와요
@@ -1312,7 +1312,7 @@ function renderPanel(list){
   list.forEach(function(r){
     var b = document.createElement('button'), full = r.count >= r.max, here = r.id === curId;
     var a = document.createElement('span'), c = document.createElement('span');
-    a.textContent = r.name; c.textContent = here ? '현재' : (full ? '가득 참' : r.count + '/' + r.max);
+    a.textContent = (THEMES[r.id] && THEMES[r.id].name) || r.name; c.textContent = here ? '현재' : (full ? '가득 참' : r.count + '/' + r.max);
     b.appendChild(a); b.appendChild(c); b.disabled = here || full;
     b.addEventListener('click', function(){ p.style.display = 'none'; clearInterval(panelTimer); if (curId === 'secret') askExitQuiz(function(){ enter(r.id); }); else enter(r.id); });
     p.appendChild(b);
@@ -1326,7 +1326,7 @@ function askExitQuiz(onOk){
   ov.style.cssText = 'position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
   var box = document.createElement('div');
   box.style.cssText = 'background:var(--panel);color:var(--fg);padding:22px;border-radius:16px;width:min(320px,88vw);display:flex;flex-direction:column;gap:12px;text-align:center';
-  var t = h('div', '', '🔒 비밀방 탈출 퀴즈'); t.style.cssText = 'font-size:18px;font-weight:600';
+  var t = h('div', '', '🔒 도담이의 창고 탈출 퀴즈'); t.style.cssText = 'font-size:18px;font-weight:600';
   var q = h('div', '', QUIZ_Q); q.style.fontSize = '15px';
   var inp = document.createElement('input'); inp.maxLength = 20; inp.placeholder = '정답 입력'; inp.autocomplete = 'off';
   inp.style.cssText = 'font-size:16px;padding:10px;border-radius:10px;border:1px solid rgba(128,128,128,.5);background:transparent;color:var(--fg);text-align:center';
@@ -1398,7 +1398,7 @@ function updateHud(){
 }
 function enter(id){
   if (busy) return; busy = true;
-  if (id === 'post') showLoading('우체국으로 이동 중...');
+  if (id === 'post') showLoading('만연 마을로 이동 중...');
   var msg = $('msg'); msg.textContent = '접속 중...';
   if (!client) client = new Colyseus.Client((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
   var opts = {name: myName || $('name').value, look: look, cid: CID};
@@ -2107,7 +2107,7 @@ function writePane(){
     var nb = h('div', 'comp');
     nb.appendChild(h('div', 'hint', '✉️ 편지는 \"우체통\" 방 가운데에 있는 큰 우체통에서만 쓸 수 있어요'));
     if (curId !== 'post'){
-      var gob = h('button', 'go2', '📮 우체통 방으로 가기'); gob.addEventListener('click', function(){ closeModals(); enter('post'); });
+      var gob = h('button', 'go2', '📮 만연 마을로 가기'); gob.addEventListener('click', function(){ closeModals(); enter('post'); });
       nb.appendChild(gob);
     } else nb.appendChild(h('div', 'hint', '큰 우체통 가까이 가서 \"✉️ 편지 작성하기\"를 눌러 주세요'));
     body.appendChild(nb); return;

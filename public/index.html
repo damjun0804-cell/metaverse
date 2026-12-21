@@ -1413,7 +1413,7 @@ function enter(id){
     if (id !== 'post') pendingSpawn = null;
     updateHouseUI();
     clearOthers(); buildRoom(id); resetRoomState();
-    if (id === 'hill') showNote('눈사람은 언덕 전체에 200개까지 저장되며\n오래된 눈사람은 녹아 없어질 수 있습니다', 10000);
+    if (id === 'hill') showNote('눈사람은 마을 전체에 200개까지 저장되며\n오래된 눈사람은 녹아 없어질 수 있습니다', 10000);
     bindRoom(r);
   }).catch(function(e){
     busy = false; console.error(e); hideLoading();
@@ -2105,7 +2105,7 @@ function writePane(){
   var body = $('tmBody'); body.innerHTML = '';
   if (!lt.atBox){   // 편지 쓰기는 우체통 방 가운데 큰 우체통에서만 열려요
     var nb = h('div', 'comp');
-    nb.appendChild(h('div', 'hint', '✉️ 편지는 \"우체통\" 방 가운데에 있는 큰 우체통에서만 쓸 수 있어요'));
+    nb.appendChild(h('div', 'hint', '✉️ 편지는 \"만연 마을\" 가운데에 있는 큰 우체통에서만 쓸 수 있어요'));
     if (curId !== 'post'){
       var gob = h('button', 'go2', '📮 만연 마을로 가기'); gob.addEventListener('click', function(){ closeModals(); enter('post'); });
       nb.appendChild(gob);

@@ -381,7 +381,7 @@ class GameRoom extends Room {
     });
 
     // 네컷 부스: 부스 안에 있는 사람(최대 20명)이 함께 촬영하고, 시작한 사람이 사진을 올려요
-    this.onMessage("boothgo", (client) => {
+    this.onMessage("boothgo", (client, m) => {
       const p = this.players.get(client.sessionId);
       if (!p || !p.ready || this.roomName !== "plaza" || !inBooth(p)) return;
       const now = Date.now();
@@ -390,7 +390,8 @@ class GameRoom extends Room {
       const ids = [p.i];
       this.players.forEach((q) => { if (q !== p && q.ready && !q.hold && inBooth(q) && ids.length < BOOTH_MAX) ids.push(q.i); });
       this.boothBy = { id: p.id, until: now + 90000 };
-      this.broadcast("booth", { ids, by: p.i });
+      const color = m && /^#[0-9a-f]{6}$/i.test(String(m.color)) ? String(m.color) : "#d8343a";
+      this.broadcast("booth", { ids, by: p.i, color });
     });
     this.onMessage("boothpic", async (client, m) => {
       const p = this.players.get(client.sessionId), b = this.boothBy;

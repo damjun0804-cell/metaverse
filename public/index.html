@@ -476,6 +476,28 @@ function preciseBox(obj){
 var glbCache = {};
 // ---- 로딩 화면: 우체국처럼 큰 모델을 기다릴 때 화면을 가리고, 이동·버튼 입력을 잠가요. 다 불러오면 풀려요.
 var loadLock = false, loadTimer = null;
+// 만연 마을 로딩 멘트 (여기에 줄을 더하면 늘어나요)
+var POST_MSGS = [
+  '우체부 배달 편지 분류 중',
+  '우연아 사랑해',
+  '이시아 우연이들의 기쁨이 되는 중',
+  '이시아 몰래 마신 소주병 숨기는 중',
+  '오드 몰래 산 불상 숨기는 중',
+  '오드 우연이들의 자랑이 되는 중',
+  '소리 방에서 골프하다가 깬 창문 수습 중',
+  '소리 우연이들의 밤이 되는 중',
+  '노트 우연이 줄 밀크티 내리는 중',
+  '노트 우연이들의 온기가 되는 중',
+  '하도담 터진 말랑이 수습 중',
+  '개발자 하도담 집에 폭탄 배달하는 중',
+  '디자이너 하도담 집에 구멍 뚫어놓는 중',
+  '만연 마을 뚝딱뚝딱 건설 중',
+  '우연이들을 기다리는 중'
+], postMsg = '';
+function nextPostMsg(){   // 방금 나온 것과 다른 멘트를 랜덤으로
+  var rest = POST_MSGS.filter(function(m){ return m !== postMsg; });
+  postMsg = rest[Math.floor(Math.random() * rest.length)]; return postMsg;
+}
 function showLoading(text){
   loadLock = true; keys = {}; joyVec.x = joyVec.y = 0;
   $('loadTxt').textContent = text; $('loadOv').style.display = 'flex';
@@ -751,11 +773,11 @@ function buildPost(leafM){
   function oneDone(){   // 집 하나 도착(또는 실패). 전부 끝나면 로딩 화면을 닫고 이동·버튼이 다시 움직여요
     if (g0 !== buildGen) return;
     done++;
-    if (done < need){ $('loadTxt').textContent = '만연 마을 건물 불러오는 중... (' + done + '/' + need + ')'; return; }
-    $('loadTxt').textContent = '만연 마을 건물 불러오는 중... (' + need + '/' + need + ')';
-    setTimeout(function(){ if (g0 === buildGen) hideLoading(); }, 350);   // 첫 화면이 그려질 시간을 잠깐 줘요
+    if (done === 2) $('loadTxt').textContent = nextPostMsg();   // 집 2개가 로딩되면 한 번 바꿔요
+      if (done < need) return;
+        setTimeout(function(){ if (g0 === buildGen) hideLoading(); }, 350);   // 첫 화면이 그려질 시간을 잠깐 줘요
   }
-  if (need) showLoading('만연 마을 건물 불러오는 중... (0/' + need + ')'); else hideLoading();
+  if (need) showLoading(postMsg || nextPostMsg()); else hideLoading();
   POST_HOUSES.forEach(function(hs, i){   // 집 + 계단 옆 작은 우편함
     var sp = postHouseSpot(i);
     var wait = 0;   // 로딩 화면이 가려 주니까 한꺼번에 불러와요
@@ -1785,7 +1807,7 @@ function updateHud(){
 }
 function enter(id){
   if (busy) return; busy = true;
-  if (id === 'post') showLoading('만연 마을로 이동 중...');
+  if (id === 'post') showLoading(nextPostMsg());
   var msg = $('msg'); msg.textContent = '접속 중...';
   if (!client) client = new Colyseus.Client((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
   var opts = {name: myName || $('name').value, look: look, cid: CID};
@@ -2894,7 +2916,7 @@ function boothPose(){   // 원래대로 돌리는 함수를 돌려줘요
   var prop = boothProp, mat0 = boothMat; prop.visible = false; mat0.color.set(boothRun.color);
   return function(){ undo.forEach(function(f){ f(); }); snow.visible = snowOn; prop.visible = true; mat0.color.setHex(0xd8343a); };
 }
-var boothZoom = 1.3;   // 찍는 사람이 마지막에 고른 줌
+var boothZoom = 1.1;   // 찍는 사람이 마지막에 고른 줌
 function boothFov(z){ return 2 * Math.atan(Math.tan(6.8 * Math.PI / 180) / z) * 180 / Math.PI; }
 function boothPlace(cam){   // 배경에 맞춰 고정한 정면 카메라. 멀리서 당겨 찍어 앞뒤 사람 크기 차이를 줄여요
   var y = Math.max(1.3, 3.6 / boothRun.zoom - .3);   // 당길수록 시점을 낮춰 발이 덜 잘리게
@@ -2943,7 +2965,7 @@ function startBooth(m, r){
   if (boothRun || room !== r || curId !== 'plaza' || m.ids.indexOf(myIdx) < 0) return;
   closePicker();
   if (uiOpen || dress){ toast('창이 열려 있어 이번 촬영에서 빠졌어요'); return; }
-  var run = boothRun = {ids: m.ids, color: m.color || '#d8343a', zoom: m.by === myIdx ? boothZoom : 1.3}, shots = [], label = document.createElement('div');
+  var run = boothRun = {ids: m.ids, color: m.color || '#d8343a', zoom: m.by === myIdx ? boothZoom : 1.1}, shots = [], label = document.createElement('div');
   label.style.cssText = 'position:fixed;left:0;right:0;top:14%;z-index:30;text-align:center;font-size:44px;font-weight:800;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';
   document.body.appendChild(label); yaw = -Math.PI / 2; $('panel').style.display = 'none';
   var zoomBox = null;

@@ -2818,7 +2818,7 @@ var boothCam = new THREE.PerspectiveCamera(36, 16/9, .1, 300);
 function inBooth(){ return Math.abs(player.position.x - BOOTH.x) < 4 && Math.abs(player.position.z - BOOTH.z) < 7; }
 var boothMat = null, boothProp = null, boothPicker = null, boothColor = '#d8343a';
 function buildCameraProp(){   // 부스 앞 삼각대 카메라 (사진에는 안 찍혀요)
-  var x = BOOTH.x - 5.4, z = BOOTH.z, g = new THREE.Group(); g.userData.keep = true; g.position.set(x, 0, z); world.add(g);
+  var x = BOOTH.x - 8.4, z = BOOTH.z, g = new THREE.Group(); g.userData.keep = true; g.position.set(x, 0, z); world.add(g);
   [0, 1, 2].forEach(function(k){ var a = k * Math.PI * 2 / 3, leg = cyl(.06, .06, 2.1, 0x2b2f3a, Math.cos(a) * .35, 1, Math.sin(a) * .35, g); leg.rotation.set(-Math.sin(a) * .34, 0, Math.cos(a) * .34); });
   bx(.7, .8, 1.2, 0x22242c, 0, 2.4, 0, g); bx(.4, .2, .4, 0x444857, 0, 2.9, -.25, g);
   var lens = cyl(.28, .32, .45, 0x111318, .55, 2.4, 0, g); lens.rotation.z = -Math.PI / 2;
@@ -2944,7 +2944,7 @@ function boothCompose(shots){
   var c = cv.getContext('2d'); c.fillStyle = '#7f0021'; c.fillRect(0, 0, 1360, 880);
   shots.forEach(function(s, i){ c.drawImage(s, 30 + (i % 2) * 660, 30 + Math.floor(i / 2) * 380); });
   c.fillStyle = '#fff4dc'; c.font = '800 48px ' + FONT_KO; c.textAlign = 'center';
-  c.fillText('만연 네컷 · ' + new Date().toLocaleDateString('ko-KR'), 680, 835);
+  c.fillText('만연 네컷 · ' + new Date().toLocaleString('ko-KR', {year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit'}), 680, 835);
   return cv;
 }
 async function boothUpload(cv, r){   // 시작한 사람의 화면이 벽에 올려요 (실패하면 다시 올리기)

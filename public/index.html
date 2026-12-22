@@ -944,34 +944,34 @@ function buildSecret(){   // ???: 철창 감방에 갇힌 개발자·화가, 복
   });
   // --- 사람 만들기 (서 있거나 앉은 모습, 팔을 움직일 수 있어요) ---
   function person(o){
-    var g = new THREE.Group(), seat = !!o.seated, hip = seat ? .52 : .8, SK = o.skin || 0xffdcb8, P = o.pants, S = o.shirt, HAIR = o.hair, f = {};
+    var g = new THREE.Group(), seat = !!o.seated, hip = seat ? .52 : .8, SK = o.skin || 0xffdcb8, P = o.pants, S = o.shirt, HAIR = o.hair, fm = !!o.female, f = {};   // fm: 여자 얼굴·머리
     [-1, 1].forEach(function(s){
       if (seat){ var th = cyl(.12, .12, .5, P, s * .13, hip, .25, g); th.rotation.x = PI / 2; cyl(.105, .095, .5, P, s * .13, .27, .5, g); var sh = sph(.14, 0x2a2a30, s * .13, .05, .55, g); sh.scale.set(1, .55, 1.5); }
-      else { cyl(.12, .105, hip - .06, P, s * .13, (hip - .06) / 2 + .06, 0, g); var sh2 = sph(.14, 0x2a2a30, s * .13, .07, .05, g); sh2.scale.set(1, .55, 1.5); }
+      else { cyl(.12, .105, hip - .06, P, s * .13, (hip - .06) / 2 + .06, 0, g); var sh2 = sph(.14, fm ? 0x0b0b0d : 0x2a2a30, s * .13, .07, .05, g); sh2.scale.set(1, .55, 1.5); }
       var arm = new THREE.Group(); arm.position.set(s * .36, hip + .7, 0); g.add(arm);
       cyl(.085, .075, .62, S, 0, -.31, 0, arm); sph(.09, SK, 0, -.64, 0, arm);
       f[s < 0 ? 'armL' : 'armR'] = arm;
     });
     cyl(.28, .3, .74, S, 0, hip + .4, 0, g);
     var head = new THREE.Group(); head.position.set(0, hip + 1.0, 0); g.add(head); f.head = head;
-    sph(.27, SK, 0, 0, 0, head);
+    sph(.27, SK, 0, 0, 0, head).scale.set(fm ? .93 : 1, 1, fm ? .96 : 1);
     sph(.29, HAIR, 0, .07, -.05, head).scale.set(1, .85, 1); sph(.2, HAIR, 0, .2, .1, head).scale.set(1.2, .5, .8);
-    [-1, 1].forEach(function(s){ sph(.035, 0x1b1a22, s * .1, .0, .245, head); });
-    bx(.1, .02, .02, 0x6b2d2d, 0, -.1, .255, head);
+    if (!fm) [-1, 1].forEach(function(s){ sph(.035, 0x1b1a22, s * .1, .0, .245, head); });
+    if (!fm) bx(.1, .02, .02, 0x6b2d2d, 0, -.1, .255, head);
     if (o.glasses){ [-1, 1].forEach(function(s){ put(new THREE.TorusGeometry(.065, .012, 6, 12), bm(0x1b1a22), s * .1, .0, .262, head); }); bx(.06, .012, .012, 0x1b1a22, 0, .01, .262, head); }
     if (o.headphones){ var hp = put(new THREE.TorusGeometry(.3, .03, 6, 14, PI), cm(0x2b2d33), 0, .03, 0, head); [-1, 1].forEach(function(s){ var cup = cyl(.09, .09, .06, 0x2b2d33, s * .3, .03, 0, head); cup.rotation.z = PI / 2; }); }
     if (o.hood) sph(.3, S, 0, hip + .8, -.12, g).scale.set(1, .55, .8);
     if (o.beret){ var be = cyl(.3, .28, .07, 0xa02828, .04, .29, 0, head); be.rotation.z = .12; sph(.035, 0xa02828, .04, .35, 0, head); }
-    if (o.female){   // 여자 캐릭터: 긴 머리 · 옆머리 · 머리끈 · 속눈썹 · 볼터치 · 입술 · 치마
-      sph(.27, HAIR, 0, -.24, -.24, head).scale.set(1.15, 1.5, .6);
+    if (fm){   // 긴 생머리 · 반짝이는 눈 · 속눈썹 · 볼터치 · 입술
+      sph(.25, HAIR, 0, -.22, -.17, head).scale.set(1.05, 1.9, .5);
       [-1, 1].forEach(function(s){
-        sph(.09, HAIR, s * .26, -.14, .02, head).scale.set(.8, 2.6, 1);
-        bx(.045, .012, .012, 0x1b1a22, s * .14, .022, .258, head).rotation.z = s * .6;
-        sph(.045, 0xff9ab0, s * .16, -.07, .225, head).scale.set(1, .6, .4);
+        sph(.07, HAIR, s * .245, -.17, -.02, head).scale.set(.8, 3.6, 1);
+        sph(.046, 0x1b1a22, s * .1, .005, .238, head).scale.set(1, 1.25, .7);
+        sph(.014, 0xffffff, s * .1 + .016, .028, .275, head);
+        bx(.045, .012, .012, 0x1b1a22, s * .148, .048, .25, head).rotation.z = s * .6;
+        sph(.038, 0xff9ab0, s * .15, -.07, .215, head).scale.set(1, .55, .35);
       });
-      sph(.075, 0xff6f91, .23, .2, .12, head);
-      sph(.045, 0xc8485a, 0, -.1, .252, head).scale.set(1.3, .55, .5);
-      cyl(.29, .42, .42, o.skirt, 0, hip - .02, 0, g);
+      sph(.035, 0xd9556e, 0, -.11, .25, head).scale.set(1.4, .6, .5);
     }
     (o.splat || []).forEach(function(sp){ sph(.035, sp[2], sp[0], hip + sp[1], .3, g); });
     mergeKids(head); mergeKids(f.armL); mergeKids(f.armR); mergeKids(g);   // 움직이지 않는 부품끼리 합쳐서 가볍게
@@ -1030,7 +1030,7 @@ function buildSecret(){   // ???: 철창 감방에 갇힌 개발자·화가, 복
   flat(.72, .52, -6.15, 1.062, -.7, .08, 320, 232, function(c, w, h){ xmasTree(c, w, h, false, 0); });   // 지금 붓이 닿아 있는 그림: 그리는 중인 트리
   cyl(.08, .07, .2, 0x7a8aa0, -5.55, 1.14, -.3); [0, .04, -.04, .08].forEach(function(dx, bi){ var bs = cyl(.012, .012, .36, 0x6b4a2a, -5.55 + dx, 1.32, -.3 + (bi - 1.5) * .02); bs.rotation.z = (bi - 1.5) * .12; sph(.025, [0xd8343a, 0x3a6fd8, 0xf2c230, 0x15131c][bi], -5.55 + dx + (bi - 1.5) * .045, 1.49, -.3 + (bi - 1.5) * .02); });   // 붓통
   cyl(.06, .06, .12, 0x15131c, -7.45, 1.1, -.6); cyl(.28, .28, .025, 0xd9b68a, -7.0, 1.055, -.32); [[-.12, 0xd8343a], [0, 0x3a6fd8], [.12, 0xf2c230], [.06, 0x4f8f5a]].forEach(function(pc, pi){ sph(.045, pc[1], -7.0 + pc[0], 1.075, -.32 + (pi % 2 ? .1 : -.05)).scale.set(1, .4, 1); });   // 잉크병 + 팔레트
-  var pnt = person({female: true, skirt: 0x3a4a63, shirt: 0xf1f1ec, pants: 0xffdcb8, hair: 0x2a1c14, beret: true, splat: [[.1, .55, 0xd8343a], [-.12, .35, 0x3a6fd8], [.15, .22, 0xf2c230], [-.05, .62, 0x4f8f5a]]});
+  var pnt = person({female: true, shirt: 0xf1f1ec, pants: 0x3a4a63, hair: 0x2a1c14, beret: true, splat: [[.1, .55, 0xd8343a], [-.12, .35, 0x3a6fd8], [.15, .22, 0xf2c230], [-.05, .62, 0x4f8f5a]]});
   pnt.g.position.set(-6.5, 0, -1.6); pnt.g.rotation.y = 0; world.add(pnt.g);
   cyl(.012, .012, .4, 0x6b4a2a, 0, -.84, 0, pnt.armR); sph(.03, 0xd8343a, 0, -1.04, 0, pnt.armR);   // 오른손에 붓
   chain(-6.37, -1.55, -5.6, -2.3);
@@ -1079,37 +1079,55 @@ function buildSecret(){   // ???: 철창 감방에 갇힌 개발자·화가, 복
 }
 
 // ---------- 비밀방 샌드백 ----------
-function buildSandbag(){   // 사장: 복도 뒤편에 서서 멀리서 감방 둘을 지켜봐요. 맞으면 발끝을 축으로 오뚝이처럼 흔들려요.
-  var BX = 3.0, BZ = -1.0, BS = .85, SUIT = 0x24262e, SKINC = 0xffe6dc, HAIR = 0x15131c, PI = Math.PI;   // BX·BZ: 사장 위치 (감방은 서쪽 x=-4.4 너머). 감방에 가깝게 하려면 BX를 작게(예: -2)
+function buildSandbag(){   // 공주 사장: 복도 뒤편에 서서 멀리서 감방 둘을 지켜봐요. 맞으면 발끝을 축으로 오뚝이처럼 흔들려요.
+  var BX = 3.0, BZ = -1.0, BS = .85, SKINC = 0xffe6dc, HAIR = 0x15131c, PI = Math.PI;   // BX·BZ: 사장 위치 (감방은 서쪽 x=-4.4 너머). 감방에 가깝게 하려면 BX를 작게(예: -2)
   var piv = new THREE.Group(); piv.position.set(BX, 0, BZ);                  // 발끝이 축
   var hold = new THREE.Group(); hold.scale.setScalar(BS); hold.position.y = 1.75 * BS; hold.rotation.y = -PI / 2; piv.add(hold);   // 서쪽(감방)을 바라봐요
   var fig = new THREE.Group(); hold.add(fig);                                // 캐릭터 본체 (맞으면 찌그러져요)
+  var PINKD = 0xff8fbc, PINKL = 0xffc4dc, WHITE_ = 0xffffff, GOLD_ = 0xf2c230, GEM = 0x6fd0ff;
+  function ring(r, tube, c, y){ var t = put(new THREE.TorusGeometry(r, tube, 8, 28), cm(c), 0, y, 0, fig); t.rotation.x = PI / 2; return t; }
   // 머리카락 (뒤통수, 앞머리, 옆머리, 뒷머리)
   sph(.8, HAIR, 0, .95, -.15, fig).scale.set(1, 1.05, 1);
   sph(.7, HAIR, 0, 1.22, .22, fig).scale.set(1.12, .5, .9);
-  cyl(.8, .25, 2.6, HAIR, 0, 0, -.35, fig);
-  [-1, 1].forEach(function(s){ cyl(.2, .03, 1.9, HAIR, s * .72, .1, -.05, fig); cyl(.15, .03, 1.4, HAIR, s * .55, .35, .25, fig); });
-  // 얼굴: 화난 눈썹 + 찡그린 입
+  sph(.72, HAIR, 0, .05, -.36, fig).scale.set(1.08, 1.9, .55);
+  [-1, 1].forEach(function(s){ sph(.2, HAIR, s * .66, .15, -.08, fig).scale.set(1, 5.2, 1); });   // 묶지 않은 긴 생머리
+  // 얼굴: 반짝이는 큰 눈 + 속눈썹 + 볼터치 + 미소
   sph(.62, SKINC, 0, .8, .38, fig).scale.set(1, 1, .6);
   [-1, 1].forEach(function(s){
-    sph(.07, 0x15131c, s * .24, .76, .76, fig);
-    bx(.3, .07, .06, HAIR, s * .26, .96, .76, fig).rotation.z = s * .4;
-    sph(.09, 0xff8a8a, s * .4, .6, .66, fig).scale.set(1, .6, .5);
+    sph(.09, 0x15131c, s * .23, .78, .73, fig).scale.set(1, 1.2, .7);
+    sph(.028, WHITE_, s * .23 + .03, .82, .8, fig);
+    bx(.12, .025, .03, HAIR, s * .34, .89, .74, fig).rotation.z = s * .55;
+    bx(.2, .03, .03, HAIR, s * .24, 1.01, .73, fig).rotation.z = s * -.12;
+    sph(.1, 0xff8a9a, s * .39, .62, .68, fig).scale.set(1, .6, .5);
+    sph(.06, GOLD_, s * .63, .55, .42, fig);   // 귀걸이
   });
-  put(new THREE.TorusGeometry(.12, .03, 6, 10, PI), bm(0x5a2a2a), 0, .43, .74, fig);
-  // 정장 · 흰 셔츠 · 빨간 넥타이
-  cyl(.4, .5, 1.2, SUIT, 0, -.5, 0, fig);
-  bx(.34, .9, .06, 0xf4f4f4, 0, -.3, .46, fig); bx(.12, .8, .05, 0xc0262d, 0, -.42, .5, fig); bx(.17, .14, .06, 0xc0262d, 0, .0, .5, fig);
-  [-1, 1].forEach(function(s){ var cl = bx(.16, .05, .05, 0xf4f4f4, s * .12, .08, .46, fig); cl.rotation.z = s * -.6; });
-  // 팔짱: 양쪽 윗팔 + 가슴을 가로지르는 팔 + 주먹
-  [-1, 1].forEach(function(s){ cyl(.13, .12, .85, SUIT, s * .52, -.2, .1, fig); sph(.15, SKINC, s * .5, -.3, .52, fig); });
-  cyl(.12, .12, 1.0, SUIT, 0, -.3, .52, fig).rotation.z = PI / 2;
-  // 다리 · 구두
-  [-1, 1].forEach(function(s){ cyl(.17, .15, .75, 0x1c1d24, s * .2, -1.4, 0, fig); sph(.2, 0x101015, s * .2, -1.65, .1, fig).scale.set(1, .5, 1.5); });
+  var mouth = put(new THREE.TorusGeometry(.11, .03, 6, 10, PI), bm(0xd63a5e), 0, .58, .75, fig); mouth.rotation.z = PI;
+  // 드레스: 윗옷 · 허리 리본 · 풍성한 치마
+  cyl(.34, .38, .65, PINKD, 0, -.2, 0, fig);
+  ring(.2, .035, GOLD_, .14); sph(.08, GEM, 0, .06, .3, fig);   // 목걸이
+  cyl(.4, 1.12, 1.05, PINKD, 0, -1.02, 0, fig);
+  cyl(.405, .8, .55, PINKL, 0, -.77, 0, fig);
+  ring(.39, .07, WHITE_, -.52);
+  ring(.8, .045, WHITE_, -1.04);
+  for (var f = 0; f < 18; f++){ var fa = f / 18 * PI * 2; sph(.15, WHITE_, Math.cos(fa) * 1.08, -1.52, Math.sin(fa) * 1.08, fig).scale.set(1, .7, 1); }   // 치맛단 프릴
+  [-1, 1].forEach(function(s){ sph(.16, WHITE_, s * .17, -.54, .44, fig).scale.set(1.2, .7, .5); });   // 리본
+  sph(.08, GOLD_, 0, -.54, .48, fig);
+  // 팔: 볼록 소매 + 흰 장갑, 오른손에는 별 요술봉
+  [-1, 1].forEach(function(s){
+    sph(.25, PINKL, s * .46, -.02, .02, fig);
+    cyl(.09, .08, .62, SKINC, s * .57, -.34, .12, fig).rotation.z = s * .22;
+    cyl(.095, .085, .28, WHITE_, s * .62, -.54, .12, fig).rotation.z = s * .22;
+    sph(.12, WHITE_, s * .65, -.7, .12, fig);
+  });
+  cyl(.03, .03, 1.1, GOLD_, .78, -.35, .3, fig).rotation.z = -.2;
+  var star = put(new THREE.ExtrudeGeometry(starShape(.25, .11), {depth: .08, bevelEnabled: false}), cm(0xffe14a), .9, .24, .26, fig);
+  star.rotation.z = -.2;
+  // 구두
+  [-1, 1].forEach(function(s){ sph(.19, 0xe8508a, s * .24, -1.66, .95, fig).scale.set(1, .5, 1.4); });
   mergeKids(fig);   // 몸·옷·머리카락 등은 같은 재질끼리 합쳐서 가볍게
   // 머리 위 '사장' 명찰
   var tag = signPlane(1.3, .46, 256, 90, function(c, w, h){ c.fillStyle = '#c9a23a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#6b5416'; c.lineWidth = 6; c.strokeRect(4, 4, w - 8, h - 8); c.fillStyle = '#3a2b1c'; c.font = '900 46px ' + FONT_KO; c.textAlign = 'center'; c.fillText('하 도 담', w / 2, 60); });
-  tag.material.side = THREE.DoubleSide; tag.position.set(0, 2.5, .2); fig.add(tag);
+  tag.material.side = THREE.DoubleSide; tag.position.set(0, 2.2, .2); fig.add(tag);
   piv.userData.keep = true; piv.userData.dir = -1;                           // dir -1: 발끝이 축이라 매달린 샌드백과 흔들리는 방향이 반대
   world.add(piv); bagGroup = piv; bagFig = fig;
   giftCols.push({x: BX, z: BZ, r: .95});
@@ -1455,7 +1473,7 @@ function renderPanel(list){
   });
 }
 // 비밀방에서 나갈 때는 퀴즈를 맞혀야 해요
-var QUIZ_Q = '하도담을 눌러보세요', QUIZ_A = '하도담바보';
+var QUIZ_Q = '하도담을 때리고 나온 문구를 입력하세요', QUIZ_A = '하도담바보';
 function askExitQuiz(onOk){
   keys = {}; uiOpen = true;
   var ov = document.createElement('div');

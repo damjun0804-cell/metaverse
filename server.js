@@ -177,7 +177,7 @@ const pub = (p) => ({ id: p.id, i: p.i, x: p.x, z: p.z, y: p.y, r: p.r, n: p.n, 
 // ---- 네컷 부스 (로비): 화면의 BOOTH 위치와 같아야 해요 ----
 const BOOTH = { x: 48, z: -4 }, BOOTH_MAX = 20;
 let boothPhotos = []; // 최신 사진 경로가 앞
-const inBooth = (p) => Math.abs(p.x - BOOTH.x) < 16 && Math.abs(p.z - BOOTH.z) < 4.5;
+const inBooth = (p) => Math.abs(p.x - BOOTH.x) < 7 && Math.abs(p.z - BOOTH.z) < 4;
 async function loadBooth() {
   if (!db) return;
   try {

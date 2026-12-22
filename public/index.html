@@ -2888,26 +2888,29 @@ function boothPose(){   // 원래대로 돌리는 함수를 돌려줘요
     var tags = g.children.filter(function(c){ return (c.userData.isLabel || c === g.userData.bub) && c.visible; });
     undo.push(function(){ g.scale.setScalar(sc); g.visible = vis; tags.forEach(function(c){ c.visible = true; }); });
     g.visible = inShot; if (!inShot) return;
-    g.scale.setScalar(.6); tags.forEach(function(c){ c.visible = false; });
+    g.scale.setScalar(.8); tags.forEach(function(c){ c.visible = false; });
   });
   snow.visible = false;
   var prop = boothProp, mat0 = boothMat; prop.visible = false; mat0.color.set(boothRun.color);
   return function(){ undo.forEach(function(f){ f(); }); snow.visible = snowOn; prop.visible = true; mat0.color.setHex(0xd8343a); };
 }
+var boothZoom = 1.3;   // 찍는 사람이 마지막에 고른 줌
+function boothFov(z){ return 2 * Math.atan(Math.tan(6.8 * Math.PI / 180) / z) * 180 / Math.PI; }
 function boothPlace(cam){   // 배경에 맞춰 고정한 정면 카메라. 멀리서 당겨 찍어 앞뒤 사람 크기 차이를 줄여요
-  cam.position.set(BOOTH.x - 29.8, 3.2, BOOTH.z); cam.lookAt(BOOTH.x, 3.2, BOOTH.z);
+  var y = Math.max(1.3, 3.6 / boothRun.zoom - .3);   // 당길수록 시점을 낮춰 발이 덜 잘리게
+  cam.position.set(BOOTH.x - 29.8, y, BOOTH.z); cam.lookAt(BOOTH.x, y, BOOTH.z);
   cam.near = 23.8;   // 카메라와 부스 사이의 사진 벽은 안 찍혀요
 }
 function boothView(){   // 촬영 중 화면: 세로 화면에서도 사진에 담기는 범위가 모두 보이게
   boothCam.aspect = innerWidth / innerHeight;
-  boothCam.fov = Math.max(13.6, 2 * Math.atan(Math.tan(6.8 * Math.PI / 180) * 16/9 / boothCam.aspect) * 180 / Math.PI);
+  boothCam.fov = Math.max(boothFov(boothRun.zoom), 2 * Math.atan(Math.tan(6.8 * Math.PI / 180) / boothRun.zoom * 16/9 / boothCam.aspect) * 180 / Math.PI);
   boothPlace(boothCam); boothCam.updateProjectionMatrix(); return boothCam;
 }
 function boothRender(){ var undo = boothPose(); renderer.render(scene, boothView()); undo(); }
 function boothShot(){
   var size = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio(), undo = boothPose();
   var cv = document.createElement('canvas'); cv.width = 640; cv.height = 360;
-  boothCam.aspect = 16/9; boothCam.fov = 13.6; boothPlace(boothCam); boothCam.updateProjectionMatrix();
+  boothCam.aspect = 16/9; boothCam.fov = boothFov(boothRun.zoom); boothPlace(boothCam); boothCam.updateProjectionMatrix();
   renderer.setPixelRatio(1); renderer.setSize(1280, 720, false); renderer.render(scene, boothCam);
   cv.getContext('2d').drawImage(renderer.domElement, 0, 0, 640, 360);
   renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y, false); undo(); boothRender();
@@ -2940,10 +2943,18 @@ function startBooth(m, r){
   if (boothRun || room !== r || curId !== 'plaza' || m.ids.indexOf(myIdx) < 0) return;
   closePicker();
   if (uiOpen || dress){ toast('창이 열려 있어 이번 촬영에서 빠졌어요'); return; }
-  var run = boothRun = {ids: m.ids, color: m.color || '#d8343a'}, shots = [], label = document.createElement('div');
+  var run = boothRun = {ids: m.ids, color: m.color || '#d8343a', zoom: m.by === myIdx ? boothZoom : 1.3}, shots = [], label = document.createElement('div');
   label.style.cssText = 'position:fixed;left:0;right:0;top:14%;z-index:30;text-align:center;font-size:44px;font-weight:800;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';
   document.body.appendChild(label); yaw = -Math.PI / 2; $('panel').style.display = 'none';
-  function end(){ label.remove(); boothRun = null; }
+  var zoomBox = null;
+  if (m.by === myIdx){   // 찍는 사람만: 카운트다운 중에 줌 조절
+    zoomBox = document.createElement('label'); zoomBox.textContent = '🔍 줌 ';
+    zoomBox.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(14% + 70px);z-index:31;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:24px;background:rgba(0,0,0,.6);color:#fff;white-space:nowrap';
+    var zr = document.createElement('input'); zr.type = 'range'; zr.min = 1; zr.max = 2.5; zr.step = .05; zr.value = run.zoom; zr.style.width = '200px';
+    zr.oninput = function(){ run.zoom = boothZoom = +zr.value; }; zr.onchange = function(){ zr.blur(); };   // 손을 떼면 다시 방향키로 움직여요
+    zoomBox.appendChild(zr); document.body.appendChild(zoomBox);
+  }
+  function end(){ label.remove(); if (zoomBox) zoomBox.remove(); boothRun = null; }
   function tick(n, sec){
     if (room !== r || curId !== 'plaza'){ end(); return; }
     if (sec > 0){ label.textContent = (n + 1) + '번째 컷 · ' + sec; setTimeout(function(){ tick(n, sec - 1); }, 1000); return; }

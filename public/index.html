@@ -1936,7 +1936,7 @@ $('name').addEventListener('keydown', function(e){ if (e.key === 'Enter') go(); 
 var SB_URL = 'https://kczfdmfazhuuxrtceyxg.supabase.co';
 var SB_KEY = 'sb_publishable_K4W0EhqWiuhJSD638m-oHQ_iIRwx1jW'; // 공개용 키 (웹페이지에 넣어도 안전)
 var TREE_ROOM = 'plaza';              // 큰 트리가 서 있는 방 (바꾸려면 방 id로: plaza/post/hill/cafe/secret)
-var BOOTH = {x: 48, z: -4}, PHOTO_WALL = {x: -48, z: 0};
+var BOOTH = {x: 48, z: -4}, PHOTO_WALL = {x: 48, z: 12};
 var TREE_POS = {x: 0, z: -12}, TREE_R = 10.6, MAX_POSTS = 20;
 var sb = null, uid = null, isAdmin = false, cloudP = null, lastSend = 0, posts = [], pollOn = false, lastN = 0;
 var PAPERS = [
@@ -2793,42 +2793,42 @@ $('treeNear').addEventListener('click', function(){ if (nearFn) nearFn(); });
 // ---- 네컷 부스 + 사진 벽 (로비) ----
 var boothRun = null, boothList = [], boothWall = null, boothMesh = {};
 var boothCam = new THREE.PerspectiveCamera(36, 16/9, .1, 300);
-function inBooth(){ return Math.abs(player.position.x - BOOTH.x) < 16 && Math.abs(player.position.z - BOOTH.z) < 4.5; }
+function inBooth(){ return Math.abs(player.position.x - BOOTH.x) < 7 && Math.abs(player.position.z - BOOTH.z) < 4; }
 function buildBooth(){
   var x = BOOTH.x, z = BOOTH.z;
-  var fl = put(new THREE.PlaneGeometry(32, 9), cm(0x8a2f2f), x, .03, z); fl.rotation.x = -Math.PI / 2;
-  bx(32.6, 6, .4, 0xd8343a, x, 3, z - 4.7);
-  [-16.2, 16.2].forEach(function(a){ bx(.4, 6, .4, 0x7f0021, x + a, 3, z - 4.4); });
-  for (var i = 0; i < 33; i++) sph(.16, 0xfff0b0, x - 16 + i, 6.2, z - 4.45, undefined, true);
+  var fl = put(new THREE.PlaneGeometry(14, 8), cm(0x8a2f2f), x, .03, z); fl.rotation.x = -Math.PI / 2;
+  bx(14.6, 6, .4, 0xd8343a, x, 3, z - 4.2);
+  [-7.2, 7.2].forEach(function(a){ bx(.4, 6, .4, 0x7f0021, x + a, 3, z - 3.9); });
+  for (var i = 0; i < 15; i++) sph(.16, 0xfff0b0, x - 7 + i, 6.2, z - 3.95, undefined, true);
   var sg = signPlane(8, 1.4, 512, 90, function(c, w, h){ c.fillStyle = '#7f0021'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff4dc'; c.font = '800 56px ' + FONT_KO; c.textAlign = 'center'; c.fillText('만연 네컷 (최대 20명)', w / 2, 65); });
-  sg.position.set(x, 5.1, z - 4.45); world.add(sg);
-  rectCols.push({x0: x - 16.3, x1: x + 16.3, z0: z - 4.9, z1: z - 4.5});
-  rectCols.push({x0: PHOTO_WALL.x - .2, x1: PHOTO_WALL.x + .2, z0: PHOTO_WALL.z - 36, z1: PHOTO_WALL.z + 36});
+  sg.position.set(x, 5.1, z - 3.95); world.add(sg);
+  rectCols.push({x0: x - 7.3, x1: x + 7.3, z0: z - 4.4, z1: z - 4});
+  rectCols.push({x0: PHOTO_WALL.x - 9.6, x1: PHOTO_WALL.x + 9.6, z0: PHOTO_WALL.z - .2, z1: PHOTO_WALL.z + .2});
   boothWall = new THREE.Group(); boothWall.userData.keep = true; world.add(boothWall); boothMesh = {};
   drawBoothWall();
 }
-function drawBoothWall(){   // 모든 사진을 붙여요. 한 줄에 20장, 5줄이 넘으면 벽이 위로 높아져요
+function drawBoothWall(){   // 모든 사진을 붙여요. 한 줄에 8장, 4줄이 넘으면 벽이 위로 높아져요
   var g = boothWall; if (!g || curId !== 'plaza') return;
-  var rows = Math.max(5, Math.ceil(boothList.length / 20)), H = rows * 2.4 + 3, wx = PHOTO_WALL.x, wz = PHOTO_WALL.z;
+  var rows = Math.max(4, Math.ceil(boothList.length / 8)), H = rows * 1.55 + 2, wx = PHOTO_WALL.x, wz = PHOTO_WALL.z;
   if (g.userData.rows !== rows){
     (g.userData.board || []).forEach(function(m){ g.remove(m); m.geometry.dispose(); if (m.material.map) m.material.map.dispose(); m.material.dispose(); });
-    var board = new THREE.Mesh(new THREE.BoxGeometry(.4, H, 72), new THREE.MeshLambertMaterial({color: 0x6b4528})); board.position.set(wx, H / 2, wz);
-    var t = signPlane(12, 1.2, 640, 64, function(c, w, h){ c.fillStyle = '#6b4528'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff4dc'; c.font = '800 42px ' + FONT_KO; c.textAlign = 'center'; c.fillText('우리의 네컷 (사진을 눌러 저장)', w / 2, 48); });
-    t.position.set(wx + .23, H - .8, wz); t.rotation.y = Math.PI / 2;
+    var board = new THREE.Mesh(new THREE.BoxGeometry(19.2, H, .4), new THREE.MeshLambertMaterial({color: 0x6b4528})); board.position.set(wx, H / 2, wz);
+    var t = signPlane(10, 1, 640, 64, function(c, w, h){ c.fillStyle = '#6b4528'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff4dc'; c.font = '800 42px ' + FONT_KO; c.textAlign = 'center'; c.fillText('우리의 네컷 (사진을 눌러 저장)', w / 2, 48); });
+    t.position.set(wx, H - .6, wz - .23); t.rotation.y = Math.PI;
     g.add(board, t); g.userData.board = [board, t]; g.userData.rows = rows;
   }
   boothList.forEach(function(path, i){
     var m = boothMesh[path];
     if (!m){
-      m = boothMesh[path] = signPlane(3.3, 2.14, 384, 248, function(c, w, h){ c.fillStyle = '#d9c7ad'; c.fillRect(0, 0, w, h); });
-      m.rotation.y = Math.PI / 2; m.userData.photo = path; g.add(m);
+      m = boothMesh[path] = signPlane(2.2, 1.43, 384, 248, function(c, w, h){ c.fillStyle = '#d9c7ad'; c.fillRect(0, 0, w, h); });
+      m.rotation.y = Math.PI; m.userData.photo = path; g.add(m);
       cloud().then(function(){ wantThumb(path, function(bmp){
         if (boothMesh[path] !== m) return;
         var tx = m.material.map; tx.image.getContext('2d').drawImage(bmp, 0, 0, 384, 248); tx.needsUpdate = true;
       }); }).catch(function(e){ console.warn('사진 벽 불러오기 실패', e); });
     }
     // 왼쪽(벽을 바라볼 때)부터 최신순, 아랫줄이 차면 오래된 사진부터 윗줄로
-    m.position.set(wx + .23, 1.6 + Math.floor(i / 20) * 2.4, wz + 33.25 - (i % 20) * 3.5);
+    m.position.set(wx + 8.05 - (i % 8) * 2.3, 1.2 + Math.floor(i / 8) * 1.55, wz - .23);
   });
 }
 function boothOverlay(){
@@ -2848,21 +2848,16 @@ function openPhoto(path){   // 벽의 사진을 누르면 크게 보고 저장�
     msg.textContent = ''; ov.appendChild(img); ov.appendChild(save);
   }).catch(function(e){ console.error(e); msg.textContent = '사진을 불러오지 못했어요. 닫고 다시 눌러 주세요.'; });
 }
-function boothFit(cam){   // 함께 찍는 사람들이 가로로 꽉 차게: 인원이 적으면 가까이, 넓게 서면 멀리
-  var lo = player.position.x, hi = lo;
-  for (var id in others){ var o = others[id]; if (boothRun && boothRun.ids.indexOf(o.i) >= 0){ lo = Math.min(lo, o.g.position.x); hi = Math.max(hi, o.g.position.x); } }
-  var mid = (lo + hi) / 2, half = Math.max(6, (hi - lo) / 2 + 2), dist = Math.max(13, half / (Math.tan(18 * Math.PI / 180) * 16/9));
-  cam.position.set(mid, 2 + dist * .35, BOOTH.z + dist); cam.lookAt(mid, 2.2, BOOTH.z);
-}
-function boothView(){   // 촬영 중 화면: 세로 화면에서도 16:9 사진에 담기는 범위가 모두 보이게
+function boothView(){   // 촬영 중 화면: 부스 전체를 정면에서 (세로 화면에서도 사진에 담기는 범위가 모두 보이게)
   boothCam.aspect = innerWidth / innerHeight;
   boothCam.fov = Math.max(36, 2 * Math.atan(Math.tan(18 * Math.PI / 180) * 16/9 / boothCam.aspect) * 180 / Math.PI);
-  boothFit(boothCam); boothCam.updateProjectionMatrix(); return boothCam;
+  boothPlace(boothCam); boothCam.updateProjectionMatrix(); return boothCam;
 }
+function boothPlace(cam){ cam.position.set(BOOTH.x, 6.2, BOOTH.z + 14); cam.lookAt(BOOTH.x, 1.6, BOOTH.z); }
 function boothShot(){
   var size = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio();
   var cv = document.createElement('canvas'); cv.width = 640; cv.height = 360;
-  boothCam.aspect = 16/9; boothCam.fov = 36; boothFit(boothCam); boothCam.updateProjectionMatrix();
+  boothCam.aspect = 16/9; boothCam.fov = 36; boothPlace(boothCam); boothCam.updateProjectionMatrix();
   renderer.setPixelRatio(1); renderer.setSize(1280, 720, false); renderer.render(scene, boothCam);
   cv.getContext('2d').drawImage(renderer.domElement, 0, 0, 640, 360);
   renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y, false); renderer.render(scene, boothView());
@@ -3123,7 +3118,10 @@ function loop(){
   var p = sg.attributes.position.array;
   for (var i=0;i<N;i++){ p[i*3+1] -= dt*1.6; if (p[i*3+1]<0) p[i*3+1]=20; }
   sg.attributes.position.needsUpdate = true; snow.position.set(tx,0,tz);
-  if (boothRun){ player.visible = true; for (var bid in others) others[bid].g.visible = boothRun.ids.indexOf(others[bid].i) >= 0; }
+  player.scale.setScalar(boothRun ? .6 : 1);   // 촬영 중에는 캐릭터를 작게
+  for (var bid in others){ var bo = others[bid], inShot = !!boothRun && boothRun.ids.indexOf(bo.i) >= 0; bo.g.scale.setScalar(inShot ? .6 : 1); if (boothRun) bo.g.visible = inShot; }
+  if (boothRun) player.visible = true;
+  if (boothWall && curId === 'plaza') boothWall.visible = !!boothRun || !(camera.position.z > PHOTO_WALL.z && player.position.z < PHOTO_WALL.z);   // 벽이 내 시야를 가리면 잠시 숨겨요
   renderer.render(scene, boothRun ? boothView() : camera);
   requestAnimationFrame(loop);
 }

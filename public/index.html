@@ -2797,8 +2797,8 @@ function inBooth(){ return Math.abs(player.position.x - BOOTH.x) < 7 && Math.abs
 function buildBooth(){
   var x = BOOTH.x, z = BOOTH.z;
   var fl = put(new THREE.PlaneGeometry(14, 8), cm(0x8a2f2f), x, .03, z); fl.rotation.x = -Math.PI / 2;
-  bx(14.6, 6, .4, 0xd8343a, x, 3, z - 4.2);
-  [-7.2, 7.2].forEach(function(a){ bx(.4, 6, .4, 0x7f0021, x + a, 3, z - 3.9); });
+  bx(14.6, 8, .4, 0xd8343a, x, 4, z - 4.2);
+  [-7.2, 7.2].forEach(function(a){ bx(.4, 8, 8.4, 0xd8343a, x + a, 4, z - .2); rectCols.push({x0: x + a - .2, x1: x + a + .2, z0: z - 4.4, z1: z + 4}); });   // 좌우 빨간 벽
   for (var i = 0; i < 15; i++) sph(.16, 0xfff0b0, x - 7 + i, 6.2, z - 3.95, undefined, true);
   var sg = signPlane(8, 1.4, 512, 90, function(c, w, h){ c.fillStyle = '#7f0021'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff4dc'; c.font = '800 56px ' + FONT_KO; c.textAlign = 'center'; c.fillText('만연부스', w / 2, 65); });
   sg.position.set(x, 5.1, z - 3.95); world.add(sg);
@@ -2848,42 +2848,34 @@ function openPhoto(path){   // 벽의 사진을 누르면 크게 보고 저장�
     msg.textContent = ''; ov.appendChild(img); ov.appendChild(save);
   }).catch(function(e){ console.error(e); msg.textContent = '사진을 불러오지 못했어요. 닫고 다시 눌러 주세요.'; });
 }
-// 촬영 순간에만 인생네컷처럼 줄을 세워요 (뒷줄은 한 단씩 높게). 실제 위치는 그대로예요
-function boothGrid(){
-  var n = boothRun ? boothRun.ids.length : 1, cols = Math.min(n, Math.ceil(Math.sqrt(n * 1.6))), rows = Math.ceil(n / cols);
-  return {n: n, cols: cols, rows: rows, w: cols * 1.05, h: (rows - 1) * .9 + 2};
-}
-function boothPose(){   // 자세를 잡고, 원래대로 돌리는 함수를 돌려줘요
-  var G = boothGrid(), undo = [], snowOn = snow.visible;
-  var list = [{i: myIdx, g: player}];
+// 촬영할 때만: 캐릭터를 작게, 이름표·말풍선·눈은 빼요. 위치와 방향은 움직인 그대로 찍혀요
+function boothPose(){   // 원래대로 돌리는 함수를 돌려줘요
+  var undo = [], snowOn = snow.visible, list = [{i: myIdx, g: player}];
   for (var id in others) list.push(others[id]);
   list.forEach(function(o){
-    var g = o.g, k = boothRun.ids.indexOf(o.i), pos = g.position.clone(), ry = g.rotation.y, sc = g.scale.x, vis = g.visible;
+    var g = o.g, inShot = boothRun.ids.indexOf(o.i) >= 0, sc = g.scale.x, vis = g.visible;
     var tags = g.children.filter(function(c){ return (c.userData.isLabel || c === g.userData.bub) && c.visible; });
-    undo.push(function(){ g.position.copy(pos); g.rotation.y = ry; g.scale.setScalar(sc); g.visible = vis; tags.forEach(function(c){ c.visible = true; }); });
-    g.visible = k >= 0; if (k < 0) return;
-    var row = Math.floor(k / G.cols), inRow = Math.min(G.cols, G.n - row * G.cols);
-    g.position.set(BOOTH.x + (k % G.cols - (inRow - 1) / 2) * 1.05, row * .9, BOOTH.z - 1 - row * .5);
-    g.rotation.y = 0; g.scale.setScalar(.6); tags.forEach(function(c){ c.visible = false; });   // 이름표·말풍선은 사진에서 빼요
+    undo.push(function(){ g.scale.setScalar(sc); g.visible = vis; tags.forEach(function(c){ c.visible = true; }); });
+    g.visible = inShot; if (!inShot) return;
+    g.scale.setScalar(.6); tags.forEach(function(c){ c.visible = false; });
   });
-  snow.visible = false;   // 내리는 눈은 안 찍혀요
+  snow.visible = false;
   return function(){ undo.forEach(function(f){ f(); }); snow.visible = snowOn; };
 }
-function boothPlace(cam){   // 사람 눈높이에서 정면으로, 인원에 맞춰 가깝게
-  var G = boothGrid(), tan = Math.tan(18 * Math.PI / 180);
-  var dist = Math.max((G.w + .6) / (2 * tan * 16/9), (G.h + .3) / (2 * tan)), y = G.h / 2 + .1;
-  cam.position.set(BOOTH.x, y, BOOTH.z - 1 + dist); cam.lookAt(BOOTH.x, y, BOOTH.z - 1);
+function boothPlace(cam){   // 배경에 맞춰 고정한 정면 카메라. 멀리서 당겨 찍어 앞뒤 사람 크기 차이를 줄여요
+  cam.position.set(BOOTH.x, 3.2, BOOTH.z + 29.8); cam.lookAt(BOOTH.x, 3.2, BOOTH.z);
+  cam.near = 23.8;   // 카메라와 부스 사이의 사진 벽은 안 찍혀요
 }
 function boothView(){   // 촬영 중 화면: 세로 화면에서도 사진에 담기는 범위가 모두 보이게
   boothCam.aspect = innerWidth / innerHeight;
-  boothCam.fov = Math.max(36, 2 * Math.atan(Math.tan(18 * Math.PI / 180) * 16/9 / boothCam.aspect) * 180 / Math.PI);
+  boothCam.fov = Math.max(13.6, 2 * Math.atan(Math.tan(6.8 * Math.PI / 180) * 16/9 / boothCam.aspect) * 180 / Math.PI);
   boothPlace(boothCam); boothCam.updateProjectionMatrix(); return boothCam;
 }
 function boothRender(){ var undo = boothPose(); renderer.render(scene, boothView()); undo(); }
 function boothShot(){
   var size = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio(), undo = boothPose();
   var cv = document.createElement('canvas'); cv.width = 640; cv.height = 360;
-  boothCam.aspect = 16/9; boothCam.fov = 36; boothPlace(boothCam); boothCam.updateProjectionMatrix();
+  boothCam.aspect = 16/9; boothCam.fov = 13.6; boothPlace(boothCam); boothCam.updateProjectionMatrix();
   renderer.setPixelRatio(1); renderer.setSize(1280, 720, false); renderer.render(scene, boothCam);
   cv.getContext('2d').drawImage(renderer.domElement, 0, 0, 640, 360);
   renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y, false); undo(); boothRender();

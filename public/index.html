@@ -236,6 +236,10 @@ function tree(leafM, x, z, s){
   var t = new THREE.Mesh(new THREE.CylinderGeometry(.25,.3,1,6), trunkM); t.position.y=.5; g.add(t);
   for (var i=0;i<3;i++){ var c = new THREE.Mesh(new THREE.ConeGeometry(1.7-i*.4,1.8,7), leafM); c.position.y=1.8+i*1.1; g.add(c); }
   g.position.set(x,0,z); g.scale.setScalar(s); world.add(g);
+  return g;
+}
+function snowCaps(g){   // 나뭇가지 3단 위에 눈 쌓기
+  for (var j = 0; j < 3; j++) put(new THREE.ConeGeometry((1.7 - j * .4) * .58, .99, 7), cm(0xffffff), 0, 1.8 + j * 1.1 + .435, 0, g);
 }
 
 // ======== 방 만들기 (5개 방) ========
@@ -643,10 +647,10 @@ function stonePath(g, info, seed){   // 우체부에서 그 집 계단 앞까지
 }
 function snowForest(){   // 마을을 둘러싼 눈 덮인 숲 (집 뒤쪽 45m부터 바깥으로)
   var rnd = seeded(77), greens = [0x2f5d46, 0x3f6f3a, 0x6f8f4e, 0x8aa86a, 0x4f7f78, 0x36584f, 0x9bb8a8];
-  [45, 52, 59, 66, 73, 80].forEach(function(ring, ri){
-    var n = Math.floor(Math.PI * 2 * ring / 6.2);
+  [44, 49, 54, 59, 64, 69, 74, 79, 84].forEach(function(ring, ri){
+    var n = Math.floor(Math.PI * 2 * ring / 4.6);
     for (var i = 0; i < n; i++){
-      var a = (i + ri * .37 + (rnd() - .5) * .6) / n * Math.PI * 2, r = ring + (rnd() - .5) * 4;
+      var a = (i + ri * .37 + (rnd() - .5) * .6) / n * Math.PI * 2, r = ring + (rnd() - .5) * 3;
       var x = MAIL_POS.x + Math.sin(a) * r, z = MAIL_POS.z - Math.cos(a) * r;
       var k = .7 + rnd() * 1.2, leaf = cm(greens[Math.floor(rnd() * greens.length)]);
       var g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(k); g.rotation.y = rnd() * Math.PI;
@@ -654,9 +658,8 @@ function snowForest(){   // 마을을 둘러싼 눈 덮인 숲 (집 뒤쪽 45m�
       for (var j = 0; j < 3; j++){
         var R = 1.7 - j * .4, y = 1.8 + j * 1.1;
         put(new THREE.ConeGeometry(R, 1.8, 7), leaf, 0, y, 0, g);
-        put(new THREE.ConeGeometry(R * .58, .99, 7), cm(0xffffff), 0, y + .435, 0, g);   // 가지 위에 쌓인 눈
       }
-      world.add(g);
+      snowCaps(g); world.add(g);
       if (Math.hypot(x, z) < 88) giftCols.push({x: x, z: z, r: .5 * k});
     }
   });
@@ -667,7 +670,7 @@ function buildGaps(leafM){   // 집과 집 사이: 나무 3그루 + 가로등 + 
   for (var i = 0; i < n; i++){
     var a = (i + .5) / n * Math.PI * 2, ux = Math.sin(a), uz = -Math.cos(a);
     var at = function(r, side){ return {x: MAIL_POS.x + ux * r - uz * side, z: MAIL_POS.z + uz * r + ux * side}; };
-    [[31, -3.6], [33, 0], [31, 3.6]].forEach(function(t){ var p = at(t[0], t[1]); tree(leafM, p.x, p.z, 1.1); giftCols.push({x: p.x, z: p.z, r: .9}); });
+    [[31, -3.6], [33, 0], [31, 3.6]].forEach(function(t){ var p = at(t[0], t[1]); snowCaps(tree(leafM, p.x, p.z, 1.1)); giftCols.push({x: p.x, z: p.z, r: .9}); });
     var l = at(26, 2.6), b = at(26, -.6);
     lamp(l.x, l.z); giftCols.push({x: l.x, z: l.z, r: .5});
     benchSeat(b.x, b.z, Math.atan2(MAIL_POS.x - b.x, MAIL_POS.z - b.z));

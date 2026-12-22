@@ -211,11 +211,11 @@ var $ = function(id){ return document.getElementById(id); };
 // ---- 방별 분위기 ----
 var THEMES = {
   plaza:  {name:'1. 트리 (롤링페이퍼)', sky:0xcfe3f5, ground:0xf4f8ff, leaf:0x2f7d4f, light:.9},
-  post:   {name:'2. 만연 마을 (편지)', sky:0xf6dcc8, ground:0xfcf3ea, leaf:0x6f8f4e, light:.95},
+  post:   {name:'2. 만연 마을 (편지)', sky:0xc98474, ground:0xe6d3cc, leaf:0x6f8f4e, light:.62, sun:.45, sunc:0xff9d5c, sunp:[18,9,8], hc:0xffd2b0, hg:0x5d5a85},   // 해 질 녘 (밝기: light·sun)
   hill:   {name:'3. 눈사람 마을 (랭킹)', sky:0xbfd9ff, ground:0xffffff, leaf:0x3a6f8f, light:1},
   cafe:   {name:'4. 카페 (쉼터)', sky:0x2a1d14, light:1.05, hc:0xfff0dc, hg:0xc9a27a, indoor:true},
   secret: {name:'5. ???', sky:0x15171c, light:.95, hc:0xe8edf7, hg:0x6a6f7c, indoor:true},   // 감옥 안: 차가운 회색 조명
-  house:  {name:'집 안',       sky:0xf6dcc8, ground:0xfcf3ea, fog:true, light:.55, sun:0, hc:0xfff1dc, hg:0xb89878, indoor:true}   // 집 안 밝기: light(전체 조명) / sun(햇빛) — 더 어둡게/밝게는 이 두 값과 아래 HOUSE_LAMP·HOUSE_ENV로 조절   // 집 안쪽 맵 (서버 방 house1~house5가 모두 이 분위기를 써요)
+  house:  {name:'집 안',       sky:0xc98474, ground:0xe6d3cc, fog:true, light:.55, sun:0, hc:0xfff1dc, hg:0xb89878, indoor:true}   // 집 안 밝기: light(전체 조명) / sun(햇빛) — 더 어둡게/밝게는 이 두 값과 아래 HOUSE_LAMP·HOUSE_ENV로 조절   // 집 안쪽 맵 (서버 방 house1~house5가 모두 이 분위기를 써요)
 };
 for (var hn = 1; hn <= 5; hn++) THEMES['house' + hn] = THEMES.house;
 
@@ -337,7 +337,7 @@ function buildRoom(id){
   roomBounds = {c: 87};
   scene.background = new THREE.Color(th.sky);
   scene.fog = (th.indoor && !th.fog) ? null : new THREE.Fog(th.sky, 35, 115);
-  hemi.color.setHex(th.hc || 0xffffff); hemi.groundColor.setHex(th.hg || 0x8899bb); hemi.intensity = th.light; sun.intensity = th.sun === undefined ? .6 : th.sun;   // 햇빛 세기는 방마다 (집 안은 약하게)
+  hemi.color.setHex(th.hc || 0xffffff); hemi.groundColor.setHex(th.hg || 0x8899bb); hemi.intensity = th.light; sun.intensity = th.sun === undefined ? .6 : th.sun; sun.color.setHex(th.sunc || 0xffffff); sun.position.fromArray(th.sunp || [10, 20, 8]);   // 햇빛 세기는 방마다 (집 안은 약하게)
   snow.visible = !th.indoor;
   if (id === 'cafe') buildCafe();
   else if (id === 'secret') buildSecret();

@@ -1019,16 +1019,17 @@ function buildCafe(){
     bx(3.4, 3.0, .12, 0xfdf6ec, 0, 0, -.06, g); put(new THREE.PlaneGeometry(3, 2.6), paneMat, 0, 0, .01, g);
     bx(3, .08, .08, 0xfdf6ec, 0, 0, .04, g); bx(.08, 2.6, .08, 0xfdf6ec, 0, 0, .04, g); world.add(g);
   }
-  // 좌우 벽 포스터 (창문 대신, 한쪽에 2장씩). 3.png 아래쪽 흰 여백은 잘라서 보여요
+  for (i = -2; i <= 2; i++){ win(-HX + .02, i * 6.5, Math.PI / 2); win(HX - .02, i * 6.5, -Math.PI / 2); }   // 좌우 창문
+  // 좌우 벽 포스터 (창문 사이, 한쪽에 2장씩). 3.png 아래쪽 흰 여백은 잘라서 보여요
   var posterTex = new THREE.TextureLoader().load('3.png', undefined, undefined, function(){ console.warn('포스터 그림(3.png)을 불러오지 못했어요'); });
   var PV = 1432 / 1587;   // 그림에서 실제로 쓰는 세로 비율
   posterTex.repeat.set(1, PV); posterTex.offset.set(0, 1 - PV);
   posterTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   var posterMat = new THREE.MeshBasicMaterial({map: posterTex});
   [-1, 1].forEach(function(side){
-    [-9.5, 4].forEach(function(z){
-      bx(.06, 4.6, 3.65, 0x6b4528, side * (HX - .03), 3.8, z);   // 나무 액자
-      put(new THREE.PlaneGeometry(3.45, 4.4), posterMat, side * (HX - .08), 3.8, z).rotation.y = -side * Math.PI / 2;
+    [-9.75, 3.25].forEach(function(z){
+      bx(.06, 2.32, 1.85, 0x6b4528, side * (HX - .03), 3.7, z);   // 나무 액자
+      put(new THREE.PlaneGeometry(1.725, 2.2), posterMat, side * (HX - .08), 3.7, z).rotation.y = -side * Math.PI / 2;
     });
   });
   [-15, -10, -5, 5, 10, 15].forEach(function(x){ win(x, HZ - .02, Math.PI); });

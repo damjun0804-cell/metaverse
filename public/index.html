@@ -211,7 +211,7 @@ var $ = function(id){ return document.getElementById(id); };
 // ---- 방별 분위기 ----
 var THEMES = {
   plaza:  {name:'1. 트리 (롤링페이퍼)', sky:0xcfe3f5, ground:0xf4f8ff, leaf:0x2f7d4f, light:.9},
-  post:   {name:'2. 만연 마을 (편지)', sky:0xc98474, ground:0xe6d3cc, leaf:0x6f8f4e, light:.62, sun:.45, sunc:0xff9d5c, sunp:[18,9,8], hc:0xffd2b0, hg:0x5d5a85},   // 해 질 녘 (밝기: light·sun)
+  post:   {name:'2. 만연 마을 (편지)', sky:0x121933, ground:0xaab6e0, leaf:0x5f8a78, light:.56, sun:.22, sunc:0xaec4ff, sunp:[14,22,-10], hc:0xaebdf5, hg:0x3a3f66},   // 눈 내리는 밤 (밝기: light·sun)
   hill:   {name:'3. 눈사람 마을 (랭킹)', sky:0xbfd9ff, ground:0xffffff, leaf:0x3a6f8f, light:1},
   cafe:   {name:'4. 카페 (쉼터)', sky:0x2a1d14, light:1.05, hc:0xfff0dc, hg:0xc9a27a, indoor:true},
   secret: {name:'5. ???', sky:0x15171c, light:.95, hc:0xe8edf7, hg:0x6a6f7c, indoor:true},   // 감옥 안: 차가운 회색 조명
@@ -322,6 +322,19 @@ function mergeWorld(){
 }
 
 function lamp(x, z){ cyl(.1, .14, 3.6, 0x3a3a3a, x, 1.8, z); cyl(.5, .2, .25, 0x3a3a3a, x, 4.2, z); sph(.38, 0xfff0b0, x, 3.85, z, undefined, true); }
+// ---- 만연 마을 밤 불빛 (진짜 조명 대신 그림으로 그려서 휴대폰에서도 가벼워요) ----
+function softMat(rgb, a, Type){
+  var o = {map: canvasTex(128, 128, function(c){ var g = c.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); g.addColorStop(.55, 'rgba(' + rgb + ',' + a * .45 + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }), transparent: true, depthWrite: false};
+  return new THREE[Type || 'MeshBasicMaterial'](o);
+}
+function lightPool(material, x, z, r, y){ var m = put(new THREE.PlaneGeometry(r * 2, r * 2), material, x, y || .09, z); m.rotation.x = -Math.PI / 2; return m; }
+function halo(material, x, y, z, size){ var sp = new THREE.Sprite(material); sp.position.set(x, y, z); sp.scale.set(size, size, 1); sp.userData.keep = true; world.add(sp); return sp; }
+var nightPool = null, nightHalo = null;
+function lampGlow(x, z){ lightPool(nightPool, x, z, 3.6); halo(nightHalo, x, 3.85, z, 2.6); }
+function crescentMoon(){
+  var m = new THREE.SpriteMaterial({map: canvasTex(128, 128, function(c){ c.fillStyle = '#eef2ff'; c.beginPath(); c.arc(64, 64, 50, 0, Math.PI * 2); c.fill(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(44, 50, 46, 0, Math.PI * 2); c.fill(); }), transparent: true, fog: false});
+  halo(m, MAIL_POS.x + 30, 26, MAIL_POS.z - 70, 9);
+}
 function snowmound(x, z, s){ var m = sph(s, 0xffffff, x, 0, z); m.scale.y = .5; return m; }
 
 function buildRoom(id){
@@ -672,7 +685,7 @@ function buildGaps(leafM){   // 집과 집 사이: 나무 3그루 + 가로등 + 
     var at = function(r, side){ return {x: MAIL_POS.x + ux * r - uz * side, z: MAIL_POS.z + uz * r + ux * side}; };
     [[31, -3.6], [33, 0], [31, 3.6]].forEach(function(t){ var p = at(t[0], t[1]); snowCaps(tree(leafM, p.x, p.z, 1.1)); giftCols.push({x: p.x, z: p.z, r: .9}); });
     var l = at(26, 2.6), b = at(26, -.6);
-    lamp(l.x, l.z); giftCols.push({x: l.x, z: l.z, r: .5});
+    lamp(l.x, l.z); lampGlow(l.x, l.z); giftCols.push({x: l.x, z: l.z, r: .5});
     benchSeat(b.x, b.z, Math.atan2(MAIL_POS.x - b.x, MAIL_POS.z - b.z));
   }
 }
@@ -685,9 +698,12 @@ function nearGap(x, z){   // 사이 공간에는 랜덤 나무·눈더미를 안
   return false;
 }
 function buildPost(leafM){
+  nightPool = softMat('255,196,110', .6); nightHalo = softMat('255,220,140', .85, 'SpriteMaterial');
+  crescentMoon();
+  lightPool(softMat('220,232,255', .35), MAIL_POS.x, MAIL_POS.z, 4.2, .08);   // 우체부 주변 은은한 빛
   buildPostman();
 
-  lamp(-4.4, -8.5); lamp(4.4, -8.5);
+  lamp(-4.4, -8.5); lamp(4.4, -8.5); lampGlow(-4.4, -8.5); lampGlow(4.4, -8.5);
   giftCols.push({x: -4.4, z: -8.5, r: .5}, {x: 4.4, z: -8.5, r: .5});
   // 우체부 왼쪽에 쌓은 소포 [x, y(바닥 높이), z, 크기, 색]
   [[-1.9, 0, -8, 1.1, 0xb98a58], [-3.1, 0, -8.2, 1.0, 0xc99a68], [-2.5, .84, -8.1, .9, 0xa87848]].forEach(function(p){
@@ -709,7 +725,11 @@ function buildPost(leafM){
     var sp = postHouseSpot(i);
     var wait = 0;   // 로딩 화면이 가려 주니까 한꺼번에 불러와요
     if (hs.file) setTimeout(function(){ if (g0 !== buildGen) return; try { loadGlb({file: hs.file, spots: [[sp.x, sp.z]], rot: sp.rot, h: (hs.h || POST_HOUSE_H) * POST_HOUSE_SCALE, dy: (hs.dy || 0) * POST_HOUSE_SCALE, precise: true, env: true, bulbs: false,
-      tag: i, onLoad: function(g, info){ houseInfo[i] = {g: g, x: sp.x, z: sp.z, rot: sp.rot, hw: info.size.x * info.s / 2, hd: info.size.z * info.s / 2}; houseGroups.push(g); mailboxByStairs(g, info, hs); stonePath(g, info, i); oneDone(); }, onError: oneDone}); } catch(e){ console.error(hs.file, e); oneDone(); } }, wait);
+      tag: i, onLoad: function(g, info){ houseInfo[i] = {g: g, x: sp.x, z: sp.z, rot: sp.rot, hw: info.size.x * info.s / 2, hd: info.size.z * info.s / 2}; houseGroups.push(g); mailboxByStairs(g, info, hs); stonePath(g, info, i);
+        g.traverse(function(o){ [].concat(o.material || []).forEach(function(m){ if (m.envMap) m.envMapIntensity = .28; }); });   // 밤: 집에 비치는 하늘빛 줄이기
+        var door = houseDoor(i), pm = softMat('255,190,95', .55), pool = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), pm);   // 현관 앞 노란 불빛
+        pool.rotation.x = -Math.PI / 2; pool.position.set(door.x, .1, door.z); pool.userData.keep = true; world.add(pool);
+        oneDone(); }, onError: oneDone}); } catch(e){ console.error(hs.file, e); oneDone(); } }, wait);
   });
   buildGaps(leafM);
   snowForest();

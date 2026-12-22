@@ -362,10 +362,10 @@ class GameRoom extends Room {
       this.broadcast("snowdel", { id: s.id });
     });
 
-    // 카페: 의자에 앉기 / 일어나기 (한 의자에는 한 명만)
+    // 카페 의자·만연 마을 벤치: 앉기 / 일어나기 (한 자리에는 한 명만)
     this.onMessage("sit", (client, m) => {
       const p = this.players.get(client.sessionId);
-      if (!p || !p.ready || this.roomName !== "cafe" || !m) return;
+      if (!p || !p.ready || (this.roomName !== "cafe" && this.roomName !== "post") || !m) return;
       const c = m.c;
       if (!Number.isInteger(c) || c < 0 || c >= NCH) return;
       const holder = this.seats.get(c);

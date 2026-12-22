@@ -533,19 +533,18 @@ function bench(x, z, rot){
 }
 // ---- 우체통 장소: 가운데 우체통 둘레에 집 5채 ----
 // 집을 만들 때마다 file에 glb 이름만 넣으면 돼요 (null이면 빈 자리). color는 그 집 앞 작은 우편함 색이에요.
-// mb: 집 중심 기준 우편함 자리 (x 오른쪽, z 현관 앞) - 집 크기가 다르면 집마다 바꿔주세요
+// mb: {x, z} 우편함을 직접 옮기고 싶을 때만 (집 중심 기준, x 오른쪽, z 현관 앞). 없으면 계단 옆에 자동 배치
 // h: 그 집만 키(칸)를 따로 주고 싶을 때 (없으면 POST_HOUSE_H)
 // dy: 그 집만 위아래로 미세조정 (m). 아직 떠 있으면 -0.3 처럼 마이너스, 땅에 박히면 +로
 // ▼ 집 안으로 들어가기 (집 앞에서 집을 누르거나 '들어가기' 버튼) — 아래 값은 모두 선택이에요
 //  inside: 집 안쪽 맵으로 쓸 glb (없으면 위의 file을 그대로 써요)
 //  name: 들어가기 버튼에 보일 이름 (없으면 '집 1', '집 2' ...)
-//  trash: {h: 높이(m), dx: 우체통에서 옆으로 떨어진 거리, dz: 앞뒤로, file: 파일명} — 우체통 옆에 쓰레기통(trash_can.glb)을 놓아요. 이 설정이 있는 집만 생겨요
 //  ih: 집 안에서의 집 키(m). 기본은 (h 또는 POST_HOUSE_H) × HOUSE_IN_SCALE(4배). 벽·계단 감지도 같이 커져요
 //  spawn: {x, z} 시작 자리 (glb 원본 좌표). 없으면 HOUSE_SHELL.spawn (문 안쪽)
 //  벽·바닥·문 감지는 5채 모두 같은 HOUSE_SHELL을 써요 (아래 '3. 집 안' 부분)
 var POST_HOUSES = [
   // file이 null이면 집 모델 없이 같은 자리에 우편함만 놓여요
-  {file: 'cabin_dodam_nolight.glb', color: 0x3950a1, name: '도담이네', trash: {h: 1.2, dx: 2.0}},   // Dazzling Blue  #3950a1 — 하도담
+  {file: 'cabin_dodam_nolight.glb', color: 0x3950a1, name: '도담이네'},   // Dazzling Blue  #3950a1 — 하도담
   {file: 'cabin_nado_nolight.glb', color: 0xb4a0c9, name: '노트네'},      // Lilac Breeze   #B4A0C9 — note
   {file: 'cabin_nolight.glb', color: 0x7f0021, name: '오드네'},           // Burgundy       #7f0021 — OD
   {file: 'cabin_sia_nolight.glb', color: 0x000000, name: '시아네'},        // Black          #000000 — 시아
@@ -567,21 +566,66 @@ function smallMailbox(x, z, rot, col){
   bx(.7, .08, .04, 0x111111, 0, 1.75, .42, g);
   world.add(g); giftCols.push({x: x, z: z, r: .8});
 }
-function buildPost(leafM){
-  var RED = 0xd8343a, DR = 0x9c2228, mg = new THREE.Group();
-  mg.position.set(MAIL_POS.x, 0, MAIL_POS.z); mg.scale.setScalar(1.5);
-  bx(3.8, .3, 2.8, DR, 0, .15, 0, mg);
-  bx(3.2, 4.0, 2.4, RED, 0, 2.3, 0, mg);
-  var roof = put(new THREE.CylinderGeometry(1.2, 1.2, 3.2, 18, 1, false, 0, Math.PI), cm(RED), 0, 4.3, 0, mg); roof.rotation.z = Math.PI / 2;
-  bx(2.2, .28, .12, 0x111111, 0, 3.6, 1.24, mg);          // 편지 넣는 입구
-  bx(2.0, 1.3, .1, DR, 0, 1.2, 1.22, mg); sph(.1, 0xf2c230, .7, 1.2, 1.3, mg);
-  var sign = signPlane(2.4, .8, 512, 170, function(c, w, h){
-    c.fillStyle = '#fff8ea'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c0262d'; c.lineWidth = 8; c.strokeRect(6, 6, w - 12, h - 12);
-    c.fillStyle = '#c0262d'; c.textAlign = 'center'; c.font = '800 96px ' + FONT_KO; c.fillText('우체통', w / 2, 118);
+function buildPostman(){   // 마을 가운데 우체부 NPC (누르거나 가까이 가면 편지를 쓸 수 있어요)
+  var NAVY = 0x27457a, RED = 0xd8343a, SK = 0xffdcb8, DARK = 0x222222, BAG = 0x8a5a32;
+  var g = new THREE.Group(); g.position.set(MAIL_POS.x, 0, MAIL_POS.z); g.scale.setScalar(1.35);
+  [-.24, .24].forEach(function(x){ cyl(.17, .17, .8, 0x2b2f3a, x, .5, 0, g); bx(.34, .18, .5, DARK, x, .09, .08, g); });   // 다리·신발
+  cyl(.4, .52, 1.05, NAVY, 0, 1.4, 0, g);                                     // 제복
+  [1.2, 1.45, 1.7].forEach(function(y){ sph(.05, 0xf2c230, 0, y, .49 - (y - 1.2) * .11, g); });   // 단추
+  cyl(.12, .11, .85, NAVY, -.55, 1.45, 0, g).rotation.z = -.25; sph(.13, SK, -.66, 1.03, 0, g);    // 왼팔
+  cyl(.12, .11, .7, NAVY, .55, 1.55, .2, g).rotation.set(-.8, 0, .25); sph(.13, SK, .64, 1.33, .46, g);   // 편지를 든 팔
+  bx(.55, .36, .05, 0xfff8ea, .64, 1.42, .6, g); sph(.06, RED, .64, 1.42, .64, g);                  // 편지
+  sph(.46, SK, 0, 2.35, 0, g);                                                // 머리
+  [-.16, .16].forEach(function(x){ sph(.055, DARK, x, 2.4, .43, g); sph(.08, 0xff9ab0, x * 1.8, 2.24, .38, g); });
+  cyl(.42, .47, .3, NAVY, 0, 2.74, 0, g); cyl(.48, .48, .07, RED, 0, 2.62, 0, g); bx(.55, .06, .3, DARK, 0, 2.6, .46, g);   // 모자
+  bx(.3, .6, .6, BAG, -.62, .95, .1, g); bx(.33, .2, .63, 0x6b4224, -.62, 1.22, .1, g);              // 우편 가방
+  bx(.09, 1.5, .05, BAG, -.05, 1.5, .5, g).rotation.z = .65;                   // 가방끈
+  var sign = signPlane(1.3, .46, 256, 90, function(c, w, h){
+    c.fillStyle = '#fff8ea'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c0262d'; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, h - 8);
+    c.fillStyle = '#c0262d'; c.textAlign = 'center'; c.font = '800 46px ' + FONT_KO; c.fillText('우체부', w / 2, 61);
   });
-  sign.position.set(0, 2.4, 1.23); mg.add(sign);
-  world.add(mg); mg.userData.keep = true; mailGroup = mg;
-  giftCols.push({x: MAIL_POS.x, z: MAIL_POS.z, r: 3.9});
+  sign.material.side = THREE.DoubleSide; sign.position.set(0, 3.35, 0); g.add(sign);
+  g.userData.keep = true; world.add(g); mailGroup = g;
+  giftCols.push({x: MAIL_POS.x, z: MAIL_POS.z, r: 1.3});
+}
+function mailboxByStairs(g, hs){   // 집 모델 맨 앞의 낮은 부분(계단)을 찾아 그 오른쪽 옆에 우편함을 놓아요
+  var v = new THREE.Vector3(), pts = [], front = -Infinity, k = g.scale.x;
+  g.updateMatrixWorld(true);
+  g.traverseVisible(function(o){
+    if (!o.isMesh || !o.geometry.attributes.position) return;
+    var pos = o.geometry.attributes.position;
+    for (var i = 0; i < pos.count; i++){
+      g.worldToLocal(v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld)).multiplyScalar(k);
+      if (v.y > .15 && v.y < 1.2){ pts.push(v.x, v.z); if (v.z > front) front = v.z; }
+    }
+  });
+  var right = -Infinity;
+  for (var j = 0; j < pts.length; j += 2) if (pts[j + 1] > front - .5 && pts[j] > right) right = pts[j];
+  var m = hs.mb || (pts.length ? {x: right + .8, z: front - .4} : {x: 2.5, z: 6});
+  var r = g.rotation.y, c = Math.cos(r), sn = Math.sin(r);
+  smallMailbox(g.position.x + m.x * c + m.z * sn, g.position.z - m.x * sn + m.z * c, r, hs.color);
+}
+function buildGaps(leafM){   // 집과 집 사이: 나무 3그루 + 가로등 + 벤치
+  var n = POST_HOUSES.length;
+  for (var i = 0; i < n; i++){
+    var a = (i + .5) / n * Math.PI * 2, ux = Math.sin(a), uz = -Math.cos(a);
+    var at = function(r, side){ return {x: MAIL_POS.x + ux * r - uz * side, z: MAIL_POS.z + uz * r + ux * side}; };
+    [[31, -3.6], [33, 0], [31, 3.6]].forEach(function(t){ var p = at(t[0], t[1]); tree(leafM, p.x, p.z, 1.1); giftCols.push({x: p.x, z: p.z, r: .9}); });
+    var l = at(26, 2.6), b = at(26, -.6);
+    lamp(l.x, l.z); giftCols.push({x: l.x, z: l.z, r: .5});
+    bench(b.x, b.z, Math.atan2(MAIL_POS.x - b.x, MAIL_POS.z - b.z));
+  }
+}
+function nearGap(x, z){   // 사이 공간에는 랜덤 나무·눈더미를 안 심어요
+  var n = POST_HOUSES.length;
+  for (var i = 0; i < n; i++){
+    var a = (i + .5) / n * Math.PI * 2;
+    if (Math.hypot(x - MAIL_POS.x - Math.sin(a) * 30, z - MAIL_POS.z + Math.cos(a) * 30) < 8) return true;
+  }
+  return false;
+}
+function buildPost(leafM){
+  buildPostman();
 
   lamp(-8, -10); lamp(8, -10);
   for (var i = 0; i < 24; i++){ var a = i / 24 * Math.PI * 2 + .2; lamp(Math.cos(a) * 72, Math.sin(a) * 72); }
@@ -591,7 +635,7 @@ function buildPost(leafM){
     giftCols.push({x: p[0], z: p[1], r: p[2] * .8});
   });
   var g0 = buildGen, need = 0, done = 0;
-  POST_HOUSES.forEach(function(h){ if (h.file) need++; if (h.trash) need++; });   // 집 + (있으면) 쓰레기통 개수
+  POST_HOUSES.forEach(function(h){ if (h.file) need++; });   // 불러올 집 개수
   function oneDone(){   // 집 하나 도착(또는 실패). 전부 끝나면 로딩 화면을 닫고 이동·버튼이 다시 움직여요
     if (g0 !== buildGen) return;
     done++;
@@ -600,22 +644,17 @@ function buildPost(leafM){
     setTimeout(function(){ if (g0 === buildGen) hideLoading(); }, 350);   // 첫 화면이 그려질 시간을 잠깐 줘요
   }
   if (need) showLoading('만연 마을 건물 불러오는 중... (0/' + need + ')'); else hideLoading();
-  POST_HOUSES.forEach(function(hs, i){   // 집 + 그 집 앞 작은 우편함
-    var sp = postHouseSpot(i), m = hs.mb || {x: 3.4, z: 6.8}, c = Math.cos(sp.rot), sn = Math.sin(sp.rot);
+  POST_HOUSES.forEach(function(hs, i){   // 집 + 계단 옆 작은 우편함
+    var sp = postHouseSpot(i);
     var wait = 0;   // 로딩 화면이 가려 주니까 한꺼번에 불러와요
     if (hs.file) setTimeout(function(){ if (g0 !== buildGen) return; try { loadGlb({file: hs.file, spots: [[sp.x, sp.z]], rot: sp.rot, h: hs.h || POST_HOUSE_H, dy: hs.dy, precise: true, env: true, bulbs: false,
-      tag: i, onLoad: function(g, info){ houseInfo[i] = {g: g, x: sp.x, z: sp.z, rot: sp.rot, hw: info.size.x * info.s / 2, hd: info.size.z * info.s / 2}; houseGroups.push(g); oneDone(); }, onError: oneDone}); } catch(e){ console.error(hs.file, e); oneDone(); } }, wait);
-    smallMailbox(sp.x + m.x * c + m.z * sn, sp.z - m.x * sn + m.z * c, sp.rot, hs.color);
-    if (hs.trash){   // 우체통 바로 옆 쓰레기통
-      var tr = hs.trash, tdx = m.x + (tr.dx === undefined ? 2 : tr.dx), tdz = m.z + (tr.dz || 0);
-      setTimeout(function(){ if (g0 !== buildGen) return; try { loadGlb({file: tr.file || 'trash_can.glb', x: sp.x + tdx * c + tdz * sn, z: sp.z - tdx * sn + tdz * c, rot: sp.rot, h: tr.h || 1.2, precise: true, env: true, bulbs: false,
-        onLoad: oneDone, onError: oneDone}); } catch(e){ console.error('trash_can.glb', e); oneDone(); } }, 0);
-    }
+      tag: i, onLoad: function(g, info){ houseInfo[i] = {g: g, x: sp.x, z: sp.z, rot: sp.rot, hw: info.size.x * info.s / 2, hd: info.size.z * info.s / 2}; houseGroups.push(g); mailboxByStairs(g, hs); oneDone(); }, onError: oneDone}); } catch(e){ console.error(hs.file, e); oneDone(); } }, wait);
   });
+  buildGaps(leafM);
   var rnd = seeded(31);
   for (var t = 0; t < 36; t++){ var b = t / 36 * Math.PI * 2 + rnd() * .3, rr = 78 + rnd() * 9; tree(leafM, Math.cos(b) * rr, Math.sin(b) * rr, .9 + rnd() * .5); }
-  for (var u = 0; u < 40; u++){ var b2 = rnd() * Math.PI * 2, r3 = 28 + rnd() * 44, ts = .9 + rnd() * .5; if (!nearHouseSlot(Math.cos(b2) * r3, Math.sin(b2) * r3)) tree(leafM, Math.cos(b2) * r3, Math.sin(b2) * r3, ts); }
-  for (var v = 0; v < 40; v++){ var b3 = rnd() * Math.PI * 2, r4 = 16 + rnd() * 64, ms = .8 + rnd() * 1.2; if (!nearHouseSlot(Math.cos(b3) * r4, Math.sin(b3) * r4)) snowmound(Math.cos(b3) * r4, Math.sin(b3) * r4, ms); }
+  for (var u = 0; u < 40; u++){ var b2 = rnd() * Math.PI * 2, r3 = 28 + rnd() * 44, ts = .9 + rnd() * .5; if (!nearHouseSlot(Math.cos(b2) * r3, Math.sin(b2) * r3) && !nearGap(Math.cos(b2) * r3, Math.sin(b2) * r3)) tree(leafM, Math.cos(b2) * r3, Math.sin(b2) * r3, ts); }
+  for (var v = 0; v < 40; v++){ var b3 = rnd() * Math.PI * 2, r4 = 16 + rnd() * 64, ms = .8 + rnd() * 1.2; if (!nearHouseSlot(Math.cos(b3) * r4, Math.sin(b3) * r4) && !nearGap(Math.cos(b3) * r4, Math.sin(b3) * r4)) snowmound(Math.cos(b3) * r4, Math.sin(b3) * r4, ms); }
 }
 
 // ---------- 3. 집 안 (우체통 방의 집을 눌러서 들어가는 새 맵) ----------
@@ -1473,7 +1512,7 @@ function renderPanel(list){
   });
 }
 // 비밀방에서 나갈 때는 퀴즈를 맞혀야 해요
-var QUIZ_Q = '하도담을 때리고 나온 문구를 입력하세요', QUIZ_A = '하도담바보';
+var QUIZ_Q = '도담이를 눌러보세요', QUIZ_A = '하도담바보';
 function askExitQuiz(onOk){
   keys = {}; uiOpen = true;
   var ov = document.createElement('div');
@@ -2257,13 +2296,13 @@ async function letterList(kind){
 }
 function writePane(){
   var body = $('tmBody'); body.innerHTML = '';
-  if (!lt.atBox){   // 편지 쓰기는 우체통 방 가운데 큰 우체통에서만 열려요
+  if (!lt.atBox){   // 편지 쓰기는 우체통 방 가운데 우체부에게서만 열려요
     var nb = h('div', 'comp');
-    nb.appendChild(h('div', 'hint', '✉️ 편지는 \"만연 마을\" 가운데에 있는 큰 우체통에서만 쓸 수 있어요'));
+    nb.appendChild(h('div', 'hint', '✉️ 편지는 \"만연 마을\" 가운데에 있는 우체부에게서만 쓸 수 있어요'));
     if (curId !== 'post'){
       var gob = h('button', 'go2', '📮 만연 마을로 가기'); gob.addEventListener('click', function(){ closeModals(); enter('post'); });
       nb.appendChild(gob);
-    } else nb.appendChild(h('div', 'hint', '큰 우체통 가까이 가서 \"✉️ 편지 작성하기\"를 눌러 주세요'));
+    } else nb.appendChild(h('div', 'hint', '우체부 가까이 가서 \"✉️ 편지 작성하기\"를 눌러 주세요'));
     body.appendChild(nb); return;
   }
   var box = h('div', 'comp');
@@ -2536,9 +2575,9 @@ function collide(pos){
     }
   });
 }
-function openMail(){   // 큰 우체통 가까이에서만 편지를 쓸 수 있어요
+function openMail(){   // 우체부 가까이에서만 편지를 쓸 수 있어요
   var dx = player.position.x - MAIL_POS.x, dz = player.position.z - MAIL_POS.z;
-  if (dx * dx + dz * dz > 11 * 11){ toast('우체통 가까이 가서 눌러 주세요'); return; }
+  if (dx * dx + dz * dz > 11 * 11){ toast('우체부 가까이 가서 눌러 주세요'); return; }
   openLetters('write', null, true);
 }
 function interactSpec(){   // 가까이 가면 나타나는 버튼

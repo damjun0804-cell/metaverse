@@ -592,8 +592,19 @@ function buildPostman(){   // 마을 가운데 우체부 NPC (누르거나 가�
     c.fillStyle = '#c0262d'; c.textAlign = 'center'; c.font = '800 46px ' + FONT_KO; c.fillText('우체부', w / 2, 61);
   });
   sign.material.side = THREE.DoubleSide; sign.position.set(0, 3.35, 0); g.add(sign);
+  // 우체부 오른쪽의 작은 빨간 우체통 (예전 큰 우체통을 줄인 모양, 눌러도 편지 쓰기)
+  var RED2 = 0xd8343a, DR = 0x9c2228, mb = new THREE.Group();
+  mb.position.set(2.6 / 1.35, 0, 0); mb.scale.setScalar(.55 / 1.35); g.add(mb);
+  bx(3.8, .3, 2.8, DR, 0, .15, 0, mb); bx(3.2, 4.0, 2.4, RED2, 0, 2.3, 0, mb);
+  var roof = put(new THREE.CylinderGeometry(1.2, 1.2, 3.2, 18, 1, false, 0, Math.PI), cm(RED2), 0, 4.3, 0, mb); roof.rotation.z = Math.PI / 2;
+  bx(2.2, .28, .12, 0x111111, 0, 3.6, 1.24, mb); bx(2.0, 1.3, .1, DR, 0, 1.2, 1.22, mb); sph(.1, 0xf2c230, .7, 1.2, 1.3, mb);
+  var ms = signPlane(2.4, .8, 512, 170, function(c, w, h){
+    c.fillStyle = '#fff8ea'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c0262d'; c.lineWidth = 8; c.strokeRect(6, 6, w - 12, h - 12);
+    c.fillStyle = '#c0262d'; c.textAlign = 'center'; c.font = '800 96px ' + FONT_KO; c.fillText('우체통', w / 2, 118);
+  });
+  ms.position.set(0, 2.4, 1.23); mb.add(ms);
   g.userData.keep = true; world.add(g); mailGroup = g;
-  giftCols.push({x: MAIL_POS.x, z: MAIL_POS.z, r: 1.3});
+  giftCols.push({x: MAIL_POS.x, z: MAIL_POS.z, r: 1.3}, {x: MAIL_POS.x + 2.6, z: MAIL_POS.z, r: 1.2});
 }
 // 집 glb 원본 좌표에서 계단(deck_stairs): x -6.84 ~ -4.75, 앞 끝 z 9.64 (5채 공통)
 var STAIR_RIGHT_X = -4.75, STAIR_FRONT_Z = 9.64;

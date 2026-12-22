@@ -974,12 +974,12 @@ function sofaZone(x, z){   // 소파석 5자리: 3인 + 2인이 타원 테이블
   [-.9, .9].forEach(function(a){ cyl(.65, .65, .1, 0xfdfbf6, x, .82, z + a); cyl(.07, .05, .8, 0xb57a48, x, .4, z + a); });
   bx(1.3, .1, 1.8, 0xfdfbf6, x, .82, z);
 }
-function wallBar(x, wz){   // 입구 벽 1인석 5자리: 원목 선반 테이블 + 나무 스툴 (x: 가운데, wz: 벽 위치)
+function wallBar(x, wz){   // 입구 벽 1인석 6자리: 원목 선반 테이블 + 나무 스툴 (x: 가운데, wz: 벽 위치)
   var W = 0xb98250, z = wz - .55, i;
   bx(12, .14, 1.1, W, x, 1.45, z);
   [-5.93, 5.93].forEach(function(a){ bx(.14, 1.4, 1.1, W, x + a, .7, z); });
   rectCols.push({x0: x - 6, x1: x + 6, z0: wz - 1.1, z1: wz});
-  for (i = 0; i < 5; i++) addChair(x - 4.6 + i * 2.3, wz - 1.85, 0, true);
+  for (i = 0; i < 6; i++) addChair(x - 5 + i * 2, wz - 1.85, 0, true);
   [-5.4, 5.4].forEach(function(a){ cyl(.22, .16, .35, 0xc4704a, x + a, 1.7, z); sph(.34, 0x3f7a4a, x + a, 2.1, z); });   // 화분
 }
 function cafeTable(tx, tz, n, base){
@@ -1058,7 +1058,7 @@ function buildCafe(){
   put(new THREE.CircleGeometry(9, 56), cm(0x8a2f2f), 0, .02, 0).rotation.x = -Math.PI / 2;
   put(new THREE.CircleGeometry(7.7, 56), cm(0xf0e2c8), 0, .04, 0).rotation.x = -Math.PI / 2;
   put(new THREE.CircleGeometry(6.9, 56), cm(0x8a2f2f), 0, .06, 0).rotation.x = -Math.PI / 2;
-  // 의자(앉을 수 있어요): 총 70개 (서버 NCH=128 이하여야 해요)
+  // 의자(앉을 수 있어요): 총 72개 (서버 NCH=128 이하여야 해요)
   chairGroup = new THREE.Group(); chairGroup.userData.keep = true; world.add(chairGroup);
   var tables = [];
   [-5, 5].forEach(function(x){ [-7, 0, 7].forEach(function(z){ tables.push([x, z]); }); });
@@ -1069,7 +1069,7 @@ function buildCafe(){
   tables.forEach(function(t, k){ cafeTable(t[0], t[1], 3, .6 + (k % 4) * .35); });
   groups.forEach(function(g){ groupTable(g[0], g[1]); });
   sofas.forEach(function(f){ sofaZone(f[0], f[1]); });
-  wallBar(-9.3, HZ); wallBar(9.3, HZ);   // 입구 문 양옆 1인석 5 + 5 (전체 70자리)
+  wallBar(-9.3, HZ); wallBar(9.3, HZ);   // 입구 문 양옆 1인석 6 + 6 (전체 72자리)
   // 조명
   var shade = new THREE.MeshLambertMaterial({color: 0xd9a14a, side: THREE.DoubleSide});
   function pend(x, z, y){ cyl(.02, .02, WH - y, 0x222222, x, (WH + y) / 2, z); put(new THREE.CylinderGeometry(.2, .7, .5, 14, 1, true), shade, x, y, z); sph(.17, 0xfff0b0, x, y - .1, z, undefined, true); }

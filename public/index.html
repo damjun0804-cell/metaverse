@@ -1314,7 +1314,7 @@ function buildSecret(){   // ???: 철창 감방에 갇힌 개발자·화가, 복
     c.fillStyle = '#8a1c1c'; c.textAlign = 'center'; c.font = '900 31px ' + FONT_KO; c.fillText('크리스마스까지', w / 2, 168);
     c.font = '900 64px ' + FONT_KO; c.fillText('무조건', w / 2, 238); c.fillStyle = '#2a2d33'; c.font = '900 84px ' + FONT_KO; c.fillText('배포', w / 2, 316);
   });
-  decal(1.5, 1.2, 3.4, 3.0, -H + .03, 0, 300, 240, function(c, w, h){   // 사칙
+  ruleSheet = decal(1.5, 1.2, 3.4, 3.0, -H + .03, 0, 300, 240, function(c, w, h){   // 사칙 (5번 누르면 멤버 인증)
     c.fillStyle = '#e6e3d6'; c.fillRect(0, 0, w, h); c.strokeStyle = '#2a2d33'; c.lineWidth = 6; c.strokeRect(5, 5, w - 10, h - 10);
     c.fillStyle = '#2a2d33'; c.textAlign = 'center'; c.font = '900 34px ' + FONT_KO; c.fillText('사 칙', w / 2, 50);
     c.textAlign = 'left'; c.font = '700 22px ' + FONT_KO; ['1. 탈옥 금지', '2. 보안 유지', '3. 강제 노동'].forEach(function(t, i){ c.fillText(t, 20, 96 + i * 40); });
@@ -2420,39 +2420,48 @@ var MEMBERS = [
   {key: 'dodam', name: '도담', color: '#3950a1', id: '', names: []}
 ];
 var myKeyCache = null, myKeyAt = 0;
-async function getMyKey(force){   // 내가 5명 중 누구인지 (연결돼 있으면 그 멤버 key, 아니면 null = 받은 편지 기능 없음)
+async function getMyKey(force){   // 내가 5명 중 누구인지 (비밀번호로 인증했으면 그 멤버 key, 아니면 null)
   if (myKeyCache) return myKeyCache;
   if (!force && Date.now() - myKeyAt < 120000) return null;   // 멤버가 아니면 2분 동안은 다시 묻지 않아요
   myKeyAt = Date.now();
-  var hit = MEMBERS.filter(function(m){ return m.id && m.id === uid; })[0];
-  if (!hit){
-    try {
-      var q = await sb.from('letter_members').select('member_key').eq('user_id', uid).maybeSingle();
-      if (q && q.data && q.data.member_key) hit = {key: q.data.member_key};
-    } catch(e){}
-  }
-  if (!hit){
-    var nick = String(myName || '').trim().toLowerCase();
-    if (nick) hit = MEMBERS.filter(function(m){ return m.names.indexOf(nick) >= 0; })[0];
-  }
-  if (hit) myKeyCache = hit.key;
+  try { var q = await sb.rpc('my_member_key'); if (q && !q.error && q.data) myKeyCache = q.data; } catch(e){}
   return myKeyCache;
+}
+// ---- 멤버 본인 인증: ??? 맵의 사칙을 5번 누르면 열려요. 비밀번호는 코드에 없고 Supabase에서 확인해요 ----
+var ruleSheet = null, ruleTaps = 0, ruleTapAt = 0;
+function tapRules(){
+  var now = Date.now(); ruleTaps = now - ruleTapAt < 3000 ? ruleTaps + 1 : 1; ruleTapAt = now;
+  if (ruleTaps >= 5){ ruleTaps = 0; openMemberAuth(); }
+}
+function openMemberAuth(){
+  var ov = boothOverlay(), pick = null, row = h('div', '', ''), pw = document.createElement('input'), go = h('button', 'pill', '인증하기');
+  ov.appendChild(h('h3', '', '멤버 본인 인증'));
+  MEMBERS.forEach(function(m){
+    var b = h('button', 'pill', m.name); b.style.margin = '4px';
+    b.onclick = function(){ pick = m; Array.prototype.forEach.call(row.children, function(x){ x.style.outline = ''; }); b.style.outline = '4px solid #ffd84a'; };
+    row.appendChild(b);
+  });
+  pw.type = 'password'; pw.placeholder = '비밀번호'; pw.autocomplete = 'off'; pw.style.cssText = 'display:block;margin:16px auto;font-size:16px;padding:10px;width:220px';
+  go.onclick = async function(){
+    if (!pick || !pw.value){ toast('이름을 고르고 비밀번호를 입력해 주세요'); return; }
+    go.disabled = true;
+    try {
+      await cloud();
+      var r = await sb.rpc('claim_member', {p_key: pick.key, p_pw: pw.value}); if (r.error) throw r.error;
+      if (r.data === 'ok'){
+        myKeyCache = pick.key; lastN = 0; ov.remove(); uiOpen = false; keys = {};
+        toast(pick.name + '님 인증 완료! 편지함에서 받은 편지를 볼 수 있어요 💌', 5000); pollLetters(); return;
+      }
+      toast(r.data === 'locked' ? '여러 번 틀렸어요. 10분 뒤에 다시 해 주세요' : r.data === 'unset' ? '아직 비밀번호가 설정되지 않았어요' : '비밀번호가 맞지 않아요', 4000);
+    } catch(e){ cloudErr(e); }
+    pw.value = ''; go.disabled = false;
+  };
+  ov.append(row, pw, go);
 }
 function inboxFilter(q, key){   // 받은 편지: 내 id로 온 것 + (내가 멤버라면) 연결되기 전에 내 이름으로 쌓인 것
   return key ? q.or('to_id.eq.' + uid + ',to_member.eq.' + key) : q.eq('to_id', uid);
 }
-async function memberId(m){
-  if (m.id) return m.id;
-  try {   // Supabase letter_members 표에 연결돼 있으면 그걸 써요 (표가 없어도 괜찮아요)
-    var q = await sb.from('letter_members').select('user_id').eq('member_key', m.key).maybeSingle();
-    if (q && q.data && q.data.user_id) return q.data.user_id;
-  } catch(e){}
-  if (!m.names.length) return null;
-  var r = await sb.from('profiles').select('id,nickname').order('updated_at', {ascending: false}).limit(1000);
-  if (r.error) throw r.error;
-  var hit = (r.data || []).filter(function(f){ return m.names.indexOf(String(f.nickname || '').trim().toLowerCase()) >= 0; })[0];
-  return hit ? hit.id : null;
-}
+async function memberId(m){ return m.id || null; }   // 편지는 to_member(멤버 key)로 보관하고, 인증한 멤버만 읽어요
 
 function setBadge(n){ var b = $('lbadge'); b.textContent = n; b.style.display = n ? 'inline-block' : 'none'; }
 async function pollLetters(){
@@ -2502,9 +2511,9 @@ async function letterList(kind){
       var card = h('div', 'card'), meta = h('div', 'meta');
       meta.appendChild(h('span', '', (kind === 'in' ? '보낸 사람: ' + m.from_name : '받는 사람: ' + m.to_name) + ' · ' + fmt(m.created_at)));
       var acts = h('span', '');
-      acts.appendChild(delButton(async function(){
+      if (kind === 'out') acts.appendChild(delButton(async function(){
         var d = await sb.from('letters').delete().eq('id', m.id); if (d.error) throw d.error;
-        if (m.photo_path && m.from_id === uid) sb.storage.from('photos').remove([m.photo_path]);
+        if (m.photo_path) sb.storage.from('photos').remove([m.photo_path, m.photo_path.replace(/\.jpg$/, '_t.jpg')]);
         card.remove();
       }));
       meta.appendChild(acts);
@@ -3073,6 +3082,7 @@ canvas.addEventListener('pointerup', function(e){
     var sh = rc.intersectObject(snowGroup, true);
     if (sh.length){ var so = sh[0].object; while (so && so.userData.snowId === undefined) so = so.parent; if (so) openSnowName(so.userData.snowId); }
   } else if (bagGroup && curId === 'secret'){
+    if (ruleSheet && rc.intersectObject(ruleSheet).length){ tapRules(); return; }
     var bh = rc.intersectObject(bagGroup, true);
     if (bh.length) bagHit(bh[0].point, rc.ray.direction.x, rc.ray.direction.z);
   }

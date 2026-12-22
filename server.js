@@ -21,7 +21,7 @@ console.log(db ? "저장소 연결됨: 눈덩이 기록과 채팅을 저장해�
 const LIMIT = 90; // 이동 가능한 최대 반지름(방별 세부 경계는 화면에서 처리)
 const MAX = 40; // 방 하나당 최대 인원
 const RECONNECT_SEC = 20; // 연결이 끊겨도 이 시간 안에 돌아오면 같은 자리에서 이어서 해요
-const NCH = 64; // 카페 의자 개수 상한 (화면의 카페 의자 51개 이상을 담을 수 있어야 해요)
+const NCH = 80; // 카페 의자 개수 상한 (화면의 카페 의자 70개 이상을 담을 수 있어야 해요)
 const PALETTE = ["#4a90e2", "#e24a6f", "#4ae29a", "#e2b84a", "#9b4ae2", "#e27a4a", "#4ac8e2", "#7ae24a", "#f2f2f2", "#2b2f3a", "#ff8fb1", "#2f7d4f"];
 const MAX_IDX = { h: 6, f: 5, a: 6 };
 const ROOMS = [

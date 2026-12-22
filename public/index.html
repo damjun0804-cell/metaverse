@@ -1035,13 +1035,13 @@ function buildCafe(){
   bx(20, .12, .6, 0x5a3a22, CX, 3.1, -HZ + .35); bx(20, .12, .6, 0x5a3a22, CX, 4.4, -HZ + .35);
   var JC = [0xd8343a, 0x2f7d4f, 0xf2c230, 0x3a6fd8, 0x9b4ae2, 0xff8fb1];
   for (i = 0; i < 22; i++){ cyl(.14, .14, .5, JC[i % 6], CX - 9.45 + i * .9, 3.42, -HZ + .35); bx(.4, .4, .4, JC[(i + 2) % 6], CX - 9.45 + i * .9, 4.7, -HZ + .35); }
-  var menu = signPlane(3.4, 2.4, 512, 360, function(c, w, h){
-    c.fillStyle = '#1f3a2a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c9a36a'; c.lineWidth = 10; c.strokeRect(8, 8, w - 16, h - 16);
-    c.fillStyle = '#fff8ea'; c.textAlign = 'center'; c.font = '800 54px ' + FONT_KO; c.fillText('☕ MENU', w / 2, 80);
-    c.font = '600 36px ' + FONT_KO; ['시아가 쓰던 소설책', '노트가 쓰던 만연필', '소리가 쓰던 안경', '오드가 쓰던 염주', '도담이가 터트린 말랑이'].forEach(function(t, k){ c.fillText(t, w / 2, 140 + k * 44); });
+  var menuTex = new THREE.TextureLoader().load('2.png', undefined, undefined, function(){ console.warn('메뉴판 그림(2.png)을 불러오지 못했어요'); });
+  menuTex.anisotropy = renderer.capabilities.getMaxAnisotropy();   // 비스듬히 봐도 글씨가 덜 뭉개지게
+  var menuMat = new THREE.MeshBasicMaterial({map: menuTex});
+  [-15.5, 15.5].forEach(function(x){   // 왼쪽·오른쪽 메뉴판 (그림 비율 1123:1587)
+    bx(3.45, 4.77, .06, 0x6b4528, x, 3.8, -HZ + .03);   // 나무 액자
+    put(new THREE.PlaneGeometry(3.25, 4.59), menuMat, x, 3.8, -HZ + .08);
   });
-  menu.position.set(-15.5, 3.6, -HZ + .08); world.add(menu);   // 왼쪽 메뉴판
-  var menu2 = menu.clone(); menu2.position.set(15.5, 3.6, -HZ + .08); world.add(menu2);   // 오른쪽 메뉴판
   // 러그
   put(new THREE.CircleGeometry(9, 56), cm(0x8a2f2f), 0, .02, 0).rotation.x = -Math.PI / 2;
   put(new THREE.CircleGeometry(7.7, 56), cm(0xf0e2c8), 0, .04, 0).rotation.x = -Math.PI / 2;

@@ -1068,8 +1068,8 @@ function buildSecret(){   // 도담이의 창고: 철창 감방에 갇힌 개발
 }
 
 // ---------- 비밀방 샌드백 ----------
-function buildSandbag(){   // 사장: 복도에 서서 감방 둘을 지켜봐요. 맞으면 발끝을 축으로 오뚝이처럼 흔들려요.
-  var BX = -2.0, BZ = 0, BS = .85, SUIT = 0x24262e, SKINC = 0xffe6dc, HAIR = 0x15131c, PI = Math.PI;
+function buildSandbag(){   // 사장: 복도 뒤편에 서서 멀리서 감방 둘을 지켜봐요. 맞으면 발끝을 축으로 오뚝이처럼 흔들려요.
+  var BX = 3.0, BZ = -1.0, BS = .85, SUIT = 0x24262e, SKINC = 0xffe6dc, HAIR = 0x15131c, PI = Math.PI;   // BX·BZ: 사장 위치 (감방은 서쪽 x=-4.4 너머). 감방에 가깝게 하려면 BX를 작게(예: -2)
   var piv = new THREE.Group(); piv.position.set(BX, 0, BZ);                  // 발끝이 축
   var hold = new THREE.Group(); hold.scale.setScalar(BS); hold.position.y = 1.75 * BS; hold.rotation.y = -PI / 2; piv.add(hold);   // 서쪽(감방)을 바라봐요
   var fig = new THREE.Group(); hold.add(fig);                                // 캐릭터 본체 (맞으면 찌그러져요)

@@ -995,8 +995,8 @@ function cafeTable(tx, tz, n, base){
 }
 function buildCafe(){
   // 카페 크기 40x34 (서버 spawn 위치도 여기에 맞춰야 해요)
-  var HX = 20, HZ = 17, WH = 7, i, WALL = 0xf0e0c8, WOOD = 0x6b4528;
-  roomBounds = {hx: 19.2, hz: 16.2, cx: 19.7, cz: 16.7, cy: 6.3};
+  var HX = 20, HZ = 17, WH = 8.5, i, WALL = 0xf0e0c8, WOOD = 0x6b4528;
+  roomBounds = {hx: 19.2, hz: 16.2, cx: 19.7, cz: 16.7, cy: 7.8};
   var wood = canvasTex(256, 256, function(c, w, h){
     for (var k = 0; k < 8; k++){ c.fillStyle = k % 2 ? '#a56f40' : '#b98250'; c.fillRect(0, k * 32, w, 32); c.fillStyle = 'rgba(60,30,10,.35)'; c.fillRect(0, k * 32, w, 2); c.fillRect((k * 83) % 240, k * 32, 2, 32); }
   });
@@ -1086,8 +1086,8 @@ function buildCafe(){
   var LC = [0xff4a4a, 0xffd84a, 0x6fd0ff, 0x7aff9a];
   // 천장 전구 줄
   var pts = [], nb = Math.floor((HX * 2 - .8) / .8), ns = Math.floor((HZ * 2 - 1.2) / .8);
-  for (i = 0; i < nb; i++) pts.push([-HX + .4 + i * .8, 6.55 - .25 * Math.abs(Math.sin(i * .5)), -HZ + .25]);
-  for (i = 0; i < ns; i++){ var sy = 6.55 - .25 * Math.abs(Math.sin(i * .5)); pts.push([-HX + .25, sy, -HZ + .6 + i * .8]); pts.push([HX - .25, sy, -HZ + .6 + i * .8]); }
+  for (i = 0; i < nb; i++) pts.push([-HX + .4 + i * .8, WH - .45 - .25 * Math.abs(Math.sin(i * .5)), -HZ + .25]);
+  for (i = 0; i < ns; i++){ var sy = WH - .45 - .25 * Math.abs(Math.sin(i * .5)); pts.push([-HX + .25, sy, -HZ + .6 + i * .8]); pts.push([HX - .25, sy, -HZ + .6 + i * .8]); }
   var im = new THREE.InstancedMesh(new THREE.SphereGeometry(.12, 6, 5), new THREE.MeshBasicMaterial({color: 0xffffff}), pts.length);
   var mm = new THREE.Matrix4(), cc = new THREE.Color();
   pts.forEach(function(p, k){ mm.setPosition(p[0], p[1], p[2]); im.setMatrixAt(k, mm); cc.setHex(LC[k % 4]); im.setColorAt(k, cc); });

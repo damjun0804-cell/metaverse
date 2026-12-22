@@ -2800,7 +2800,7 @@ function buildBooth(){
   bx(14.6, 6, .4, 0xd8343a, x, 3, z - 4.2);
   [-7.2, 7.2].forEach(function(a){ bx(.4, 6, .4, 0x7f0021, x + a, 3, z - 3.9); });
   for (var i = 0; i < 15; i++) sph(.16, 0xfff0b0, x - 7 + i, 6.2, z - 3.95, undefined, true);
-  var sg = signPlane(8, 1.4, 512, 90, function(c, w, h){ c.fillStyle = '#7f0021'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff4dc'; c.font = '800 56px ' + FONT_KO; c.textAlign = 'center'; c.fillText('만연 네컷 (최대 20명)', w / 2, 65); });
+  var sg = signPlane(8, 1.4, 512, 90, function(c, w, h){ c.fillStyle = '#7f0021'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff4dc'; c.font = '800 56px ' + FONT_KO; c.textAlign = 'center'; c.fillText('만연부스', w / 2, 65); });
   sg.position.set(x, 5.1, z - 3.95); world.add(sg);
   rectCols.push({x0: x - 7.3, x1: x + 7.3, z0: z - 4.4, z1: z - 4});
   rectCols.push({x0: PHOTO_WALL.x - 9.6, x1: PHOTO_WALL.x + 9.6, z0: PHOTO_WALL.z - .2, z1: PHOTO_WALL.z + .2});
@@ -3121,7 +3121,6 @@ function loop(){
   player.scale.setScalar(boothRun ? .6 : 1);   // 촬영 중에는 캐릭터를 작게
   for (var bid in others){ var bo = others[bid], inShot = !!boothRun && boothRun.ids.indexOf(bo.i) >= 0; bo.g.scale.setScalar(inShot ? .6 : 1); if (boothRun) bo.g.visible = inShot; }
   if (boothRun) player.visible = true;
-  if (boothWall && curId === 'plaza') boothWall.visible = !!boothRun || !(camera.position.z > PHOTO_WALL.z && player.position.z < PHOTO_WALL.z);   // 벽이 내 시야를 가리면 잠시 숨겨요
   renderer.render(scene, boothRun ? boothView() : camera);
   requestAnimationFrame(loop);
 }

@@ -641,6 +641,26 @@ function stonePath(g, info, seed){   // 우체부에서 그 집 계단 앞까지
   }
   grp.userData.keep = true; world.add(grp); mergeKids(grp);
 }
+function snowForest(){   // 마을을 둘러싼 눈 덮인 숲 (집 뒤쪽 45m부터 바깥으로)
+  var rnd = seeded(77), greens = [0x2f5d46, 0x3f6f3a, 0x6f8f4e, 0x8aa86a, 0x4f7f78, 0x36584f, 0x9bb8a8];
+  [45, 52, 59, 66, 73, 80].forEach(function(ring, ri){
+    var n = Math.floor(Math.PI * 2 * ring / 6.2);
+    for (var i = 0; i < n; i++){
+      var a = (i + ri * .37 + (rnd() - .5) * .6) / n * Math.PI * 2, r = ring + (rnd() - .5) * 4;
+      var x = MAIL_POS.x + Math.sin(a) * r, z = MAIL_POS.z - Math.cos(a) * r;
+      var k = .7 + rnd() * 1.2, leaf = cm(greens[Math.floor(rnd() * greens.length)]);
+      var g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(k); g.rotation.y = rnd() * Math.PI;
+      put(new THREE.CylinderGeometry(.25, .3, 1, 6), trunkM, 0, .5, 0, g);
+      for (var j = 0; j < 3; j++){
+        var R = 1.7 - j * .4, y = 1.8 + j * 1.1;
+        put(new THREE.ConeGeometry(R, 1.8, 7), leaf, 0, y, 0, g);
+        put(new THREE.ConeGeometry(R * .58, .99, 7), cm(0xffffff), 0, y + .435, 0, g);   // 가지 위에 쌓인 눈
+      }
+      world.add(g);
+      if (Math.hypot(x, z) < 88) giftCols.push({x: x, z: z, r: .5 * k});
+    }
+  });
+}
 function buildGaps(leafM){   // 집과 집 사이: 나무 3그루 + 가로등 + 벤치
   var n = POST_HOUSES.length;
   chairGroup = new THREE.Group(); chairGroup.userData.keep = true; world.add(chairGroup);
@@ -689,6 +709,7 @@ function buildPost(leafM){
       tag: i, onLoad: function(g, info){ houseInfo[i] = {g: g, x: sp.x, z: sp.z, rot: sp.rot, hw: info.size.x * info.s / 2, hd: info.size.z * info.s / 2}; houseGroups.push(g); mailboxByStairs(g, info, hs); stonePath(g, info, i); oneDone(); }, onError: oneDone}); } catch(e){ console.error(hs.file, e); oneDone(); } }, wait);
   });
   buildGaps(leafM);
+  snowForest();
   var rnd = seeded(31);
   for (var v = 0; v < 40; v++){ var b3 = rnd() * Math.PI * 2, r4 = 36 + rnd() * 44, ms = .8 + rnd() * 1.2; if (!nearHouseSlot(Math.cos(b3) * r4, Math.sin(b3) * r4) && !nearGap(Math.cos(b3) * r4, Math.sin(b3) * r4)) snowmound(Math.cos(b3) * r4, Math.sin(b3) * r4, ms); }
 }

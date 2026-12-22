@@ -2848,19 +2848,45 @@ function openPhoto(path){   // 벽의 사진을 누르면 크게 보고 저장�
     msg.textContent = ''; ov.appendChild(img); ov.appendChild(save);
   }).catch(function(e){ console.error(e); msg.textContent = '사진을 불러오지 못했어요. 닫고 다시 눌러 주세요.'; });
 }
-function boothView(){   // 촬영 중 화면: 부스 전체를 정면에서 (세로 화면에서도 사진에 담기는 범위가 모두 보이게)
+// 촬영 순간에만 인생네컷처럼 줄을 세워요 (뒷줄은 한 단씩 높게). 실제 위치는 그대로예요
+function boothGrid(){
+  var n = boothRun ? boothRun.ids.length : 1, cols = Math.min(n, Math.ceil(Math.sqrt(n * 1.6))), rows = Math.ceil(n / cols);
+  return {n: n, cols: cols, rows: rows, w: cols * 1.05, h: (rows - 1) * .9 + 2};
+}
+function boothPose(){   // 자세를 잡고, 원래대로 돌리는 함수를 돌려줘요
+  var G = boothGrid(), undo = [], snowOn = snow.visible;
+  var list = [{i: myIdx, g: player}];
+  for (var id in others) list.push(others[id]);
+  list.forEach(function(o){
+    var g = o.g, k = boothRun.ids.indexOf(o.i), pos = g.position.clone(), ry = g.rotation.y, sc = g.scale.x, vis = g.visible;
+    var tags = g.children.filter(function(c){ return (c.userData.isLabel || c === g.userData.bub) && c.visible; });
+    undo.push(function(){ g.position.copy(pos); g.rotation.y = ry; g.scale.setScalar(sc); g.visible = vis; tags.forEach(function(c){ c.visible = true; }); });
+    g.visible = k >= 0; if (k < 0) return;
+    var row = Math.floor(k / G.cols), inRow = Math.min(G.cols, G.n - row * G.cols);
+    g.position.set(BOOTH.x + (k % G.cols - (inRow - 1) / 2) * 1.05, row * .9, BOOTH.z - 1 - row * .5);
+    g.rotation.y = 0; g.scale.setScalar(.6); tags.forEach(function(c){ c.visible = false; });   // 이름표·말풍선은 사진에서 빼요
+  });
+  snow.visible = false;   // 내리는 눈은 안 찍혀요
+  return function(){ undo.forEach(function(f){ f(); }); snow.visible = snowOn; };
+}
+function boothPlace(cam){   // 사람 눈높이에서 정면으로, 인원에 맞춰 가깝게
+  var G = boothGrid(), tan = Math.tan(18 * Math.PI / 180);
+  var dist = Math.max((G.w + .6) / (2 * tan * 16/9), (G.h + .3) / (2 * tan)), y = G.h / 2 + .1;
+  cam.position.set(BOOTH.x, y, BOOTH.z - 1 + dist); cam.lookAt(BOOTH.x, y, BOOTH.z - 1);
+}
+function boothView(){   // 촬영 중 화면: 세로 화면에서도 사진에 담기는 범위가 모두 보이게
   boothCam.aspect = innerWidth / innerHeight;
   boothCam.fov = Math.max(36, 2 * Math.atan(Math.tan(18 * Math.PI / 180) * 16/9 / boothCam.aspect) * 180 / Math.PI);
   boothPlace(boothCam); boothCam.updateProjectionMatrix(); return boothCam;
 }
-function boothPlace(cam){ cam.position.set(BOOTH.x, 6.2, BOOTH.z + 14); cam.lookAt(BOOTH.x, 1.6, BOOTH.z); }
+function boothRender(){ var undo = boothPose(); renderer.render(scene, boothView()); undo(); }
 function boothShot(){
-  var size = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio();
+  var size = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio(), undo = boothPose();
   var cv = document.createElement('canvas'); cv.width = 640; cv.height = 360;
   boothCam.aspect = 16/9; boothCam.fov = 36; boothPlace(boothCam); boothCam.updateProjectionMatrix();
   renderer.setPixelRatio(1); renderer.setSize(1280, 720, false); renderer.render(scene, boothCam);
   cv.getContext('2d').drawImage(renderer.domElement, 0, 0, 640, 360);
-  renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y, false); renderer.render(scene, boothView());
+  renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y, false); undo(); boothRender();
   return cv;
 }
 function toJpeg(cv){ return new Promise(function(res, rej){ cv.toBlob(function(b){ b ? res(b) : rej(new Error('사진 만들기 실패')); }, 'image/jpeg', .85); }); }
@@ -3118,10 +3144,7 @@ function loop(){
   var p = sg.attributes.position.array;
   for (var i=0;i<N;i++){ p[i*3+1] -= dt*1.6; if (p[i*3+1]<0) p[i*3+1]=20; }
   sg.attributes.position.needsUpdate = true; snow.position.set(tx,0,tz);
-  player.scale.setScalar(boothRun ? .6 : 1);   // 촬영 중에는 캐릭터를 작게
-  for (var bid in others){ var bo = others[bid], inShot = !!boothRun && boothRun.ids.indexOf(bo.i) >= 0; bo.g.scale.setScalar(inShot ? .6 : 1); if (boothRun) bo.g.visible = inShot; }
-  if (boothRun) player.visible = true;
-  renderer.render(scene, boothRun ? boothView() : camera);
+  if (boothRun) boothRender(); else renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
 loop();

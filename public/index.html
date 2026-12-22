@@ -939,14 +939,11 @@ function sofa(x, z, th, n){   // 흰 패브릭 소파 (n인용, 칸마다 한 �
   var hw = n * W / 2 + .2, side = Math.abs(sn) > .5;
   rectCols.push({x0: x - (side ? .7 : hw), x1: x + (side ? .7 : hw), z0: z - (side ? hw : .7), z1: z + (side ? hw : .7)});
 }
-function sofaZone(x, z){   // 소파석 5자리: 3인 + 2인 + 타원 테이블 + 스툴 + 유리블록 칸막이
-  sofa(x, z - 2, 0, 3); sofa(x + 4.8, z + 1.5, -Math.PI / 2, 2);
-  [-.9, .9].forEach(function(a){ cyl(.65, .65, .1, 0xfdfbf6, x + a, .82, z + .7); cyl(.07, .05, .8, 0xb57a48, x + a, .4, z + .7); });
-  bx(1.8, .1, 1.3, 0xfdfbf6, x, .82, z + .7);
-  bx(1.6, .65, 1.2, 0xf1ebdf, x - 2.8, .4, z + 2.6);
-  bx(5.2, .5, .35, 0x2b2b2e, x, .25, z - 3.1);
-  for (var i = 0; i < 8; i++) for (var j = 0; j < 2; j++) bx(.6, .6, .25, 0xbfd3d6, x - 2.27 + i * .65, .83 + j * .65, z - 3.1);
-  rectCols.push({x0: x - 1.55, x1: x + 1.55, z0: z + .05, z1: z + 1.35}, {x0: x - 3.6, x1: x - 2, z0: z + 2, z1: z + 3.2}, {x0: x - 2.6, x1: x + 2.6, z0: z - 3.3, z1: z - 2.9});
+function sofaZone(x, z){   // 소파석 5자리: 3인 + 2인이 타원 테이블을 사이에 두고 마주 봐요
+  sofa(x + 3, z, -Math.PI / 2, 3); sofa(x - 3, z, Math.PI / 2, 2);
+  [-.9, .9].forEach(function(a){ cyl(.65, .65, .1, 0xfdfbf6, x, .82, z + a); cyl(.07, .05, .8, 0xb57a48, x, .4, z + a); });
+  bx(1.3, .1, 1.8, 0xfdfbf6, x, .82, z);
+  rectCols.push({x0: x - .65, x1: x + .65, z0: z - 1.55, z1: z + 1.55});
 }
 function villageWindow(wx, z){   // 큰 통창: 밖에 눈 내리는 밤의 만연 마을 (그림)
   var view = signPlane(15.6, 4.6, 1024, 304, function(c, w, h){
@@ -1048,16 +1045,18 @@ function buildCafe(){
   // 의자(앉을 수 있어요): 스툴 6 + 테이블 15개 x 3 = 51개 + 단체석 8 + 소파석 5 + 벽 1인석 6 = 70개 (서버 NCH=70 이상이어야 해요)
   chairGroup = new THREE.Group(); chairGroup.userData.keep = true; world.add(chairGroup);
   var tables = [];
-  [-26, -13, 0, 13, 26].forEach(function(x, ix){ [-16, -2, 12].forEach(function(z, iz){ tables.push([x, z]); }); });
+  [-12, 0, 12].forEach(function(x){ [-17, -6, 5].forEach(function(z){ tables.push([x, z]); }); });   // 가운데 9
+  [-20, -8, 4, 16].forEach(function(z){ tables.push([-25, z]); });   // 왼쪽 4
+  tables.push([-12, 16], [12, 16]);   // 문 앞 2 (가운데는 통로)
   [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5].forEach(function(x){ addChair(CX + x, CZ + 1.5, Math.PI, true); });
   tables.forEach(function(t, k){ cafeTable(t[0], t[1], 3, .6 + (k % 4) * .35); });
-  groupTable(20, 23); sofaZone(-20, 23);   // 단체석 8 + 소파석 5 (여기까지 64자리)
+  groupTable(26, -10); sofaZone(32, 16);   // 단체석 8 + 소파석 5 (여기까지 64자리)
   wallBar(-HX, 12);   // 벽 1인석 6 (전체 70자리)
   // 조명
   var shade = new THREE.MeshLambertMaterial({color: 0xd9a14a, side: THREE.DoubleSide});
   function pend(x, z, y){ cyl(.02, .02, WH - y, 0x222222, x, (WH + y) / 2, z); put(new THREE.CylinderGeometry(.2, .7, .5, 14, 1, true), shade, x, y, z); sph(.17, 0xfff0b0, x, y - .1, z, undefined, true); }
   tables.forEach(function(t){ pend(t[0], t[1], 5.2); });
-  [[18, 23], [22, 23], [-20, 23]].forEach(function(t){ pend(t[0], t[1], 5.2); });
+  [[24, -10], [28, -10], [32, 16]].forEach(function(t){ pend(t[0], t[1], 5.2); });
   [-7.5, -1.5, 4.5].forEach(function(x){ pend(CX + x, CZ, 4.6); });
   // 좌우 벽 쪽에 tree_web.glb 트리 (왼쪽 3, 오른쪽 3) (로비 트리 키 6칸의 50% = 3칸)
   var CAFE_TREE_SPOTS = [[-36.6, -30.4], [-36.6, 0], [-36.6, 30.2], [36.6, -30.4], [36.6, 0], [36.6, 30.2]];   // 왼쪽 3 + 오른쪽 3

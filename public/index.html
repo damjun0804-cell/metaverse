@@ -214,7 +214,7 @@ var THEMES = {
   post:   {name:'2. 만연 마을 (편지)', sky:0xf6dcc8, ground:0xfcf3ea, leaf:0x6f8f4e, light:.95},
   hill:   {name:'3. 눈사람 마을 (랭킹)', sky:0xbfd9ff, ground:0xffffff, leaf:0x3a6f8f, light:1},
   cafe:   {name:'4. 카페 (쉼터)', sky:0x2a1d14, light:1.05, hc:0xfff0dc, hg:0xc9a27a, indoor:true},
-  secret: {name:'5. 도담이의 창고', sky:0x15171c, light:.95, hc:0xe8edf7, hg:0x6a6f7c, indoor:true},   // 감옥 안: 차가운 회색 조명
+  secret: {name:'5. ???', sky:0x15171c, light:.95, hc:0xe8edf7, hg:0x6a6f7c, indoor:true},   // 감옥 안: 차가운 회색 조명
   house:  {name:'집 안',       sky:0xf6dcc8, ground:0xfcf3ea, fog:true, light:.55, sun:0, hc:0xfff1dc, hg:0xb89878, indoor:true}   // 집 안 밝기: light(전체 조명) / sun(햇빛) — 더 어둡게/밝게는 이 두 값과 아래 HOUSE_LAMP·HOUSE_ENV로 조절   // 집 안쪽 맵 (서버 방 house1~house5가 모두 이 분위기를 써요)
 };
 for (var hn = 1; hn <= 5; hn++) THEMES['house' + hn] = THEMES.house;
@@ -844,7 +844,7 @@ function buildCafe(){
 }
 
 // ---------- 5. 비밀방 ----------
-function buildSecret(){   // 도담이의 창고: 철창 감방에 갇힌 개발자·화가, 복도에서 둘을 지켜보는 사장(샌드백).
+function buildSecret(){   // ???: 철창 감방에 갇힌 개발자·화가, 복도에서 둘을 지켜보는 사장(샌드백).
   var H = 8, WH = 6, XB = 4.4;   // 방 반쪽 크기 / 벽 높이 / 감방 철창이 서 있는 x 위치(±)
   roomBounds = {hx: 7.2, hz: 7.2, cx: 7.6, cz: 7.6, cy: 5.4};
   var rnd = seeded(77), BAR = 0x2a2d33, RAIL = 0x1f2125, PI = Math.PI;
@@ -962,6 +962,17 @@ function buildSecret(){   // 도담이의 창고: 철창 감방에 갇힌 개발
     if (o.headphones){ var hp = put(new THREE.TorusGeometry(.3, .03, 6, 14, PI), cm(0x2b2d33), 0, .03, 0, head); [-1, 1].forEach(function(s){ var cup = cyl(.09, .09, .06, 0x2b2d33, s * .3, .03, 0, head); cup.rotation.z = PI / 2; }); }
     if (o.hood) sph(.3, S, 0, hip + .8, -.12, g).scale.set(1, .55, .8);
     if (o.beret){ var be = cyl(.3, .28, .07, 0xa02828, .04, .29, 0, head); be.rotation.z = .12; sph(.035, 0xa02828, .04, .35, 0, head); }
+    if (o.female){   // 여자 캐릭터: 긴 머리 · 옆머리 · 머리끈 · 속눈썹 · 볼터치 · 입술 · 치마
+      sph(.27, HAIR, 0, -.24, -.24, head).scale.set(1.15, 1.5, .6);
+      [-1, 1].forEach(function(s){
+        sph(.09, HAIR, s * .26, -.14, .02, head).scale.set(.8, 2.6, 1);
+        bx(.045, .012, .012, 0x1b1a22, s * .14, .022, .258, head).rotation.z = s * .6;
+        sph(.045, 0xff9ab0, s * .16, -.07, .225, head).scale.set(1, .6, .4);
+      });
+      sph(.075, 0xff6f91, .23, .2, .12, head);
+      sph(.045, 0xc8485a, 0, -.1, .252, head).scale.set(1.3, .55, .5);
+      cyl(.29, .42, .42, o.skirt, 0, hip - .02, 0, g);
+    }
     (o.splat || []).forEach(function(sp){ sph(.035, sp[2], sp[0], hip + sp[1], .3, g); });
     mergeKids(head); mergeKids(f.armL); mergeKids(f.armR); mergeKids(g);   // 움직이지 않는 부품끼리 합쳐서 가볍게
     g.userData.keep = true;
@@ -1019,7 +1030,7 @@ function buildSecret(){   // 도담이의 창고: 철창 감방에 갇힌 개발
   flat(.72, .52, -6.15, 1.062, -.7, .08, 320, 232, function(c, w, h){ xmasTree(c, w, h, false, 0); });   // 지금 붓이 닿아 있는 그림: 그리는 중인 트리
   cyl(.08, .07, .2, 0x7a8aa0, -5.55, 1.14, -.3); [0, .04, -.04, .08].forEach(function(dx, bi){ var bs = cyl(.012, .012, .36, 0x6b4a2a, -5.55 + dx, 1.32, -.3 + (bi - 1.5) * .02); bs.rotation.z = (bi - 1.5) * .12; sph(.025, [0xd8343a, 0x3a6fd8, 0xf2c230, 0x15131c][bi], -5.55 + dx + (bi - 1.5) * .045, 1.49, -.3 + (bi - 1.5) * .02); });   // 붓통
   cyl(.06, .06, .12, 0x15131c, -7.45, 1.1, -.6); cyl(.28, .28, .025, 0xd9b68a, -7.0, 1.055, -.32); [[-.12, 0xd8343a], [0, 0x3a6fd8], [.12, 0xf2c230], [.06, 0x4f8f5a]].forEach(function(pc, pi){ sph(.045, pc[1], -7.0 + pc[0], 1.075, -.32 + (pi % 2 ? .1 : -.05)).scale.set(1, .4, 1); });   // 잉크병 + 팔레트
-  var pnt = person({shirt: 0xf1f1ec, pants: 0x3a4a63, hair: 0x2a1c14, beret: true, splat: [[.1, .55, 0xd8343a], [-.12, .35, 0x3a6fd8], [.15, .22, 0xf2c230], [-.05, .62, 0x4f8f5a]]});
+  var pnt = person({female: true, skirt: 0x3a4a63, shirt: 0xf1f1ec, pants: 0xffdcb8, hair: 0x2a1c14, beret: true, splat: [[.1, .55, 0xd8343a], [-.12, .35, 0x3a6fd8], [.15, .22, 0xf2c230], [-.05, .62, 0x4f8f5a]]});
   pnt.g.position.set(-6.5, 0, -1.6); pnt.g.rotation.y = 0; world.add(pnt.g);
   cyl(.012, .012, .4, 0x6b4a2a, 0, -.84, 0, pnt.armR); sph(.03, 0xd8343a, 0, -1.04, 0, pnt.armR);   // 오른손에 붓
   chain(-6.37, -1.55, -5.6, -2.3);
@@ -1060,7 +1071,7 @@ function buildSecret(){   // 도담이의 창고: 철창 감방에 갇힌 개발
   bx(2.5, 3.9, .22, 0x3a3e45, 0, 1.95, H - .12); bx(2.9, .3, .3, 0x25272c, 0, 4.0, H - .14); bx(.3, 4.0, .3, 0x25272c, -1.35, 2.0, H - .14); bx(.3, 4.0, .3, 0x25272c, 1.35, 2.0, H - .14);
   bx(1.0, .35, .24, 0x0d0e11, 0, 3.0, H - .13); for (var wi = 0; wi < 4; wi++) bx(.04, .4, .06, 0x6b6f78, -.33 + wi * .22, 3.0, H - .26);
   bx(.12, .5, .12, 0x7d8189, .9, 1.7, H - .3); sph(.22, 0xd02c2c, 0, 4.45, H - .35, undefined, true);
-  decal(2.8, .5, 0, 5.1, H - .03, PI, 512, 92, function(c, w, h){ c.fillStyle = '#2a2d33'; c.fillRect(0, 0, w, h); c.strokeStyle = '#d9b323'; c.lineWidth = 6; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = '#f2f2ee'; c.font = '900 52px ' + FONT_KO; c.textAlign = 'center'; c.fillText('도담이의 창고', w / 2, 64); });
+  decal(2.8, .5, 0, 5.1, H - .03, PI, 512, 92, function(c, w, h){ c.fillStyle = '#2a2d33'; c.fillRect(0, 0, w, h); c.strokeStyle = '#d9b323'; c.lineWidth = 6; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = '#f2f2ee'; c.font = '900 52px ' + FONT_KO; c.textAlign = 'center'; c.fillText('???', w / 2, 64); });
   [-3.85].forEach(function(x){ bx(.14, .02, 15.6, 0xd9b323, x, .015, 0); });
   cyl(.5, .5, .02, 0x24262b, 0, .01, 4.2);   // 배수구
   jailAnim = {dev: dev, pnt: pnt, t: 0};
@@ -1451,7 +1462,7 @@ function askExitQuiz(onOk){
   ov.style.cssText = 'position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
   var box = document.createElement('div');
   box.style.cssText = 'background:var(--panel);color:var(--fg);padding:22px;border-radius:16px;width:min(320px,88vw);display:flex;flex-direction:column;gap:12px;text-align:center';
-  var t = h('div', '', '🔒 도담이의 창고 탈출 퀴즈'); t.style.cssText = 'font-size:18px;font-weight:600';
+  var t = h('div', '', '🔒 ??? 탈출 퀴즈'); t.style.cssText = 'font-size:18px;font-weight:600';
   var q = h('div', '', QUIZ_Q); q.style.fontSize = '15px';
   var inp = document.createElement('input'); inp.maxLength = 20; inp.placeholder = '정답 입력'; inp.autocomplete = 'off';
   inp.style.cssText = 'font-size:16px;padding:10px;border-radius:10px;border:1px solid rgba(128,128,128,.5);background:transparent;color:var(--fg);text-align:center';

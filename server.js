@@ -174,6 +174,24 @@ function spawn(room) {
 }
 const pub = (p) => ({ id: p.id, i: p.i, x: p.x, z: p.z, y: p.y, r: p.r, n: p.n, l: p.l, s: p.sit, b: p.rolling ? +ballR(p.dist).toFixed(2) : 0 });
 
+// ---- 네컷 부스 (로비): 화면의 BOOTH 위치와 같아야 해요 ----
+const BOOTH = { x: 48, z: -4 }, BOOTH_MAX = 20;
+let boothPhotos = []; // 최신 사진 경로가 앞
+const inBooth = (p) => Math.abs(p.x - BOOTH.x) < 16 && Math.abs(p.z - BOOTH.z) < 4.5;
+async function loadBooth() {
+  if (!db) return;
+  try {
+    const all = [];
+    for (let from = 0; ; from += 1000) { // 모든 사진을 1000장씩 나눠 불러와요
+      const r = await db.from("booth_photos").select("path").order("created_at", { ascending: false }).range(from, from + 999);
+      if (r.error) throw r.error;
+      all.push(...(r.data || []).map((e) => e.path));
+      if (!r.data || r.data.length < 1000) break;
+    }
+    boothPhotos = [...new Set(boothPhotos.concat(all))];
+  } catch (e) { console.warn("booth_photos 표를 쓸 수 없어요 (서버를 다시 켜면 사진 벽이 비워져요):", e.message || e); }
+}
+
 class GameRoom extends Room {
   maxClients = MAX;
   autoDispose = false;
@@ -208,7 +226,7 @@ class GameRoom extends Room {
       const first = !p.ready, re = !!p.resync; // re: 끊겼다가 돌아온 연결
       p.ready = true; p.resync = false;
       const others = [...this.players.values()].filter((q) => q.ready && q.id !== p.id).map(pub);
-      client.send("init", { id: p.id, me: pub(p), re: re ? 1 : 0, room: this.roomName, players: others, rank: this.roomName === "hill" ? this.top() : undefined, snow: this.roomName === "hill" ? this.allSnow(p) : undefined, chat: (chatCache[this.roomName] || []).filter((c) => Date.now() - c[2] < CHAT_SHOW_MS), now: Date.now() });
+      client.send("init", { id: p.id, me: pub(p), re: re ? 1 : 0, room: this.roomName, players: others, booth: this.roomName === "plaza" ? boothPhotos : undefined, rank: this.roomName === "hill" ? this.top() : undefined, snow: this.roomName === "hill" ? this.allSnow(p) : undefined, chat: (chatCache[this.roomName] || []).filter((c) => Date.now() - c[2] < CHAT_SHOW_MS), now: Date.now() });
       if (first) this.broadcast("join", pub(p), { except: client }); // 재접속은 다른 사람에게 다시 알리지 않아요
       if (re && p.rolling) p.dirtyBall = true; // 굴리던 눈덩이 크기를 다시 보내요
     });
@@ -362,6 +380,31 @@ class GameRoom extends Room {
       this.broadcast("snowdel", { id: s.id });
     });
 
+    // 네컷 부스: 부스 안에 있는 사람(최대 20명)이 함께 촬영하고, 시작한 사람이 사진을 올려요
+    this.onMessage("boothgo", (client) => {
+      const p = this.players.get(client.sessionId);
+      if (!p || !p.ready || this.roomName !== "plaza" || !inBooth(p)) return;
+      const now = Date.now();
+      if (now < (this.boothUntil || 0)) { client.send("boothno", "촬영 중이에요. 잠시만 기다려 주세요"); return; }
+      this.boothUntil = now + 18000;
+      const ids = [p.i];
+      this.players.forEach((q) => { if (q !== p && q.ready && !q.hold && inBooth(q) && ids.length < BOOTH_MAX) ids.push(q.i); });
+      this.boothBy = { id: p.id, until: now + 90000 };
+      this.broadcast("booth", { ids, by: p.i });
+    });
+    this.onMessage("boothpic", async (client, m) => {
+      const p = this.players.get(client.sessionId), b = this.boothBy;
+      if (!p || !p.uid || !b || b.id !== p.id || Date.now() > b.until || !m || typeof m.path !== "string") return;
+      if (m.path.length > 120 || !m.path.startsWith(p.uid + "/") || !/^[0-9a-f-]+\/[0-9a-z-]+\.jpg$/i.test(m.path)) return;
+      this.boothBy = null;
+      if (boothPhotos.includes(m.path)) return;
+      boothPhotos.unshift(m.path);
+      this.broadcast("boothadd", m.path);
+      if (!db) return;
+      try { const r = await db.from("booth_photos").insert({ path: m.path }); if (r.error) throw r.error; }
+      catch (e) { console.error("네컷 사진 저장 실패:", e.message || e); }
+    });
+
     // 카페 의자·만연 마을 벤치: 앉기 / 일어나기 (한 자리에는 한 명만)
     this.onMessage("sit", (client, m) => {
       const p = this.players.get(client.sessionId);
@@ -503,6 +546,7 @@ gameServer.listen(PORT).then(async () => {
   setInterval(guard(flushSnow), 10000);
   setInterval(guard(flushChat), 5000);
   // 저장소 불러오기는 접속을 막지 않게 뒤에서 해요 (Supabase가 느려도 방은 바로 열려요)
+  loadBooth();
   loadPersisted().then(loadSnow).catch((e) => console.error("저장소 불러오기 실패:", e));
 });
 

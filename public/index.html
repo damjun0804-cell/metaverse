@@ -399,6 +399,7 @@ function buildRoom(id){
 // ---------- 1. 로비 ----------
 function buildPlaza(leafM){
   buildGiantTree(leafM);
+  buildBooth();
   for (var i = 0; i < 30; i++){ var a = i / 30 * Math.PI * 2 + .15; lamp(Math.cos(a) * 75, Math.sin(a) * 75); }
 }
 
@@ -1813,8 +1814,12 @@ var CID = (function(){ try { var v = sessionStorage.getItem('cid'); if (!v){ v =
 window.addEventListener('pagehide', function(e){ if (e.persisted || !room) return; leaving = true; try { room.leave(); } catch (x) {} });   // 탭을 닫거나 새로고침하면 서버에 "나갈게요"를 알려서 캐릭터가 남지 않게 해요
 function bindRoom(r){
   lastPong = Date.now(); pongSeen = false;
+  r.onMessage('booth', function(m){ startBooth(m, r); });
+  r.onMessage('boothno', function(t){ if (room === r) toast(t); });
+  r.onMessage('boothadd', function(path){ if (room !== r || boothList.indexOf(path) >= 0) return; boothList.unshift(path); drawBoothWall(); });
   r.onMessage('init', function(d){
     if (room !== r) return;
+    if (curId === 'plaza'){ boothList = d.booth || []; drawBoothWall(); }
     myName = d.me.n; look = cleanLook(d.me.l); saveLook(); applyLook(player, look);
     setLabel(player, myName);
     if (!d.re) cloud().then(function(){ setMover(); startPoll(); return sb.auth.getSession(); }).then(function(res){   // 재접속이면 로그인·편지 다시 불러오지 않아요 (서버가 내 정보를 기억해요)
@@ -1931,6 +1936,7 @@ $('name').addEventListener('keydown', function(e){ if (e.key === 'Enter') go(); 
 var SB_URL = 'https://kczfdmfazhuuxrtceyxg.supabase.co';
 var SB_KEY = 'sb_publishable_K4W0EhqWiuhJSD638m-oHQ_iIRwx1jW'; // 공개용 키 (웹페이지에 넣어도 안전)
 var TREE_ROOM = 'plaza';              // 큰 트리가 서 있는 방 (바꾸려면 방 id로: plaza/post/hill/cafe/secret)
+var BOOTH = {x: 48, z: -4}, PHOTO_WALL = {x: -48, z: 0};
 var TREE_POS = {x: 0, z: -12}, TREE_R = 10.6, MAX_POSTS = 20;
 var sb = null, uid = null, isAdmin = false, cloudP = null, lastSend = 0, posts = [], pollOn = false, lastN = 0;
 var PAPERS = [
@@ -2774,6 +2780,8 @@ function openMail(){   // 우체부 가까이에서만 편지를 쓸 수 있어�
   openLetters('write', null, true);
 }
 function interactSpec(){   // 가까이 가면 나타나는 버튼
+  if (boothRun) return null;
+  if (curId === 'plaza' && inBooth()) return {x: player.position.x, z: player.position.z, r: 1, label: '📸 다 같이 네컷 찍기', fn: function(){ if (room) room.send('boothgo'); }};
   if (inHouse >= 0) return (houseExitPos && houseM && houseM.lv === 1) ? {x: houseExitPos.x, z: houseExitPos.z, r: 3.2, label: '🚪 밖으로 나가기', fn: leaveHouse} : null;
   if (curId === 'post' && mailGroup){ var hi = nearHouse(); if (hi >= 0){ var hd0 = houseDoor(hi); return {x: hd0.x, z: hd0.z, r: HOUSE_NEAR_R, label: '🏠 ' + houseName(hi) + ' 들어가기', fn: function(){ enterHouse(hi); }}; } }
   if (curId === TREE_ROOM && giant) return {x: TREE_POS.x, z: TREE_POS.z, r: 16, label: '🎄 크리스마스 트리 보기', fn: openTreeModal};
@@ -2781,6 +2789,126 @@ function interactSpec(){   // 가까이 가면 나타나는 버튼
   return null;
 }
 $('treeNear').addEventListener('click', function(){ if (nearFn) nearFn(); });
+
+// ---- 네컷 부스 + 사진 벽 (로비) ----
+var boothRun = null, boothList = [], boothWall = null, boothMesh = {};
+var boothCam = new THREE.PerspectiveCamera(36, 16/9, .1, 300);
+function inBooth(){ return Math.abs(player.position.x - BOOTH.x) < 16 && Math.abs(player.position.z - BOOTH.z) < 4.5; }
+function buildBooth(){
+  var x = BOOTH.x, z = BOOTH.z;
+  var fl = put(new THREE.PlaneGeometry(32, 9), cm(0x8a2f2f), x, .03, z); fl.rotation.x = -Math.PI / 2;
+  bx(32.6, 6, .4, 0xd8343a, x, 3, z - 4.7);
+  [-16.2, 16.2].forEach(function(a){ bx(.4, 6, .4, 0x7f0021, x + a, 3, z - 4.4); });
+  for (var i = 0; i < 33; i++) sph(.16, 0xfff0b0, x - 16 + i, 6.2, z - 4.45, undefined, true);
+  var sg = signPlane(8, 1.4, 512, 90, function(c, w, h){ c.fillStyle = '#7f0021'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff4dc'; c.font = '800 56px ' + FONT_KO; c.textAlign = 'center'; c.fillText('만연 네컷 (최대 20명)', w / 2, 65); });
+  sg.position.set(x, 5.1, z - 4.45); world.add(sg);
+  rectCols.push({x0: x - 16.3, x1: x + 16.3, z0: z - 4.9, z1: z - 4.5});
+  rectCols.push({x0: PHOTO_WALL.x - .2, x1: PHOTO_WALL.x + .2, z0: PHOTO_WALL.z - 36, z1: PHOTO_WALL.z + 36});
+  boothWall = new THREE.Group(); boothWall.userData.keep = true; world.add(boothWall); boothMesh = {};
+  drawBoothWall();
+}
+function drawBoothWall(){   // 모든 사진을 붙여요. 한 줄에 20장, 5줄이 넘으면 벽이 위로 높아져요
+  var g = boothWall; if (!g || curId !== 'plaza') return;
+  var rows = Math.max(5, Math.ceil(boothList.length / 20)), H = rows * 2.4 + 3, wx = PHOTO_WALL.x, wz = PHOTO_WALL.z;
+  if (g.userData.rows !== rows){
+    (g.userData.board || []).forEach(function(m){ g.remove(m); m.geometry.dispose(); if (m.material.map) m.material.map.dispose(); m.material.dispose(); });
+    var board = new THREE.Mesh(new THREE.BoxGeometry(.4, H, 72), new THREE.MeshLambertMaterial({color: 0x6b4528})); board.position.set(wx, H / 2, wz);
+    var t = signPlane(12, 1.2, 640, 64, function(c, w, h){ c.fillStyle = '#6b4528'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff4dc'; c.font = '800 42px ' + FONT_KO; c.textAlign = 'center'; c.fillText('우리의 네컷 (사진을 눌러 저장)', w / 2, 48); });
+    t.position.set(wx + .23, H - .8, wz); t.rotation.y = Math.PI / 2;
+    g.add(board, t); g.userData.board = [board, t]; g.userData.rows = rows;
+  }
+  boothList.forEach(function(path, i){
+    var m = boothMesh[path];
+    if (!m){
+      m = boothMesh[path] = signPlane(3.3, 2.14, 384, 248, function(c, w, h){ c.fillStyle = '#d9c7ad'; c.fillRect(0, 0, w, h); });
+      m.rotation.y = Math.PI / 2; m.userData.photo = path; g.add(m);
+      cloud().then(function(){ wantThumb(path, function(bmp){
+        if (boothMesh[path] !== m) return;
+        var tx = m.material.map; tx.image.getContext('2d').drawImage(bmp, 0, 0, 384, 248); tx.needsUpdate = true;
+      }); }).catch(function(e){ console.warn('사진 벽 불러오기 실패', e); });
+    }
+    // 왼쪽(벽을 바라볼 때)부터 최신순, 아랫줄이 차면 오래된 사진부터 윗줄로
+    m.position.set(wx + .23, 1.6 + Math.floor(i / 20) * 2.4, wz + 33.25 - (i % 20) * 3.5);
+  });
+}
+function boothOverlay(){
+  var ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.85);overflow:auto;padding:16px;text-align:center;color:#fff';
+  var close = h('button', 'pill', '닫기'); close.onclick = function(){ document.body.removeChild(ov); uiOpen = false; keys = {}; };
+  ov.appendChild(close); document.body.appendChild(ov); uiOpen = true; keys = {};
+  return ov;
+}
+function openPhoto(path){   // 벽의 사진을 누르면 크게 보고 저장해요
+  var ov = boothOverlay(), msg = h('div', '', '사진을 불러오는 중...'); ov.appendChild(msg);
+  cloud().then(function(){ return sb.storage.from('photos').download(path); }).then(function(r){
+    if (r.error) throw r.error;
+    var url = URL.createObjectURL(r.data), img = document.createElement('img'), save = h('button', 'pill', '⬇️ 저장하기');
+    img.src = url; img.style.cssText = 'display:block;max-width:100%;max-height:70vh;margin:14px auto';
+    save.onclick = function(){ var a = document.createElement('a'); a.href = url; a.download = 'manyeon-4cut-' + Date.now() + '.jpg'; document.body.appendChild(a); a.click(); a.remove(); };
+    msg.textContent = ''; ov.appendChild(img); ov.appendChild(save);
+  }).catch(function(e){ console.error(e); msg.textContent = '사진을 불러오지 못했어요. 닫고 다시 눌러 주세요.'; });
+}
+function boothFit(cam){   // 함께 찍는 사람들이 가로로 꽉 차게: 인원이 적으면 가까이, 넓게 서면 멀리
+  var lo = player.position.x, hi = lo;
+  for (var id in others){ var o = others[id]; if (boothRun && boothRun.ids.indexOf(o.i) >= 0){ lo = Math.min(lo, o.g.position.x); hi = Math.max(hi, o.g.position.x); } }
+  var mid = (lo + hi) / 2, half = Math.max(6, (hi - lo) / 2 + 2), dist = Math.max(13, half / (Math.tan(18 * Math.PI / 180) * 16/9));
+  cam.position.set(mid, 2 + dist * .35, BOOTH.z + dist); cam.lookAt(mid, 2.2, BOOTH.z);
+}
+function boothView(){   // 촬영 중 화면: 세로 화면에서도 16:9 사진에 담기는 범위가 모두 보이게
+  boothCam.aspect = innerWidth / innerHeight;
+  boothCam.fov = Math.max(36, 2 * Math.atan(Math.tan(18 * Math.PI / 180) * 16/9 / boothCam.aspect) * 180 / Math.PI);
+  boothFit(boothCam); boothCam.updateProjectionMatrix(); return boothCam;
+}
+function boothShot(){
+  var size = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio();
+  var cv = document.createElement('canvas'); cv.width = 640; cv.height = 360;
+  boothCam.aspect = 16/9; boothCam.fov = 36; boothFit(boothCam); boothCam.updateProjectionMatrix();
+  renderer.setPixelRatio(1); renderer.setSize(1280, 720, false); renderer.render(scene, boothCam);
+  cv.getContext('2d').drawImage(renderer.domElement, 0, 0, 640, 360);
+  renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y, false); renderer.render(scene, boothView());
+  return cv;
+}
+function toJpeg(cv){ return new Promise(function(res, rej){ cv.toBlob(function(b){ b ? res(b) : rej(new Error('사진 만들기 실패')); }, 'image/jpeg', .85); }); }
+function boothCompose(shots){
+  var cv = document.createElement('canvas'); cv.width = 1360; cv.height = 880;
+  var c = cv.getContext('2d'); c.fillStyle = '#7f0021'; c.fillRect(0, 0, 1360, 880);
+  shots.forEach(function(s, i){ c.drawImage(s, 30 + (i % 2) * 660, 30 + Math.floor(i / 2) * 380); });
+  c.fillStyle = '#fff4dc'; c.font = '800 48px ' + FONT_KO; c.textAlign = 'center';
+  c.fillText('만연 네컷 · ' + new Date().toLocaleDateString('ko-KR'), 680, 835);
+  return cv;
+}
+async function boothUpload(cv, r){   // 시작한 사람의 화면이 벽에 올려요 (실패하면 다시 올리기)
+  try {
+    await cloud();
+    var path = await uploadPhoto(await toJpeg(cv), false);
+    var tb = document.createElement('canvas'); tb.width = 384; tb.height = 248; tb.getContext('2d').drawImage(cv, 0, 0, 384, 248);
+    try { await sb.storage.from('photos').upload(path.replace(/\.jpg$/, '_t.jpg'), await toJpeg(tb), {contentType: 'image/jpeg'}); } catch(e){}
+    if (room !== r){ toast('방을 옮겨서 사진을 벽에 붙이지 못했어요'); return; }
+    r.send('boothpic', {path: path});
+  } catch(e){
+    cloudErr(e);
+    var ov = boothOverlay(), again = h('button', 'pill', '사진 다시 올리기'); ov.appendChild(again);
+    again.onclick = function(){ document.body.removeChild(ov); uiOpen = false; boothUpload(cv, r); };
+  }
+}
+function startBooth(m, r){
+  if (boothRun || room !== r || curId !== 'plaza' || m.ids.indexOf(myIdx) < 0) return;
+  if (uiOpen || dress){ toast('창이 열려 있어 이번 촬영에서 빠졌어요'); return; }
+  var run = boothRun = {ids: m.ids}, shots = [], label = document.createElement('div');
+  label.style.cssText = 'position:fixed;left:0;right:0;top:14%;z-index:30;text-align:center;font-size:44px;font-weight:800;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';
+  document.body.appendChild(label); yaw = 0; $('panel').style.display = 'none';
+  function end(){ label.remove(); boothRun = null; }
+  function tick(n, sec){
+    if (room !== r || curId !== 'plaza'){ end(); return; }
+    if (sec > 0){ label.textContent = (n + 1) + '번째 컷 · ' + sec; setTimeout(function(){ tick(n, sec - 1); }, 1000); return; }
+    label.textContent = '📸 찰칵!';
+    try { shots.push(boothShot()); } catch(e){ console.error(e); toast('이 기기에서는 촬영하지 못했어요'); end(); return; }
+    if (n < 3){ setTimeout(function(){ tick(n + 1, 3); }, 900); return; }
+    end(); toast('사진 벽에 붙일게요. 벽에서 사진을 눌러 저장하세요 🖼️', 5000);
+    if (m.by === myIdx) boothUpload(boothCompose(shots), r);
+  }
+  tick(0, 3);
+}
 
 // ---- 카페 의자 ----
 function trySit(idx){
@@ -2844,6 +2972,10 @@ canvas.addEventListener('pointerup', function(e){
   if (Math.hypot(e.clientX - s0.x, e.clientY - s0.y) > 8 || performance.now() - s0.t > 400) return;
   var rc = new THREE.Raycaster();
   rc.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
+  if (curId === 'plaza' && boothWall && !boothRun){   // 사진 벽의 사진을 눌렀는지 먼저 확인
+    var ph = rc.intersectObjects(boothWall.children);
+    if (ph.length && ph[0].object.userData.photo){ openPhoto(ph[0].object.userData.photo); return; }
+  }
   if (giant && curId === TREE_ROOM){
     var hits = rc.intersectObject(giant, true);
     if (!hits.length) return;
@@ -2991,7 +3123,8 @@ function loop(){
   var p = sg.attributes.position.array;
   for (var i=0;i<N;i++){ p[i*3+1] -= dt*1.6; if (p[i*3+1]<0) p[i*3+1]=20; }
   sg.attributes.position.needsUpdate = true; snow.position.set(tx,0,tz);
-  renderer.render(scene, camera);
+  if (boothRun){ player.visible = true; for (var bid in others) others[bid].g.visible = boothRun.ids.indexOf(others[bid].i) >= 0; }
+  renderer.render(scene, boothRun ? boothView() : camera);
   requestAnimationFrame(loop);
 }
 loop();

@@ -331,6 +331,39 @@ function lightPool(material, x, z, r, y){ var m = put(new THREE.PlaneGeometry(r 
 function halo(material, x, y, z, size){ var sp = new THREE.Sprite(material); sp.position.set(x, y, z); sp.scale.set(size, size, 1); sp.userData.keep = true; world.add(sp); return sp; }
 var nightPool = null, nightHalo = null;
 function lampGlow(x, z){ lightPool(nightPool, x, z, 3.6); halo(nightHalo, x, 3.85, z, 2.6); }
+function lightWindows(g, material){   // 'window_frames' 부품에서 창틀 테두리를 찾아 그 안에 노란 유리를 끼워요
+  var inst = g.children[0], frames = inst && inst.getObjectByName('window_frames');
+  if (!frames){ console.warn('창틀(window_frames)을 찾지 못했어요'); return; }
+  g.updateMatrixWorld(true);
+  var toInst = new THREE.Matrix4().copy(inst.matrixWorld).invert(), list = [];
+  frames.traverse(function(o){
+    if (!o.isMesh) return;
+    var pos = o.geometry.attributes.position, idx = o.geometry.index, m = new THREE.Matrix4().multiplyMatrices(toInst, o.matrixWorld);
+    var keys = {}, par = [], pts = [], ids = [], i, j;
+    function find(x){ while (par[x] !== x){ par[x] = par[par[x]]; x = par[x]; } return x; }
+    for (i = 0; i < pos.count; i++){
+      var v = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m), k = v.x.toFixed(2) + ',' + v.y.toFixed(2) + ',' + v.z.toFixed(2);
+      if (keys[k] === undefined){ keys[k] = par.length; par.push(par.length); }
+      ids.push(keys[k]); pts.push(v);
+    }
+    var n = idx ? idx.count : pos.count;
+    for (i = 0; i < n; i += 3){
+      var a = find(ids[idx ? idx.getX(i) : i]);
+      for (j = 1; j < 3; j++) par[find(ids[idx ? idx.getX(i + j) : i + j])] = a;
+    }
+    var boxes = {};
+    pts.forEach(function(v, i){ var r = find(ids[i]); (boxes[r] || (boxes[r] = new THREE.Box3())).expandByPoint(v); });
+    Object.keys(boxes).forEach(function(r){ list.push(boxes[r]); });
+  });
+  list.forEach(function(b){
+    var s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), alongX = s.x > s.z;
+    var w = alongX ? s.x : s.z, depth = alongX ? s.z : s.x;
+    if (depth < .18 || s.y < .5 || w < .5) return;   // 가는 창살·창턱은 빼고 바깥 테두리만
+    var pane = new THREE.Mesh(new THREE.PlaneGeometry(w - .1, s.y - .1), material);
+    pane.position.copy(c); if (!alongX) pane.rotation.y = Math.PI / 2;
+    inst.add(pane);
+  });
+}
 function crescentMoon(){
   var m = new THREE.SpriteMaterial({map: canvasTex(128, 128, function(c){ c.fillStyle = '#eef2ff'; c.beginPath(); c.arc(64, 64, 50, 0, Math.PI * 2); c.fill(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(44, 50, 46, 0, Math.PI * 2); c.fill(); }), transparent: true, fog: false});
   halo(m, MAIL_POS.x + 30, 26, MAIL_POS.z - 70, 9);
@@ -700,6 +733,7 @@ function nearGap(x, z){   // 사이 공간에는 랜덤 나무·눈더미를 안
 function buildPost(leafM){
   nightPool = softMat('255,196,110', .6); nightHalo = softMat('255,220,140', .85, 'SpriteMaterial');
   crescentMoon();
+  var winMat = new THREE.MeshBasicMaterial({color: 0xffc766, side: THREE.DoubleSide});   // 노란 창문 빛
   lightPool(softMat('220,232,255', .35), MAIL_POS.x, MAIL_POS.z, 4.2, .08);   // 우체부 주변 은은한 빛
   buildPostman();
 
@@ -725,7 +759,7 @@ function buildPost(leafM){
     var sp = postHouseSpot(i);
     var wait = 0;   // 로딩 화면이 가려 주니까 한꺼번에 불러와요
     if (hs.file) setTimeout(function(){ if (g0 !== buildGen) return; try { loadGlb({file: hs.file, spots: [[sp.x, sp.z]], rot: sp.rot, h: (hs.h || POST_HOUSE_H) * POST_HOUSE_SCALE, dy: (hs.dy || 0) * POST_HOUSE_SCALE, precise: true, env: true, bulbs: false,
-      tag: i, onLoad: function(g, info){ houseInfo[i] = {g: g, x: sp.x, z: sp.z, rot: sp.rot, hw: info.size.x * info.s / 2, hd: info.size.z * info.s / 2}; houseGroups.push(g); mailboxByStairs(g, info, hs); stonePath(g, info, i);
+      tag: i, onLoad: function(g, info){ houseInfo[i] = {g: g, x: sp.x, z: sp.z, rot: sp.rot, hw: info.size.x * info.s / 2, hd: info.size.z * info.s / 2}; houseGroups.push(g); mailboxByStairs(g, info, hs); stonePath(g, info, i); lightWindows(g, winMat);
         g.traverse(function(o){ [].concat(o.material || []).forEach(function(m){ if (m.envMap) m.envMapIntensity = .28; }); });   // 밤: 집에 비치는 하늘빛 줄이기
         var door = houseDoor(i), pm = softMat('255,190,95', .55), pool = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), pm);   // 현관 앞 노란 불빛
         pool.rotation.x = -Math.PI / 2; pool.position.set(door.x, .1, door.z); pool.userData.keep = true; world.add(pool);

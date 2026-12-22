@@ -1936,7 +1936,7 @@ $('name').addEventListener('keydown', function(e){ if (e.key === 'Enter') go(); 
 var SB_URL = 'https://kczfdmfazhuuxrtceyxg.supabase.co';
 var SB_KEY = 'sb_publishable_K4W0EhqWiuhJSD638m-oHQ_iIRwx1jW'; // 공개용 키 (웹페이지에 넣어도 안전)
 var TREE_ROOM = 'plaza';              // 큰 트리가 서 있는 방 (바꾸려면 방 id로: plaza/post/hill/cafe/secret)
-var BOOTH = {x: 48, z: -4}, PHOTO_WALL = {x: 48, z: 12};
+var BOOTH = {x: 48, z: -4}, PHOTO_WALL = {x: 48, z: 14};
 var TREE_POS = {x: 0, z: -12}, TREE_R = 10.6, MAX_POSTS = 20;
 var sb = null, uid = null, isAdmin = false, cloudP = null, lastSend = 0, posts = [], pollOn = false, lastN = 0;
 var PAPERS = [
@@ -2793,29 +2793,27 @@ $('treeNear').addEventListener('click', function(){ if (nearFn) nearFn(); });
 // ---- 네컷 부스 + 사진 벽 (로비) ----
 var boothRun = null, boothList = [], boothWall = null, boothMesh = {};
 var boothCam = new THREE.PerspectiveCamera(36, 16/9, .1, 300);
-function inBooth(){ return Math.abs(player.position.x - BOOTH.x) < 7 && Math.abs(player.position.z - BOOTH.z) < 4; }
-function buildBooth(){
-  var x = BOOTH.x, z = BOOTH.z;
-  var fl = put(new THREE.PlaneGeometry(14, 8), cm(0x8a2f2f), x, .03, z); fl.rotation.x = -Math.PI / 2;
-  bx(14.6, 8, .4, 0xd8343a, x, 4, z - 4.2);
-  [-7.2, 7.2].forEach(function(a){ bx(.4, 8, 8.4, 0xd8343a, x + a, 4, z - .2); rectCols.push({x0: x + a - .2, x1: x + a + .2, z0: z - 4.4, z1: z + 4}); });   // 좌우 빨간 벽
-  for (var i = 0; i < 15; i++) sph(.16, 0xfff0b0, x - 7 + i, 6.2, z - 3.95, undefined, true);
-  var sg = signPlane(8, 1.4, 512, 90, function(c, w, h){ c.fillStyle = '#7f0021'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff4dc'; c.font = '800 56px ' + FONT_KO; c.textAlign = 'center'; c.fillText('만연부스', w / 2, 65); });
-  sg.position.set(x, 5.1, z - 3.95); world.add(sg);
-  rectCols.push({x0: x - 7.3, x1: x + 7.3, z0: z - 4.4, z1: z - 4});
-  rectCols.push({x0: PHOTO_WALL.x - 9.6, x1: PHOTO_WALL.x + 9.6, z0: PHOTO_WALL.z - .2, z1: PHOTO_WALL.z + .2});
+function inBooth(){ return Math.abs(player.position.x - BOOTH.x) < 4 && Math.abs(player.position.z - BOOTH.z) < 7; }
+function buildBooth(){   // 입구가 트리 쪽(-x)을 향해요
+  var x = BOOTH.x, z = BOOTH.z, g = new THREE.Group();
+  g.position.set(x, 0, z); g.rotation.y = -Math.PI / 2; world.add(g);
+  var fl = put(new THREE.PlaneGeometry(14, 8), cm(0x8a2f2f), 0, .03, 0, g); fl.rotation.x = -Math.PI / 2;
+  bx(14.6, 8, .4, 0xd8343a, 0, 4, -4.2, g);
+  [-7.2, 7.2].forEach(function(a){ bx(.4, 8, 8.4, 0xd8343a, a, 4, -.2, g); rectCols.push({x0: x - 4, x1: x + 4.4, z0: z + a - .2, z1: z + a + .2}); });   // 좌우 빨간 벽
+  for (var i = 0; i < 15; i++) sph(.16, 0xfff0b0, -7 + i, 6.2, -3.95, g, true);
+  rectCols.push({x0: x + 4, x1: x + 4.4, z0: z - 7.3, z1: z + 7.3});
+  rectCols.push({x0: PHOTO_WALL.x - .2, x1: PHOTO_WALL.x + .2, z0: PHOTO_WALL.z - 9.6, z1: PHOTO_WALL.z + 9.6});
   boothWall = new THREE.Group(); boothWall.userData.keep = true; world.add(boothWall); boothMesh = {};
+  boothWall.position.set(PHOTO_WALL.x, 0, PHOTO_WALL.z); boothWall.rotation.y = Math.PI / 2;   // 사진이 트리 쪽을 봐요
   drawBoothWall();
 }
 function drawBoothWall(){   // 모든 사진을 붙여요. 한 줄에 8장, 4줄이 넘으면 벽이 위로 높아져요
   var g = boothWall; if (!g || curId !== 'plaza') return;
-  var rows = Math.max(4, Math.ceil(boothList.length / 8)), H = rows * 1.55 + 2, wx = PHOTO_WALL.x, wz = PHOTO_WALL.z;
+  var rows = Math.max(4, Math.ceil(boothList.length / 8)), H = rows * 1.55 + 2, wx = 0, wz = 0;   // 벽 묶음 안쪽 좌표
   if (g.userData.rows !== rows){
     (g.userData.board || []).forEach(function(m){ g.remove(m); m.geometry.dispose(); if (m.material.map) m.material.map.dispose(); m.material.dispose(); });
     var board = new THREE.Mesh(new THREE.BoxGeometry(19.2, H, .4), new THREE.MeshLambertMaterial({color: 0x6b4528})); board.position.set(wx, H / 2, wz);
-    var t = signPlane(10, 1, 640, 64, function(c, w, h){ c.fillStyle = '#6b4528'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff4dc'; c.font = '800 42px ' + FONT_KO; c.textAlign = 'center'; c.fillText('우리의 네컷 (사진을 눌러 저장)', w / 2, 48); });
-    t.position.set(wx, H - .6, wz - .23); t.rotation.y = Math.PI;
-    g.add(board, t); g.userData.board = [board, t]; g.userData.rows = rows;
+    g.add(board); g.userData.board = [board]; g.userData.rows = rows;
   }
   boothList.forEach(function(path, i){
     var m = boothMesh[path];
@@ -2863,7 +2861,7 @@ function boothPose(){   // 원래대로 돌리는 함수를 돌려줘요
   return function(){ undo.forEach(function(f){ f(); }); snow.visible = snowOn; };
 }
 function boothPlace(cam){   // 배경에 맞춰 고정한 정면 카메라. 멀리서 당겨 찍어 앞뒤 사람 크기 차이를 줄여요
-  cam.position.set(BOOTH.x, 3.2, BOOTH.z + 29.8); cam.lookAt(BOOTH.x, 3.2, BOOTH.z);
+  cam.position.set(BOOTH.x - 29.8, 3.2, BOOTH.z); cam.lookAt(BOOTH.x, 3.2, BOOTH.z);
   cam.near = 23.8;   // 카메라와 부스 사이의 사진 벽은 안 찍혀요
 }
 function boothView(){   // 촬영 중 화면: 세로 화면에서도 사진에 담기는 범위가 모두 보이게
@@ -2909,7 +2907,7 @@ function startBooth(m, r){
   if (uiOpen || dress){ toast('창이 열려 있어 이번 촬영에서 빠졌어요'); return; }
   var run = boothRun = {ids: m.ids}, shots = [], label = document.createElement('div');
   label.style.cssText = 'position:fixed;left:0;right:0;top:14%;z-index:30;text-align:center;font-size:44px;font-weight:800;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';
-  document.body.appendChild(label); yaw = 0; $('panel').style.display = 'none';
+  document.body.appendChild(label); yaw = -Math.PI / 2; $('panel').style.display = 'none';
   function end(){ label.remove(); boothRun = null; }
   function tick(n, sec){
     if (room !== r || curId !== 'plaza'){ end(); return; }

@@ -265,6 +265,27 @@ function clearWorld(){
   while (world.children.length) world.remove(world.children[0]);
 }
 // 고정된 물체를 재질별로 하나로 합쳐서 그리는 횟수를 크게 줄여요 (모바일 성능). 실패하면 그대로 둬요.
+function mergeKids(grp){   // 한 그룹 안에서 '움직이지 않는' 부품(자식 메쉬)을 같은 재질끼리 하나로 합쳐요 (움직이는 자식 그룹은 그대로 둠)
+  var buckets = new Map(), victims = [];
+  grp.children.forEach(function(o){
+    if (!o.isMesh || Array.isArray(o.material) || !o.geometry.attributes.uv || !o.geometry.attributes.normal) return;
+    o.updateMatrix();
+    var g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    g.applyMatrix4(o.matrix);
+    var b = buckets.get(o.material); if (!b){ b = []; buckets.set(o.material, b); } b.push(g); victims.push(o);
+  });
+  var made = [];
+  buckets.forEach(function(list, material){
+    var n = 0; list.forEach(function(g){ n += g.attributes.position.count; });
+    var pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), o3 = 0, o2 = 0;
+    list.forEach(function(g){ pos.set(g.attributes.position.array, o3); nor.set(g.attributes.normal.array, o3); uv.set(g.attributes.uv.array, o2); o3 += g.attributes.position.array.length; o2 += g.attributes.uv.array.length; g.dispose(); });
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    made.push(new THREE.Mesh(geo, material));
+  });
+  victims.forEach(function(v){ grp.remove(v); v.geometry.dispose(); });
+  made.forEach(function(m){ grp.add(m); });
+}
 function mergeWorld(){
   try {
     world.updateMatrixWorld(true);
@@ -306,7 +327,7 @@ function buildRoom(id){
   clearWorld(); CM = {};
   if (id !== 'post' && id.indexOf('house') !== 0) releaseGlbCache();   // 우체통·집이 아닌 방에서는 큰 모델 메모리를 돌려줘요
   hLight1.intensity = 0; hLight2.intensity = 0;
-  giant = null; papers = []; giftCols = []; rectCols = []; chairs = []; chairGroup = null; mailGroup = null; bagGroup = null; bagFig = null;
+  giant = null; papers = []; giftCols = []; rectCols = []; chairs = []; chairGroup = null; mailGroup = null; bagGroup = null; bagFig = null; jailAnim = null;
   bobY = 0;
   houseInfo = {}; houseGroups = []; houseG = null; houseM = null; houseLift = 0; houseExitPos = null;
   roomBounds = {c: 87};
@@ -823,24 +844,27 @@ function buildCafe(){
 }
 
 // ---------- 5. 비밀방 ----------
-function buildSecret(){   // 감옥 안: 복도 양옆에 철창 감방 4개, 안쪽엔 간수 책상. 복도 가운데엔 (원래 있던) 샌드백이 매달려 있어요.
+function buildSecret(){   // 도담이의 창고: 철창 감방에 갇힌 개발자·화가, 복도에서 둘을 지켜보는 사장(샌드백). 벽·바닥 여기저기에 '하도담 바보'.
   var H = 8, WH = 6, XB = 4.4;   // 방 반쪽 크기 / 벽 높이 / 감방 철창이 서 있는 x 위치(±)
   roomBounds = {hx: 7.2, hz: 7.2, cx: 7.6, cz: 7.6, cy: 5.4};
-  var rnd = seeded(77), BAR = 0x2a2d33, RAIL = 0x1f2125, PI = Math.PI;
+  var rnd = seeded(77), BAR = 0x2a2d33, RAIL = 0x1f2125, PI = Math.PI, TXT = '하도담 바보';
   function tex(w, h, fn, rep){ var t = canvasTex(w, h, fn); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (rep) t.repeat.set(rep[0], rep[1]); return t; }
   function lamb(t){ return new THREE.MeshLambertMaterial({map: t, side: THREE.DoubleSide}); }
   function surf(w, h, x, y, z, rx, ry, m){ var p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(x, y, z); p.rotation.set(rx, ry, 0); world.add(p); return p; }
-  function decal(w, h, x, y, z, ry, cw, ch, fn){   // 벽에 붙이는 투명 그림(낙서·포스터·팻말)
-    var p = signPlane(w, h, cw, ch, fn); p.material.transparent = true; p.material.depthWrite = false; p.material.polygonOffset = true; p.material.polygonOffsetFactor = -2; p.material.polygonOffsetUnits = -2;
-    p.position.set(x, y, z); p.rotation.y = ry; world.add(p); return p;
-  }
+  function soft(p){ p.material.transparent = true; p.material.depthWrite = false; p.material.polygonOffset = true; p.material.polygonOffsetFactor = -2; p.material.polygonOffsetUnits = -2; return p; }
+  function decal(w, h, x, y, z, ry, cw, ch, fn){ var p = soft(signPlane(w, h, cw, ch, fn)); p.position.set(x, y, z); p.rotation.y = ry; world.add(p); return p; }          // 벽에 붙이는 투명 그림
+  function flat(w, h, x, y, z, yaw, cw, ch, fn, parent){ var p = soft(signPlane(w, h, cw, ch, fn)); p.rotation.order = 'YXZ'; p.rotation.set(-PI / 2, yaw, 0); p.position.set(x, y, z); (parent || world).add(p); return p; }   // 바닥·책상 위에 눕혀 붙이는 그림
+  // '하도담 바보' 낙서 (색·기울기·크기 다르게 여기저기)
+  function scrawl(color, size, rot, alpha){ return function(c, w, h){ c.save(); c.translate(w / 2, h / 2); c.rotate(rot || 0); c.globalAlpha = alpha === undefined ? .85 : alpha; c.fillStyle = color; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 ' + (size || 74) + 'px ' + FONT_KO; c.fillText(TXT, 0, 0); c.restore(); }; }
+  function graf(x, y, z, ry, w, color, rot, alpha){ return decal(w, w * .25, x, y, z, ry, 512, 128, scrawl(color, 74, rot, alpha)); }
+  function grafFloor(x, z, yaw, w, color, rot){ return flat(w, w * .25, x, .045, z, yaw, 512, 128, scrawl(color, 74, rot, .75)); }
   // --- 바닥·벽·천장 그림 ---
   var wallT = tex(512, 512, function(c, w, h){   // 낡은 회색 벽돌 + 얼룩
     c.fillStyle = '#4b4d53'; c.fillRect(0, 0, w, h);
     var rows = 8, bh = h / rows, bw = w / 4;
     for (var r = 0; r < rows; r++) for (var k = -1; k < 5; k++){ var g = 98 + Math.floor(rnd() * 38); c.fillStyle = 'rgb(' + g + ',' + (g + 2) + ',' + (g + 9) + ')'; c.fillRect(k * bw + (r % 2) * bw / 2 + 2, r * bh + 2, bw - 4, bh - 4); }
     for (var i = 0; i < 70; i++){ c.fillStyle = 'rgba(18,20,24,' + (.05 + rnd() * .09) + ')'; c.beginPath(); c.arc(rnd() * w, rnd() * h, 6 + rnd() * 26, 0, 7); c.fill(); }
-    for (var j = 0; j < 7; j++){ var sx = rnd() * w, g2 = c.createLinearGradient(0, 0, 0, h); g2.addColorStop(0, 'rgba(25,30,36,.0)'); g2.addColorStop(.35, 'rgba(25,30,36,.22)'); g2.addColorStop(1, 'rgba(25,30,36,0)'); c.fillStyle = g2; c.fillRect(sx, 0, 5 + rnd() * 9, h); }   // 물 스민 세로 자국
+    for (var j = 0; j < 7; j++){ var sx = rnd() * w, g2 = c.createLinearGradient(0, 0, 0, h); g2.addColorStop(0, 'rgba(25,30,36,.0)'); g2.addColorStop(.35, 'rgba(25,30,36,.22)'); g2.addColorStop(1, 'rgba(25,30,36,0)'); c.fillStyle = g2; c.fillRect(sx, 0, 5 + rnd() * 9, h); }
   }, [4, 1.5]);
   var floorT = tex(512, 512, function(c, w, h){   // 콘크리트 바닥 타일 + 금 + 얼룩
     c.fillStyle = '#5b5e65'; c.fillRect(0, 0, w, h);
@@ -866,9 +890,9 @@ function buildSecret(){   // 감옥 안: 복도 양옆에 철창 감방 4개, �
   function cageLamp(x, z, pool){
     cyl(.025, .025, .6, 0x222222, x, WH - .3, z);
     bx(.5, .12, .5, 0x2a2c31, x, WH - .66, z); sph(.2, 0xfff0bd, x, WH - .82, z, undefined, true);
-    for (var a = 0; a < 4; a++){ var ang = a * PI / 2 + PI / 4; bx(.03, .4, .03, 0x15161a, x + Math.cos(ang) * .24, WH - .8, z + Math.sin(ang) * .24); }   // 전등 보호 철망
+    for (var a = 0; a < 4; a++){ var ang = a * PI / 2 + PI / 4; bx(.03, .4, .03, 0x15161a, x + Math.cos(ang) * .24, WH - .8, z + Math.sin(ang) * .24); }
     var lp = new THREE.Mesh(new THREE.CircleGeometry(pool, 24), poolM);
-    lp.rotation.x = -PI / 2; lp.position.set(x, .03, z); world.add(lp);   // 바닥에 비치는 불빛
+    lp.rotation.x = -PI / 2; lp.position.set(x, .03, z); world.add(lp);
   }
   [[0, -5.6, 2.6], [0, 5.6, 2.6], [-6.3, -4, 1.8], [-6.3, 4, 1.8], [6.3, -4, 1.8], [6.3, 4, 1.8]].forEach(function(l){ cageLamp(l[0], l[1], l[2]); });
   // --- 철창 ---
@@ -883,37 +907,38 @@ function buildSecret(){   // 감옥 안: 복도 양옆에 철창 감방 4개, �
     bx(.1, 3.3, .1, RAIL, 0, 1.65, 0, d); bx(.1, 3.3, .1, RAIL, 0, 1.65, 1.6, d);
     bx(.1, .1, 1.6, RAIL, 0, .2, .8, d); bx(.1, .1, 1.6, RAIL, 0, 3.3, .8, d); bx(.1, .1, 1.6, RAIL, 0, 1.7, .8, d);
     for (var i = 1; i < 6; i++) put(new THREE.CylinderGeometry(.04, .04, 3.2, 6), cm(BAR), 0, 1.65, i * 1.6 / 6, d);
-    bx(.16, .3, .12, 0x7a6a2a, 0, 1.4, 1.5, d);   // 자물쇠
+    bx(.16, .3, .12, 0x7a6a2a, 0, 1.4, 1.5, d);
     d.position.set(x, 0, zHinge); d.rotation.y = -s * 1.4; world.add(d);
   }
+  var CELL_NAME = {'-1,-4': '그림방', '-1,4': '개발실', '1,-4': '빈 감방', '1,4': '빈 감방'};
   [-1, 1].forEach(function(s){
-    var xb = s * XB, ry = -s * PI / 2;   // ry: 복도 쪽을 바라보는 방향
+    var xb = s * XB, ry = -s * PI / 2;
     [[-8, -4.8], [-3.2, 0], [0, 3.2], [4.8, 8]].forEach(function(r){ barLine(xb, r[0], r[1]); });
-    [-4.8, 3.2].forEach(function(zh){ bx(.12, .12, 1.6, RAIL, xb, 3.4, zh + .8); cellDoor(xb, zh, s); });   // 문틀 위 + 열린 문
-    bx(3.6, WH, .3, 0x666971, s * (XB + H) / 2, WH / 2, 0); rectCols.push({x0: s * XB - (s > 0 ? 0 : 3.6), x1: s * XB + (s > 0 ? 3.6 : 0), z0: -.15, z1: .15, m: .25});   // 감방 사이 벽
-    [[-4, 1], [4, 2]].forEach(function(cz, ci){   // 감방 팻말
-      var num = (s < 0 ? 0 : 2) + ci + 1;
-      decal(1.5, .56, xb - s * .08, 4.1, cz[0], ry, 256, 96, function(c, w, h){ c.fillStyle = '#2a2d33'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c9ccd3'; c.lineWidth = 5; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = '#e8eaee'; c.font = '800 46px ' + FONT_KO; c.textAlign = 'center'; c.fillText(num + '번 감방', w / 2, 62); });
+    [-4.8, 3.2].forEach(function(zh){ bx(.12, .12, 1.6, RAIL, xb, 3.4, zh + .8); cellDoor(xb, zh, s); });
+    bx(3.6, WH, .3, 0x666971, s * (XB + H) / 2, WH / 2, 0); rectCols.push({x0: s * XB - (s > 0 ? 0 : 3.6), x1: s * XB + (s > 0 ? 3.6 : 0), z0: -.15, z1: .15, m: .25});
+    [-4, 4].forEach(function(zc){   // 감방 팻말
+      var label = CELL_NAME[s + ',' + zc];
+      decal(1.5, .56, xb - s * .08, 4.1, zc, ry, 256, 96, function(c, w, h){ c.fillStyle = '#2a2d33'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c9ccd3'; c.lineWidth = 5; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = '#e8eaee'; c.font = '800 46px ' + FONT_KO; c.textAlign = 'center'; c.fillText(label, w / 2, 62); });
     });
   });
-  // --- 감방 안: 이층 침대·변기·세면대·높은 창 ---
+  // --- 감방 안 공통: 이층 침대·(빈 감방만)변기·높은 창 ---
   function bunk(cx, cz){
     var L = 3.0, W = 1.1;
     [-1, 1].forEach(function(a){ [-1, 1].forEach(function(b){ bx(.1, 2.3, .1, 0x2b2d33, cx + a * (W / 2 - .05), 1.15, cz + b * (L / 2 - .05)); }); });
     [.5, 1.45].forEach(function(y, k){ bx(W, .1, L, 0x3a3d44, cx, y, cz); bx(W - .1, .14, L - .1, k ? 0x7b5b3a : 0x56627a, cx, y + .12, cz); bx(W - .3, .12, .7, 0xdcdcd2, cx, y + .25, cz - L / 2 + .5); });
-    bx(.06, .9, .06, 0x2b2d33, cx + (cx < 0 ? .5 : -.5), 1.0, cz + L / 2 + .02);   // 사다리 다리
+    bx(.06, .9, .06, 0x2b2d33, cx + (cx < 0 ? .5 : -.5), 1.0, cz + L / 2 + .02);
     rectCols.push({x0: cx - W / 2, x1: cx + W / 2, z0: cz - L / 2, z1: cz + L / 2, m: .3});
   }
   function toilet(x, z, s){
-    bx(.7, .5, .55, 0xdfe2e6, x, .25, z); cyl(.27, .24, .14, 0xeceef1, x, .56, z); bx(.22, .55, .55, 0xdfe2e6, x + s * .22, .85, z);   // 변기 + 물탱크(벽쪽)
-    bx(.5, .12, .45, 0xdfe2e6, x, 1.0, z + 1.0); bx(.35, .5, .3, 0xc9ccd1, x, .6, z + 1.0);                                                                               // 세면대
+    bx(.7, .5, .55, 0xdfe2e6, x, .25, z); cyl(.27, .24, .14, 0xeceef1, x, .56, z); bx(.22, .55, .55, 0xdfe2e6, x + s * .22, .85, z);
+    bx(.5, .12, .45, 0xdfe2e6, x, 1.0, z + 1.0); bx(.35, .5, .3, 0xc9ccd1, x, .6, z + 1.0);
     rectCols.push({x0: x - .4, x1: x + .4, z0: z - .35, z1: z + 1.3, m: .2});
   }
   [-1, 1].forEach(function(s){
     var wx = s * 7.4;
     bunk(wx, -5.7); bunk(wx, 5.7);
-    toilet(s * 7.55, -1.8, s); toilet(s * 7.55, 1.2, s);
-    [-4, 4].forEach(function(zc){   // 높은 창: 밖이 밝게 보이고, 창살 + 바닥에 빛이 떨어져요
+    if (s > 0){ toilet(s * 7.55, -1.8, s); toilet(s * 7.55, 1.2, s); }   // 서쪽 두 칸은 일터라서 변기 대신 작업 공간
+    [-4, 4].forEach(function(zc){   // 높은 창
       var win = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .9), winM); win.position.set(s * (H - .03), 4.2, zc); win.rotation.y = -s * PI / 2; world.add(win);
       bx(.14, .1, 1.7, 0x1c1e22, s * (H - .06), 3.72, zc); bx(.14, .1, 1.7, 0x1c1e22, s * (H - .06), 4.68, zc);
       for (var i = 0; i < 5; i++) put(new THREE.CylinderGeometry(.035, .035, .96, 6), cm(BAR), s * (H - .08), 4.2, zc - .6 + i * .3);
@@ -921,72 +946,164 @@ function buildSecret(){   // 감옥 안: 복도 양옆에 철창 감방 4개, �
       sh.rotation.x = -PI / 2; sh.position.set(s * 6.5, .035, zc); world.add(sh);
     });
   });
-  // --- 벽 낙서: 날짜 세는 줄(正) + 긁어 쓴 글씨 ---
+  // --- 사람 만들기 (서 있거나 앉은 모습, 팔을 움직일 수 있어요) ---
+  function person(o){
+    var g = new THREE.Group(), seat = !!o.seated, hip = seat ? .52 : .8, SK = o.skin || 0xffdcb8, P = o.pants, S = o.shirt, HAIR = o.hair, f = {};
+    [-1, 1].forEach(function(s){
+      if (seat){ var th = cyl(.12, .12, .5, P, s * .13, hip, .25, g); th.rotation.x = PI / 2; cyl(.105, .095, .5, P, s * .13, .27, .5, g); var sh = sph(.14, 0x2a2a30, s * .13, .05, .55, g); sh.scale.set(1, .55, 1.5); }
+      else { cyl(.12, .105, hip - .06, P, s * .13, (hip - .06) / 2 + .06, 0, g); var sh2 = sph(.14, 0x2a2a30, s * .13, .07, .05, g); sh2.scale.set(1, .55, 1.5); }
+      var arm = new THREE.Group(); arm.position.set(s * .36, hip + .7, 0); g.add(arm);
+      cyl(.085, .075, .62, S, 0, -.31, 0, arm); sph(.09, SK, 0, -.64, 0, arm);
+      f[s < 0 ? 'armL' : 'armR'] = arm;
+    });
+    cyl(.28, .3, .74, S, 0, hip + .4, 0, g);
+    var head = new THREE.Group(); head.position.set(0, hip + 1.0, 0); g.add(head); f.head = head;
+    sph(.27, SK, 0, 0, 0, head);
+    sph(.29, HAIR, 0, .07, -.05, head).scale.set(1, .85, 1); sph(.2, HAIR, 0, .2, .1, head).scale.set(1.2, .5, .8);
+    [-1, 1].forEach(function(s){ sph(.035, 0x1b1a22, s * .1, .0, .245, head); });
+    bx(.1, .02, .02, 0x6b2d2d, 0, -.1, .255, head);
+    if (o.glasses){ [-1, 1].forEach(function(s){ put(new THREE.TorusGeometry(.065, .012, 6, 12), bm(0x1b1a22), s * .1, .0, .262, head); }); bx(.06, .012, .012, 0x1b1a22, 0, .01, .262, head); }
+    if (o.headphones){ var hp = put(new THREE.TorusGeometry(.3, .03, 6, 14, PI), cm(0x2b2d33), 0, .03, 0, head); [-1, 1].forEach(function(s){ var cup = cyl(.09, .09, .06, 0x2b2d33, s * .3, .03, 0, head); cup.rotation.z = PI / 2; }); }
+    if (o.hood) sph(.3, S, 0, hip + .8, -.12, g).scale.set(1, .55, .8);
+    if (o.beret){ var be = cyl(.3, .28, .07, 0xa02828, .04, .29, 0, head); be.rotation.z = .12; sph(.035, 0xa02828, .04, .35, 0, head); }
+    (o.splat || []).forEach(function(sp){ sph(.035, sp[2], sp[0], hip + sp[1], .3, g); });
+    mergeKids(head); mergeKids(f.armL); mergeKids(f.armR); mergeKids(g);   // 움직이지 않는 부품끼리 합쳐서 가볍게
+    g.userData.keep = true;
+    f.g = g; return f;
+  }
+  function chain(x0, z0, x1, z1){ var n = 6; for (var i = 0; i <= n; i++){ var t = i / n; sph(.04, 0x1c1d21, x0 + (x1 - x0) * t, .05, z0 + (z1 - z0) * t); } sph(.2, 0x1c1d21, x1, .2, z1); }   // 발목에 쇠사슬 + 쇠공
+  function monitor(x, y, z, yaw, screenFn, sticky){
+    var m = new THREE.Group(); m.position.set(x, y, z); m.rotation.y = yaw; world.add(m);
+    bx(.12, .26, .08, 0x1f2227, 0, .13, 0, m); bx(.4, .03, .22, 0x1f2227, 0, .015, 0, m);
+    bx(.98, .6, .06, 0x15171a, 0, .56, 0, m);
+    var sc = signPlane(.88, .5, 256, 148, screenFn); sc.position.set(0, .56, .035); m.add(sc);
+    (sticky || []).forEach(function(k){ bx(.11, .11, .01, k[2], k[0], k[1], .04, m).rotation.z = k[3] || 0; });
+  }
+  // === 개발실(서쪽 앞 감방): 컴퓨터 책상에 갇힌 개발자 ===
+  bx(2.6, .08, 1.0, 0x7a6248, -6.5, .8, .65); [-1.2, 1.2].forEach(function(dx){ [.2, 1.1].forEach(function(zz){ bx(.08, .8, .08, 0x3a3f46, -6.5 + dx, .4, zz); }); });
+  bx(.36, .8, .6, 0x1f2227, -7.5, .4, .55); sph(.03, 0x4cff7a, -7.5, .66, .86, undefined, true);   // 본체 + 초록 불
+  monitor(-7.05, .84, .38, .55, function(c, w, h){ c.fillStyle = '#0f1420'; c.fillRect(0, 0, w, h); var cols = ['#6fb6ff', '#c3e88d', '#f78c6c', '#c792ea', '#89ddff'], y = 14; for (var i = 0; i < 9; i++){ c.fillStyle = cols[i % 5]; var x0 = 12 + (i % 4) * 16, len = 50 + rnd() * 120; c.fillRect(x0, y, len, 7); c.fillStyle = '#4a5470'; c.fillRect(x0 + len + 8, y, 24 + rnd() * 50, 7); y += 15; } c.fillStyle = '#8fa0c0'; c.font = '800 17px ' + FONT_KO; c.fillText('// ' + TXT, 12, h - 16); }, [[-.4, .7, 0xffe066, .1], [.43, .62, 0xff9ab0, -.08]]);
+  monitor(-5.95, .84, .38, .2, function(c, w, h){ c.fillStyle = '#1a0f12'; c.fillRect(0, 0, w, h); c.fillStyle = '#ff6b6b'; c.font = '900 24px monospace'; c.fillText('BUILD FAILED', 14, 34); c.fillStyle = '#e8c4c4'; c.font = '700 16px ' + FONT_KO; ['야근 12일차', 'TODO: 퇴근', '버그 247개 남음', TXT].forEach(function(t, i){ c.fillText(t, 14, 64 + i * 22); }); }, [[.42, .68, 0x7ad0ff, .12]]);
+  bx(.62, .03, .2, 0x2a2d33, -6.5, .835, 1.12); bx(.08, .03, .12, 0x2a2d33, -5.8, .835, 1.12);   // 키보드·마우스
+  [[-5.35, .28, 0xb23a3a], [-5.5, .45, 0x2f7de0], [-5.28, .62, 0x3fb34a]].forEach(function(cn){ cyl(.05, .05, .17, cn[2], cn[0], .9, cn[1]); });   // 에너지 드링크 캔
+  cyl(.07, .06, .12, 0xf2f2ee, -7.45, .88, .98); bx(.5, .05, .5, 0xc9a56e, -5.65, .845, .8);       // 머그컵 + 피자 박스
+  var dev = person({seated: true, shirt: 0x3a3f55, pants: 0x2a2c35, hair: 0x4a3a2c, glasses: true, headphones: true, hood: true});
+  dev.g.position.set(-6.5, 0, 1.75); dev.g.rotation.y = PI; world.add(dev.g);
+  bx(.5, .06, .5, 0x2d2f35, -6.5, .5, 1.75); bx(.5, .7, .06, 0x2d2f35, -6.5, .88, 2.06); cyl(.05, .05, .5, 0x1c1d21, -6.5, .25, 1.75);   // 의자
+  chain(-6.37, 1.25, -5.7, 1.9);
+  rectCols.push({x0: -7.8, x1: -5.2, z0: .1, z1: 1.15, m: .3}); giftCols.push({x: -6.5, z: 1.85, r: .5});
+  decal(2.0, 1.2, -(H - .03), 2.7, 2.4, PI / 2, 400, 240, function(c, w, h){   // 화이트보드
+    c.fillStyle = '#f2f2ee'; c.fillRect(0, 0, w, h); c.strokeStyle = '#9a9a96'; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, h - 8);
+    c.font = '800 26px ' + FONT_KO; c.fillStyle = '#c0392b'; c.fillText('TODO', 24, 44); c.font = '700 24px ' + FONT_KO; c.fillStyle = '#1f3a8a';
+    ['☐ 로그인 버그', '☐ 배포 (오늘 중)', '☐ ' + TXT, '☑ 야근 12일차'].forEach(function(t, i){ c.fillText(t, 24, 84 + i * 36); });
+  });
+  // === 그림방(서쪽 뒤 감방): 종이와 붓에 갇힌 화가 ===
+  bx(2.6, .08, .9, 0x8a7355, -6.5, 1.0, -.55); [-1.2, 1.2].forEach(function(dx){ [-.95, -.15].forEach(function(zz){ bx(.08, 1.0, .08, 0x4a4036, -6.5 + dx, .5, zz); }); });
+  [[-7.3, -.7, .3, .3], [-6.8, -.4, -.5, .3], [-6.2, -.65, .7, .3], [-5.7, -.4, -.2, .3], [-6.5, -.8, 1.1, .3], [-7.0, -.25, .4, .3]].forEach(function(pp, i){
+    flat(.52, .38, pp[0], 1.045 + i * .002, pp[1], pp[2], 256, 188, function(c, w, h){   // 책상 위 종이들 (낙서·그림)
+      c.fillStyle = '#f6f4ec'; c.fillRect(0, 0, w, h); c.strokeStyle = '#2a2d33'; c.lineWidth = 3;
+      if (i === 0){ c.beginPath(); c.arc(70, 70, 26, 0, 7); c.moveTo(70, 96); c.lineTo(70, 150); c.moveTo(70, 112); c.lineTo(40, 134); c.moveTo(70, 112); c.lineTo(100, 134); c.moveTo(70, 150); c.lineTo(52, 182); c.moveTo(70, 150); c.lineTo(88, 182); c.stroke(); c.fillStyle = '#c0392b'; c.font = '900 26px ' + FONT_KO; c.fillText(TXT, 110, 120); }
+      else if (i === 1){ c.fillStyle = '#7bb6e8'; c.fillRect(10, 90, 236, 70); c.fillStyle = '#f2c230'; c.beginPath(); c.arc(190, 50, 24, 0, 7); c.fill(); c.fillStyle = '#4f8f5a'; c.beginPath(); c.moveTo(20, 160); c.lineTo(80, 80); c.lineTo(140, 160); c.fill(); }
+      else if (i === 2){ for (var k = 0; k < 7; k++){ c.beginPath(); c.moveTo(20 + rnd() * 60, 20 + k * 22); c.bezierCurveTo(90, 10 + k * 22, 160, 40 + k * 22, 236, 20 + k * 22); c.stroke(); } }
+      else if (i === 3){ c.fillStyle = '#d8343a'; c.beginPath(); c.arc(128, 94, 50, 0, 7); c.fill(); c.fillStyle = '#f6f4ec'; c.beginPath(); c.arc(150, 80, 18, 0, 7); c.fill(); }
+    });
+  });
+  cyl(.08, .07, .2, 0x7a8aa0, -5.55, 1.14, -.3); [0, .04, -.04, .08].forEach(function(dx, bi){ var bs = cyl(.012, .012, .36, 0x6b4a2a, -5.55 + dx, 1.32, -.3 + (bi - 1.5) * .02); bs.rotation.z = (bi - 1.5) * .12; sph(.025, [0xd8343a, 0x3a6fd8, 0xf2c230, 0x15131c][bi], -5.55 + dx + (bi - 1.5) * .045, 1.49, -.3 + (bi - 1.5) * .02); });   // 붓통
+  cyl(.06, .06, .12, 0x15131c, -7.45, 1.1, -.6); cyl(.28, .28, .025, 0xd9b68a, -7.0, 1.055, -.32); [[-.12, 0xd8343a], [0, 0x3a6fd8], [.12, 0xf2c230], [.06, 0x4f8f5a]].forEach(function(pc, pi){ sph(.045, pc[1], -7.0 + pc[0], 1.075, -.32 + (pi % 2 ? .1 : -.05)).scale.set(1, .4, 1); });   // 잉크병 + 팔레트
+  var pnt = person({shirt: 0xf1f1ec, pants: 0x3a4a63, hair: 0x2a1c14, beret: true, splat: [[.1, .55, 0xd8343a], [-.12, .35, 0x3a6fd8], [.15, .22, 0xf2c230], [-.05, .62, 0x4f8f5a]]});
+  pnt.g.position.set(-6.5, 0, -1.6); pnt.g.rotation.y = 0; world.add(pnt.g);
+  cyl(.012, .012, .4, 0x6b4a2a, 0, -.84, 0, pnt.armR); sph(.03, 0xd8343a, 0, -1.04, 0, pnt.armR);   // 오른손에 붓
+  chain(-6.37, -1.55, -5.6, -2.3);
+  rectCols.push({x0: -7.8, x1: -5.2, z0: -1.0, z1: 0, m: .3}); giftCols.push({x: -6.5, z: -1.6, r: .5});
+  for (var cp = 0; cp < 14; cp++){ var px = -7.3 + rnd() * 2.2, pz = -3.8 + rnd() * 2.2; if (px > -5.0 || (pz < -2.7 && px < -6.6)) continue; var ball = sph(.1 + rnd() * .04, 0xf3f1e8, px, .09, pz); ball.scale.set(1, .85, 1); }   // 바닥에 구겨진 종이
+  [[-5.6, -3.2, .4], [-5.2, -2.3, -.9], [-6.2, -3.5, 1.3]].forEach(function(fp){ flat(.5, .36, fp[0], .04, fp[1], fp[2], 128, 94, function(c, w, h){ c.fillStyle = '#f6f4ec'; c.fillRect(0, 0, w, h); c.strokeStyle = '#999'; c.lineWidth = 2; for (var q = 0; q < 4; q++){ c.beginPath(); c.moveTo(10, 14 + q * 20); c.lineTo(110, 10 + q * 20); c.stroke(); } }); });
+  [[-(H - .03), 2.6, -2.4, 1.2, .9, 0], [-(H - .03), 3.8, -2.4, 1.0, .75, 1]].forEach(function(pn){   // 벽에 붙인 그림
+    decal(pn[3], pn[4], pn[0], pn[1], pn[2], PI / 2, 256, 192, function(c, w, h){ c.fillStyle = '#f6f4ec'; c.fillRect(0, 0, w, h); c.strokeStyle = '#2a2d33'; c.lineWidth = 3; c.strokeRect(6, 6, w - 12, h - 12);
+      if (pn[5] === 0){ c.fillStyle = '#c0392b'; c.font = '900 34px ' + FONT_KO; c.fillText(TXT, 22, 110); c.beginPath(); c.arc(60, 56, 20, 0, 7); c.stroke(); }
+      else { c.fillStyle = '#e8b4c8'; c.fillRect(30, 60, 190, 90); c.fillStyle = '#7bb6e8'; c.beginPath(); c.arc(128, 90, 36, 0, 7); c.fill(); } });
+  });
+  // --- 낙서: 방 여기저기 '하도담 바보' ---
   function tally(c, w, h, text){
     c.strokeStyle = 'rgba(235,235,225,.78)'; c.lineWidth = 3; c.lineCap = 'round';
     for (var g = 0; g < 7; g++){ var gx0 = 14 + g * 34, gy0 = 18 + (g % 2) * 4; for (var k = 0; k < 4; k++){ c.beginPath(); c.moveTo(gx0 + k * 6, gy0); c.lineTo(gx0 + k * 6 + (rnd() - .5) * 2, gy0 + 30); c.stroke(); } c.beginPath(); c.moveTo(gx0 - 3, gy0 + 26); c.lineTo(gx0 + 24, gy0 + 4); c.stroke(); }
-    if (text){ c.fillStyle = 'rgba(235,235,225,.55)'; c.font = '900 26px ' + FONT_KO; c.textAlign = 'left'; c.save(); c.translate(18, 88); c.rotate(-.04); c.fillText(text, 0, 0); c.restore(); }
+    if (text){ c.fillStyle = 'rgba(235,235,225,.6)'; c.font = '900 26px ' + FONT_KO; c.textAlign = 'left'; c.save(); c.translate(18, 88); c.rotate(-.04); c.fillText(text, 0, 0); c.restore(); }
   }
-  decal(2.0, .8, -(H - .03), 3.0, -5.2, PI / 2, 256, 100, function(c, w, h){ tally(c, w, h, '하도담 바보'); });
-  decal(2.0, .8, (H - .03), 3.0, 5.2, -PI / 2, 256, 100, function(c, w, h){ tally(c, w, h, ''); });
-  decal(1.6, .6, -(H - .03), 3.0, 3.6, PI / 2, 256, 100, function(c, w, h){ tally(c, w, h, ''); });
-  // --- 안쪽 벽: 간수 책상 · 열쇠판 · 수배 포스터 · 수칙 ---
-  bx(3.2, .1, 1.2, 0x5b4630, 0, .98, -7.35); bx(3.1, .96, .1, 0x4a3825, 0, .48, -6.8); bx(.1, .96, 1.1, 0x4a3825, -1.5, .48, -7.35); bx(.1, .96, 1.1, 0x4a3825, 1.5, .48, -7.35);   // 책상
-  bx(.7, .45, .06, 0x15171a, -.8, 1.4, -7.5); put(new THREE.PlaneGeometry(.6, .35), bm(0x6fb6ff), -.8, 1.4, -7.46);                                                           // 모니터
-  bx(.9, .03, .6, 0xe9e4d4, .7, 1.04, -7.2); cyl(.09, .08, .18, 0xb23a3a, 1.35, 1.12, -7.0); bx(.4, .03, .3, 0xd8d2bf, -.3, 1.04, -7.0);                                     // 서류·컵·메모
-  var chair = new THREE.Group(); bx(.7, .08, .7, 0x2d2f35, 0, .55, 0, chair); bx(.7, .8, .08, 0x2d2f35, 0, 1.0, .35, chair); cyl(.05, .05, .5, 0x1c1d21, 0, .28, 0, chair); chair.position.set(.2, 0, -6.0); chair.rotation.y = .3; world.add(chair);
-  rectCols.push({x0: -1.6, x1: 1.6, z0: -8, z1: -6.7, m: .3}); giftCols.push({x: .2, z: -6.0, r: .5});
-  bx(2.0, 1.1, .08, 0x3c2f22, 0, 3.4, -H + .05);   // 열쇠판
+  decal(2.0, .8, (H - .03), 3.0, 5.2, -PI / 2, 256, 100, function(c, w, h){ tally(c, w, h, TXT); });
+  decal(1.6, .6, (H - .03), 3.0, -3.2, -PI / 2, 256, 100, function(c, w, h){ tally(c, w, h, TXT); });
+  graf(-(H - .03), 4.7, 5.6, PI / 2, 2.4, '#e8e8dc', -.05);
+  graf(-(H - .03), 3.5, -5.6, PI / 2, 2.0, '#d8343a', .05);
+  graf((H - .03), 4.5, -4.8, -PI / 2, 2.2, '#d8343a', .06);
+  graf((H - .03), 2.1, 0.8, -PI / 2, 1.5, '#15171a', -.1, .9);
+  graf(0, 4.95, -(H - .03), 0, 3.8, '#e8e8dc', -.03);
+  graf(-6.2, 4.4, -(H - .03), 0, 1.8, '#f4e27a', .08);
+  graf(6.0, 3.6, -(H - .03), 0, 2.0, '#d8343a', -.07);
+  graf(-3.2, 3.6, (H - .03), PI, 2.6, '#d8343a', -.04);
+  graf(3.3, 2.3, (H - .03), PI, 2.0, '#15171a', .05, .9);
+  grafFloor(1.6, 2.8, .35, 3.4, '#f4f2e6', 0); grafFloor(2.7, -3.9, -.5, 2.4, '#f4e27a', 0); grafFloor(-6.0, 6.7, .2, 1.4, '#f4f2e6', 0);
+  // --- 안쪽 벽: 사장 책상 · 열쇠판 · 마감 포스터 · 수칙 ---
+  bx(3.2, .1, 1.2, 0x4a3825, 0, .98, -7.35); bx(3.1, .96, .1, 0x3a2b1c, 0, .48, -6.8); bx(.1, .96, 1.1, 0x3a2b1c, -1.5, .48, -7.35); bx(.1, .96, 1.1, 0x3a2b1c, 1.5, .48, -7.35);
+  bx(.7, .45, .06, 0x15171a, -.8, 1.4, -7.5); put(new THREE.PlaneGeometry(.6, .35), bm(0x6fd08a), -.8, 1.4, -7.46);   // 사장 모니터 (매출 그래프)
+  bx(.9, .03, .6, 0xe9e4d4, .7, 1.04, -7.2); cyl(.09, .08, .18, 0xb23a3a, 1.35, 1.12, -7.0); bx(.7, .16, .05, 0xc9a23a, .1, 1.1, -6.9);   // 서류·컵·명패
+  decal(.64, .12, .1, 1.1, -6.87, 0, 256, 48, function(c, w, h){ c.fillStyle = '#3a2b1c'; c.font = '900 34px ' + FONT_KO; c.textAlign = 'center'; c.fillText('사 장', w / 2, 36); });
+  rectCols.push({x0: -1.6, x1: 1.6, z0: -8, z1: -6.7, m: .3});
+  bx(2.0, 1.1, .08, 0x3c2f22, 0, 3.4, -H + .05);
   for (var kk = 0; kk < 9; kk++){ var kx = -.8 + kk * .2; cyl(.012, .012, .3, 0xb89a3a, kx, 3.25, -H + .12); bx(.1, .06, .02, 0xd9b84a, kx, 3.08 - (kk % 2) * .08, -H + .13); }
-  decal(1.1, 1.5, -3.2, 3.3, -H + .03, 0, 256, 340, function(c, w, h){   // 수배 포스터
-    c.fillStyle = '#d8c79c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#4b3a22'; c.lineWidth = 8; c.strokeRect(8, 8, w - 16, h - 16);
-    c.fillStyle = '#8a1c1c'; c.textAlign = 'center'; c.font = '900 64px ' + FONT_KO; c.fillText('수배', w / 2, 82);
-    c.fillStyle = '#4b3a22'; c.beginPath(); c.arc(w / 2, 168, 46, 0, 7); c.fill(); c.fillRect(w / 2 - 70, 214, 140, 60);
-    c.fillStyle = '#d8c79c'; c.font = '900 56px ' + FONT_KO; c.fillText('?', w / 2, 188);
-    c.fillStyle = '#4b3a22'; c.font = '800 26px ' + FONT_KO; c.fillText('탈옥 시도 중', w / 2, 306);
+  decal(1.1, 1.5, -3.2, 3.0, -H + .03, 0, 256, 340, function(c, w, h){   // 마감 포스터
+    c.fillStyle = '#e9e4d2'; c.fillRect(0, 0, w, h); c.strokeStyle = '#8a1c1c'; c.lineWidth = 10; c.strokeRect(8, 8, w - 16, h - 16);
+    c.fillStyle = '#8a1c1c'; c.textAlign = 'center'; c.font = '900 52px ' + FONT_KO; c.fillText('마감', w / 2, 80); c.font = '900 120px ' + FONT_KO; c.fillText('D-1', w / 2, 200);
+    c.fillStyle = '#2a2d33'; c.font = '800 26px ' + FONT_KO; c.fillText('진행률 80%', w / 2, 262); c.fillText('(작년부터)', w / 2, 298);
   });
-  decal(1.5, 1.2, 3.4, 3.3, -H + .03, 0, 300, 240, function(c, w, h){   // 수칙판
+  decal(1.5, 1.2, 3.4, 3.0, -H + .03, 0, 300, 240, function(c, w, h){   // 사칙
     c.fillStyle = '#e6e3d6'; c.fillRect(0, 0, w, h); c.strokeStyle = '#2a2d33'; c.lineWidth = 6; c.strokeRect(5, 5, w - 10, h - 10);
-    c.fillStyle = '#2a2d33'; c.textAlign = 'center'; c.font = '900 34px ' + FONT_KO; c.fillText('수 칙', w / 2, 50);
-    c.textAlign = 'left'; c.font = '700 24px ' + FONT_KO; ['1. 소등 후 정숙', '2. 샌드백은 살살', '3. 탈옥은 퀴즈로만'].forEach(function(t, i){ c.fillText(t, 26, 96 + i * 40); });
+    c.fillStyle = '#2a2d33'; c.textAlign = 'center'; c.font = '900 34px ' + FONT_KO; c.fillText('사 칙', w / 2, 50);
+    c.textAlign = 'left'; c.font = '700 22px ' + FONT_KO; ['1. 퇴근은 탈옥입니다', '2. 사장님은 살살 때리세요', '3. 마감은 어제였습니다'].forEach(function(t, i){ c.fillText(t, 20, 96 + i * 40); });
   });
   // --- 출입구(앞쪽 벽) · 바닥 안전선 ---
   bx(2.5, 3.9, .22, 0x3a3e45, 0, 1.95, H - .12); bx(2.9, .3, .3, 0x25272c, 0, 4.0, H - .14); bx(.3, 4.0, .3, 0x25272c, -1.35, 2.0, H - .14); bx(.3, 4.0, .3, 0x25272c, 1.35, 2.0, H - .14);
-  bx(1.0, .35, .24, 0x0d0e11, 0, 3.0, H - .13); for (var wi = 0; wi < 4; wi++) bx(.04, .4, .06, 0x6b6f78, -.33 + wi * .22, 3.0, H - .26);   // 작은 철창 창
-  bx(.12, .5, .12, 0x7d8189, .9, 1.7, H - .3); sph(.22, 0xd02c2c, 0, 4.45, H - .35, undefined, true);                                           // 손잡이 + 경고등
-  [-3.85, 3.85].forEach(function(x){ bx(.14, .02, 15.6, 0xd9b323, x, .015, 0); });                                                              // 노란 안전선
-  var dr = cyl(.5, .5, .02, 0x24262b, 0, .01, .6);   // 배수구
+  bx(1.0, .35, .24, 0x0d0e11, 0, 3.0, H - .13); for (var wi = 0; wi < 4; wi++) bx(.04, .4, .06, 0x6b6f78, -.33 + wi * .22, 3.0, H - .26);
+  bx(.12, .5, .12, 0x7d8189, .9, 1.7, H - .3); sph(.22, 0xd02c2c, 0, 4.45, H - .35, undefined, true);
+  decal(2.8, .5, 0, 5.1, H - .03, PI, 512, 92, function(c, w, h){ c.fillStyle = '#2a2d33'; c.fillRect(0, 0, w, h); c.strokeStyle = '#d9b323'; c.lineWidth = 6; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = '#f2f2ee'; c.font = '900 52px ' + FONT_KO; c.textAlign = 'center'; c.fillText('도담이의 창고', w / 2, 64); });
+  [-3.85, 3.85].forEach(function(x){ bx(.14, .02, 15.6, 0xd9b323, x, .015, 0); });
+  cyl(.5, .5, .02, 0x24262b, 0, .01, 4.2);   // 배수구
+  jailAnim = {dev: dev, pnt: pnt, t: 0};
   buildSandbag();
 }
 
 // ---------- 비밀방 샌드백 ----------
-function buildSandbag(){
-  var BX = 0, BZ = -3, BODY = 0x5a5f9e, SKINC = 0xffe6dc, HAIR = 0x15131c, PI = Math.PI;
-  var piv = new THREE.Group(); piv.position.set(BX, 6, BZ);            // 천장에 매달린 축
-  var fig = new THREE.Group(); fig.position.y = -3.3; piv.add(fig);     // 캐릭터 본체
-  cyl(.04, .04, 1.5, 0x333333, 0, -.75, 0, piv); sph(.14, 0x333333, 0, 0, 0, piv);   // 줄 + 고리
+function buildSandbag(){   // 사장: 복도에 서서 감방 둘을 지켜봐요. 맞으면 발끝을 축으로 오뚝이처럼 흔들려요.
+  var BX = -2.0, BZ = 0, BS = .85, SUIT = 0x24262e, SKINC = 0xffe6dc, HAIR = 0x15131c, PI = Math.PI;
+  var piv = new THREE.Group(); piv.position.set(BX, 0, BZ);                  // 발끝이 축
+  var hold = new THREE.Group(); hold.scale.setScalar(BS); hold.position.y = 1.75 * BS; hold.rotation.y = -PI / 2; piv.add(hold);   // 서쪽(감방)을 바라봐요
+  var fig = new THREE.Group(); hold.add(fig);                                // 캐릭터 본체 (맞으면 찌그러져요)
   // 머리카락 (뒤통수, 앞머리, 옆머리, 뒷머리)
   sph(.8, HAIR, 0, .95, -.15, fig).scale.set(1, 1.05, 1);
   sph(.7, HAIR, 0, 1.22, .22, fig).scale.set(1.12, .5, .9);
   cyl(.8, .25, 2.6, HAIR, 0, 0, -.35, fig);
-  [-1, 1].forEach(function(s){
-    cyl(.2, .03, 1.9, HAIR, s * .72, .1, -.05, fig);
-    cyl(.15, .03, 1.4, HAIR, s * .55, .35, .25, fig);
-  });
-  // 얼굴
+  [-1, 1].forEach(function(s){ cyl(.2, .03, 1.9, HAIR, s * .72, .1, -.05, fig); cyl(.15, .03, 1.4, HAIR, s * .55, .35, .25, fig); });
+  // 얼굴: 화난 눈썹 + 찡그린 입
   sph(.62, SKINC, 0, .8, .38, fig).scale.set(1, 1, .6);
   [-1, 1].forEach(function(s){
-    var e = put(new THREE.TorusGeometry(.1, .03, 6, 10, PI), bm(0x222222), s * .24, .76, .78, fig); e.rotation.z = PI;   // 감은 눈
-    sph(.09, 0xffa9b8, s * .4, .6, .66, fig).scale.set(1, .6, .5);                                                       // 볼터치
+    sph(.07, 0x15131c, s * .24, .76, .76, fig);
+    bx(.3, .07, .06, HAIR, s * .26, .96, .76, fig).rotation.z = s * .4;
+    sph(.09, 0xff8a8a, s * .4, .6, .66, fig).scale.set(1, .6, .5);
   });
-  // 몸 · 팔(양쪽으로 벌림) · 다리
-  cyl(.4, .5, 1.2, BODY, 0, -.5, 0, fig);
-  var ra = cyl(.13, .13, 1.3, BODY, .97, .17, .12, fig); ra.rotation.z = -1.15;
-  var la = cyl(.13, .13, 1.3, BODY, -.97, .17, .12, fig); la.rotation.z = 1.15;
-  sph(.17, BODY, 1.56, .44, .12, fig); sph(.17, BODY, -1.56, .44, .12, fig);
-  cyl(.15, .13, .6, BODY, .2, -1.4, 0, fig); cyl(.15, .13, .6, BODY, -.2, -1.4, 0, fig);
-  piv.userData.keep = true; world.add(piv); bagGroup = piv; bagFig = fig;
-  giftCols.push({x: BX, z: BZ, r: 1.1});
+  put(new THREE.TorusGeometry(.12, .03, 6, 10, PI), bm(0x5a2a2a), 0, .43, .74, fig);
+  // 정장 · 흰 셔츠 · 빨간 넥타이
+  cyl(.4, .5, 1.2, SUIT, 0, -.5, 0, fig);
+  bx(.34, .9, .06, 0xf4f4f4, 0, -.3, .46, fig); bx(.12, .8, .05, 0xc0262d, 0, -.42, .5, fig); bx(.17, .14, .06, 0xc0262d, 0, .0, .5, fig);
+  [-1, 1].forEach(function(s){ var cl = bx(.16, .05, .05, 0xf4f4f4, s * .12, .08, .46, fig); cl.rotation.z = s * -.6; });
+  // 팔짱: 양쪽 윗팔 + 가슴을 가로지르는 팔 + 주먹
+  [-1, 1].forEach(function(s){ cyl(.13, .12, .85, SUIT, s * .52, -.2, .1, fig); sph(.15, SKINC, s * .5, -.3, .52, fig); });
+  cyl(.12, .12, 1.0, SUIT, 0, -.3, .52, fig).rotation.z = PI / 2;
+  // 다리 · 구두
+  [-1, 1].forEach(function(s){ cyl(.17, .15, .75, 0x1c1d24, s * .2, -1.4, 0, fig); sph(.2, 0x101015, s * .2, -1.65, .1, fig).scale.set(1, .5, 1.5); });
+  mergeKids(fig);   // 몸·옷·머리카락 등은 같은 재질끼리 합쳐서 가볍게
+  // 머리 위 '사장' 명찰
+  var tag = signPlane(1.3, .46, 256, 90, function(c, w, h){ c.fillStyle = '#c9a23a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#6b5416'; c.lineWidth = 6; c.strokeRect(4, 4, w - 8, h - 8); c.fillStyle = '#3a2b1c'; c.font = '900 56px ' + FONT_KO; c.textAlign = 'center'; c.fillText('사 장', w / 2, 62); });
+  tag.material.side = THREE.DoubleSide; tag.position.set(0, 2.5, .2); fig.add(tag);
+  piv.userData.keep = true; piv.userData.dir = -1;                           // dir -1: 발끝이 축이라 매달린 샌드백과 흔들리는 방향이 반대
+  world.add(piv); bagGroup = piv; bagFig = fig;
+  giftCols.push({x: BX, z: BZ, r: .95});
 }
 // 맞았을 때: 보는 방향으로 밀려나며 흔들리고, 찌그러지고, 효과 글자가 떠올라요
 function bagHit(pt, dx, dz){
@@ -1005,13 +1122,19 @@ function stepBag(dt){
     if (p.t > .8){ killSprite(p.sp); return false; }
     p.sp.position.y += dt * 1.4; p.sp.material.opacity = 1 - p.t / .8; return true;
   });
+  if (jailAnim){   // 개발자는 타자를 치고, 화가는 붓질을 해요
+    jailAnim.t += dt; var jt = jailAnim.t, dv = jailAnim.dev, pt = jailAnim.pnt;
+    dv.armL.rotation.x = -1.05 + Math.sin(jt * 15) * .1; dv.armR.rotation.x = -1.05 + Math.sin(jt * 15 + 2.4) * .1; dv.head.rotation.x = .1 + Math.sin(jt * .8) * .04;
+    pt.armR.rotation.x = -1.15 + Math.sin(jt * 3.1) * .12; pt.armR.rotation.z = Math.sin(jt * 2.3) * .3; pt.armL.rotation.x = -.6; pt.head.rotation.x = .2 + Math.sin(jt * 1.1) * .05;
+  }
   if (!bagGroup) return;
-  var s = bagS, K = 16, C = 1.3;
+  var s = bagS, K = bagGroup.userData.dir ? 24 : 16, C = 1.3;
   s.vx += (-K * s.ax - C * s.vx) * dt; s.ax += s.vx * dt;
   s.vz += (-K * s.az - C * s.vz) * dt; s.az += s.vz * dt;
   s.sv += (-3 * s.sa - .8 * s.sv) * dt; s.sa += s.sv * dt;
   s.pulse = Math.max(0, s.pulse - dt * 4);
-  bagGroup.rotation.x = s.ax; bagGroup.rotation.z = s.az; bagFig.rotation.y = s.sa;
+  var bd = bagGroup.userData.dir || 1;   // 매달린 샌드백은 1, 서 있는 사장은 -1
+  bagGroup.rotation.x = s.ax * bd; bagGroup.rotation.z = s.az * bd; bagFig.rotation.y = s.sa;
   bagFig.scale.set(1 + .1 * s.pulse, 1 - .12 * s.pulse, 1 + .1 * s.pulse);
 }
 
@@ -2162,6 +2285,7 @@ $('letterBtn').addEventListener('click', function(){ openLetters('in'); });
 
 // ======== 방별 기능: 우체통 / 눈덩이 / 카페 의자 ========
 var seat = null, seatPending = -1, rolling = false, myR = .5, myIdx = -1, nearFn = null, curSpec = '';
+var jailAnim = null;   // 감방 안 개발자·화가 움직임 (비밀방에서만)
 var bagGroup = null, bagFig = null, bagS = {ax: 0, az: 0, vx: 0, vz: 0, sa: 0, sv: 0, pulse: 0}, pops = [];
 var myBallS = {m: null, r: .5};
 var ballGeo = new THREE.SphereGeometry(1, 20, 14);

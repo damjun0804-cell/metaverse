@@ -1074,10 +1074,10 @@ function buildCafe(){
   // 조명
   var shade = new THREE.MeshLambertMaterial({color: 0xd9a14a, side: THREE.DoubleSide});
   function pend(x, z, y){ cyl(.02, .02, WH - y, 0x222222, x, (WH + y) / 2, z); put(new THREE.CylinderGeometry(.2, .7, .5, 14, 1, true), shade, x, y, z); sph(.17, 0xfff0b0, x, y - .1, z, undefined, true); }
-  tables.forEach(function(t){ pend(t[0], t[1], 5.2); });
-  groups.forEach(function(g){ pend(g[0] - 2, g[1], 5.2); pend(g[0] + 2, g[1], 5.2); });
-  sofas.forEach(function(f){ pend(f[0], f[1], 5.2); });
-  [-7.5, -1.5, 4.5].forEach(function(x){ pend(CX + x, CZ, 4.6); });
+  tables.forEach(function(t){ pend(t[0], t[1], 6.5); });
+  groups.forEach(function(g){ pend(g[0] - 2, g[1], 6.5); pend(g[0] + 2, g[1], 6.5); });
+  sofas.forEach(function(f){ pend(f[0], f[1], 6.5); });
+  [-7.5, -1.5, 4.5].forEach(function(x){ pend(CX + x, CZ, 5.9); });
   // 좌우 벽 쪽에 tree_web.glb 트리 (왼쪽 3, 오른쪽 3) (로비 트리 키 6칸의 50% = 3칸)
   var CAFE_TREE_SPOTS = [[-17.8, -15], [-17.8, -3.8], [-17.8, 14], [17.8, -15], [17.8, -4], [17.8, 14]];
   try { loadGlb({file: 'tree_web.glb', spots: CAFE_TREE_SPOTS, h: 3, env: true, onLoad: function(g, info){   // 모델 폭을 재서 좌우 벽에 딱 붙여요

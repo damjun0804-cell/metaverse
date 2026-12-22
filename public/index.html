@@ -614,6 +614,26 @@ function mailboxByStairs(g, info, hs){
   var r = g.rotation.y, c = Math.cos(r), sn = Math.sin(r);
   smallMailbox(g.position.x + m.x * c + m.z * sn, g.position.z - m.x * sn + m.z * c, r, hs.color);
 }
+function stonePath(g, info, seed){   // 우체부에서 그 집 계단 앞까지 자연스럽게 휘는 돌길
+  var r = g.rotation.y, c = Math.cos(r), sn = Math.sin(r);
+  var lx = (STAIR_RIGHT_X - 1.05 - info.ctr.x) * info.s, lz = (STAIR_FRONT_Z - info.ctr.z) * info.s + .5;   // 계단 가운데 앞
+  var V = function(x, z){ return new THREE.Vector3(x, 0, z); };
+  var end = V(g.position.x + lx * c + lz * sn, g.position.z - lx * sn + lz * c);
+  var dir = V(g.position.x - MAIL_POS.x, g.position.z - MAIL_POS.z).normalize();
+  var start = V(MAIL_POS.x, MAIL_POS.z).addScaledVector(dir, 2);
+  var curve = new THREE.CubicBezierCurve3(start, start.clone().addScaledVector(dir, 6), end.clone().add(V(sn * 7, c * 7)), end);
+  var rnd = seeded(101 + seed), grp = new THREE.Group(), n = Math.max(2, Math.round(curve.getLength() / .8));
+  var geo = new THREE.CylinderGeometry(.42, .46, .07, 7), cols = [0xa9a39b, 0xbdb6ab, 0x948f89];
+  for (var i = 0; i <= n; i++){
+    var p = curve.getPointAt(i / n), t = curve.getTangentAt(i / n);
+    [-.42, .42].forEach(function(side){
+      var off = side + (rnd() - .5) * .3, along = (rnd() - .5) * .3 + (side > 0 ? .3 : 0);
+      var m = put(geo, cm(cols[Math.floor(rnd() * 3)]), p.x - t.z * off + t.x * along, .035, p.z + t.x * off + t.z * along, grp);
+      m.rotation.y = rnd() * Math.PI; m.scale.set(.75 + rnd() * .45, 1, .65 + rnd() * .4);
+    });
+  }
+  grp.userData.keep = true; world.add(grp); mergeKids(grp);
+}
 function buildGaps(leafM){   // 집과 집 사이: 나무 3그루 + 가로등 + 벤치
   var n = POST_HOUSES.length;
   chairGroup = new THREE.Group(); chairGroup.userData.keep = true; world.add(chairGroup);
@@ -659,11 +679,11 @@ function buildPost(leafM){
     var sp = postHouseSpot(i);
     var wait = 0;   // 로딩 화면이 가려 주니까 한꺼번에 불러와요
     if (hs.file) setTimeout(function(){ if (g0 !== buildGen) return; try { loadGlb({file: hs.file, spots: [[sp.x, sp.z]], rot: sp.rot, h: (hs.h || POST_HOUSE_H) * POST_HOUSE_SCALE, dy: (hs.dy || 0) * POST_HOUSE_SCALE, precise: true, env: true, bulbs: false,
-      tag: i, onLoad: function(g, info){ houseInfo[i] = {g: g, x: sp.x, z: sp.z, rot: sp.rot, hw: info.size.x * info.s / 2, hd: info.size.z * info.s / 2}; houseGroups.push(g); mailboxByStairs(g, info, hs); oneDone(); }, onError: oneDone}); } catch(e){ console.error(hs.file, e); oneDone(); } }, wait);
+      tag: i, onLoad: function(g, info){ houseInfo[i] = {g: g, x: sp.x, z: sp.z, rot: sp.rot, hw: info.size.x * info.s / 2, hd: info.size.z * info.s / 2}; houseGroups.push(g); mailboxByStairs(g, info, hs); stonePath(g, info, i); oneDone(); }, onError: oneDone}); } catch(e){ console.error(hs.file, e); oneDone(); } }, wait);
   });
   buildGaps(leafM);
   var rnd = seeded(31);
-  for (var v = 0; v < 40; v++){ var b3 = rnd() * Math.PI * 2, r4 = 16 + rnd() * 64, ms = .8 + rnd() * 1.2; if (!nearHouseSlot(Math.cos(b3) * r4, Math.sin(b3) * r4) && !nearGap(Math.cos(b3) * r4, Math.sin(b3) * r4)) snowmound(Math.cos(b3) * r4, Math.sin(b3) * r4, ms); }
+  for (var v = 0; v < 40; v++){ var b3 = rnd() * Math.PI * 2, r4 = 36 + rnd() * 44, ms = .8 + rnd() * 1.2; if (!nearHouseSlot(Math.cos(b3) * r4, Math.sin(b3) * r4) && !nearGap(Math.cos(b3) * r4, Math.sin(b3) * r4)) snowmound(Math.cos(b3) * r4, Math.sin(b3) * r4, ms); }
 }
 
 // ---------- 3. 집 안 (우체통 방의 집을 눌러서 들어가는 새 맵) ----------

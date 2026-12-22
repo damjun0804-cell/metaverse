@@ -974,13 +974,13 @@ function sofaZone(x, z){   // 소파석 5자리: 3인 + 2인이 타원 테이블
   [-.9, .9].forEach(function(a){ cyl(.65, .65, .1, 0xfdfbf6, x, .82, z + a); cyl(.07, .05, .8, 0xb57a48, x, .4, z + a); });
   bx(1.3, .1, 1.8, 0xfdfbf6, x, .82, z);
 }
-function wallBar(x, wz){   // 입구 벽 1인석 3자리: 원목 선반 테이블 + 나무 스툴 (x: 가운데, wz: 벽 위치)
+function wallBar(x, wz){   // 입구 벽 1인석 5자리: 원목 선반 테이블 + 나무 스툴 (x: 가운데, wz: 벽 위치)
   var W = 0xb98250, z = wz - .55, i;
-  bx(7.4, .14, 1.1, W, x, 1.45, z);
-  [-3.63, 3.63].forEach(function(a){ bx(.14, 1.4, 1.1, W, x + a, .7, z); });
-  rectCols.push({x0: x - 3.7, x1: x + 3.7, z0: wz - 1.1, z1: wz});
-  for (i = 0; i < 3; i++) addChair(x - 2.3 + i * 2.3, wz - 1.85, 0, true);
-  [-3.1, 3.1].forEach(function(a){ cyl(.22, .16, .35, 0xc4704a, x + a, 1.7, z); sph(.34, 0x3f7a4a, x + a, 2.1, z); });   // 화분
+  bx(12, .14, 1.1, W, x, 1.45, z);
+  [-5.93, 5.93].forEach(function(a){ bx(.14, 1.4, 1.1, W, x + a, .7, z); });
+  rectCols.push({x0: x - 6, x1: x + 6, z0: wz - 1.1, z1: wz});
+  for (i = 0; i < 5; i++) addChair(x - 4.6 + i * 2.3, wz - 1.85, 0, true);
+  [-5.4, 5.4].forEach(function(a){ cyl(.22, .16, .35, 0xc4704a, x + a, 1.7, z); sph(.34, 0x3f7a4a, x + a, 2.1, z); });   // 화분
 }
 function cafeTable(tx, tz, n, base){
   var up = .5;   // 책상 높이를 올린 만큼
@@ -1019,7 +1019,18 @@ function buildCafe(){
     bx(3.4, 3.0, .12, 0xfdf6ec, 0, 0, -.06, g); put(new THREE.PlaneGeometry(3, 2.6), paneMat, 0, 0, .01, g);
     bx(3, .08, .08, 0xfdf6ec, 0, 0, .04, g); bx(.08, 2.6, .08, 0xfdf6ec, 0, 0, .04, g); world.add(g);
   }
-  for (i = -2; i <= 2; i++){ if (i < 0) win(-HX + .02, i * 6.5, Math.PI / 2); win(HX - .02, i * 6.5, -Math.PI / 2); }
+  // 좌우 벽 포스터 (창문 대신, 한쪽에 2장씩). 3.png 아래쪽 흰 여백은 잘라서 보여요
+  var posterTex = new THREE.TextureLoader().load('3.png', undefined, undefined, function(){ console.warn('포스터 그림(3.png)을 불러오지 못했어요'); });
+  var PV = 1432 / 1587;   // 그림에서 실제로 쓰는 세로 비율
+  posterTex.repeat.set(1, PV); posterTex.offset.set(0, 1 - PV);
+  posterTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  var posterMat = new THREE.MeshBasicMaterial({map: posterTex});
+  [-1, 1].forEach(function(side){
+    [-9.5, 4].forEach(function(z){
+      bx(.06, 4.6, 3.65, 0x6b4528, side * (HX - .03), 3.8, z);   // 나무 액자
+      put(new THREE.PlaneGeometry(3.45, 4.4), posterMat, side * (HX - .08), 3.8, z).rotation.y = -side * Math.PI / 2;
+    });
+  });
   [-15, -10, -5, 5, 10, 15].forEach(function(x){ win(x, HZ - .02, Math.PI); });
   // 문 + 리스
   bx(2.8, 3.7, .16, 0x5a3a22, 0, 1.85, HZ - .08); bx(2.3, 3.3, .1, 0x8a5a3a, 0, 1.65, HZ - .17); bx(1.1, 1.3, .06, 0xcfe8ff, 0, 2.3, HZ - .24);
@@ -1046,7 +1057,7 @@ function buildCafe(){
   put(new THREE.CircleGeometry(9, 56), cm(0x8a2f2f), 0, .02, 0).rotation.x = -Math.PI / 2;
   put(new THREE.CircleGeometry(7.7, 56), cm(0xf0e2c8), 0, .04, 0).rotation.x = -Math.PI / 2;
   put(new THREE.CircleGeometry(6.9, 56), cm(0x8a2f2f), 0, .06, 0).rotation.x = -Math.PI / 2;
-  // 의자(앉을 수 있어요): 총 66개 (서버 NCH=128 이하여야 해요)
+  // 의자(앉을 수 있어요): 총 70개 (서버 NCH=128 이하여야 해요)
   chairGroup = new THREE.Group(); chairGroup.userData.keep = true; world.add(chairGroup);
   var tables = [];
   [-5, 5].forEach(function(x){ [-7, 0, 7].forEach(function(z){ tables.push([x, z]); }); });
@@ -1057,7 +1068,7 @@ function buildCafe(){
   tables.forEach(function(t, k){ cafeTable(t[0], t[1], 3, .6 + (k % 4) * .35); });
   groups.forEach(function(g){ groupTable(g[0], g[1]); });
   sofas.forEach(function(f){ sofaZone(f[0], f[1]); });
-  wallBar(-7, HZ); wallBar(7, HZ);   // 입구 문 양옆 1인석 3 + 3 (전체 66자리)
+  wallBar(-9.3, HZ); wallBar(9.3, HZ);   // 입구 문 양옆 1인석 5 + 5 (전체 70자리)
   // 조명
   var shade = new THREE.MeshLambertMaterial({color: 0xd9a14a, side: THREE.DoubleSide});
   function pend(x, z, y){ cyl(.02, .02, WH - y, 0x222222, x, (WH + y) / 2, z); put(new THREE.CylinderGeometry(.2, .7, .5, 14, 1, true), shade, x, y, z); sph(.17, 0xfff0b0, x, y - .1, z, undefined, true); }
@@ -1067,7 +1078,10 @@ function buildCafe(){
   [-7.5, -1.5, 4.5].forEach(function(x){ pend(CX + x, CZ, 4.6); });
   // 좌우 벽 쪽에 tree_web.glb 트리 (왼쪽 3, 오른쪽 3) (로비 트리 키 6칸의 50% = 3칸)
   var CAFE_TREE_SPOTS = [[-17.8, -15], [-17.8, -3.8], [-17.8, 14], [17.8, -15], [17.8, -4], [17.8, 14]];
-  try { loadGlb({file: 'tree_web.glb', spots: CAFE_TREE_SPOTS, h: 3, env: true}); } catch(e){ console.error('카페 트리 모델 실패', e); }
+  try { loadGlb({file: 'tree_web.glb', spots: CAFE_TREE_SPOTS, h: 3, env: true, onLoad: function(g, info){   // 모델 폭을 재서 좌우 벽에 딱 붙여요
+    var side = g.position.x < 0 ? -1 : 1, nx = side * (HX - .12 - info.size.x * info.s / 2), dx = nx - g.position.x;
+    g.position.x = nx; g.updateMatrixWorld(true); rectCols[rectCols.length - 1].cx += dx;   // 막히는 자리도 같이 옮겨요
+  }}); } catch(e){ console.error('카페 트리 모델 실패', e); }
   var LC = [0xff4a4a, 0xffd84a, 0x6fd0ff, 0x7aff9a];
   // 천장 전구 줄
   var pts = [], nb = Math.floor((HX * 2 - .8) / .8), ns = Math.floor((HZ * 2 - 1.2) / .8);

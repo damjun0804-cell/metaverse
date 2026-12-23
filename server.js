@@ -176,6 +176,7 @@ const pub = (p) => ({ id: p.id, i: p.i, x: p.x, z: p.z, y: p.y, r: p.r, n: p.n, 
 
 // ---- 네컷 부스 (로비): 화면의 BOOTH 위치와 같아야 해요 ----
 const BOOTH = { x: 48, z: -4 }, BOOTH_MAX = 20;
+const BOOTH_REMOVER = "스비컴"; // 벽의 사진을 내릴 수 있는 닉네임
 let boothPhotos = []; // 최신 사진 경로가 앞
 const inBooth = (p) => Math.abs(p.x - BOOTH.x) < 4 && Math.abs(p.z - BOOTH.z) < 7;
 async function loadBooth() {
@@ -405,6 +406,19 @@ class GameRoom extends Room {
       if (!db) return;
       try { const r = await db.from("booth_photos").insert({ path: m.path }); if (r.error) throw r.error; }
       catch (e) { console.error("네컷 사진 저장 실패:", e.message || e); }
+    });
+
+    // 네컷 사진 내리기: 닉네임이 '스비컴'인 사람만. 벽 목록에서만 빼고 저장소의 사진 파일은 남겨요
+    this.onMessage("boothdel", async (client, m) => {
+      const p = this.players.get(client.sessionId);
+      if (!p || !p.ready || this.roomName !== "plaza" || p.n !== BOOTH_REMOVER || !m || typeof m.path !== "string") return;
+      if (!boothPhotos.includes(m.path)) return;
+      if (db) {
+        try { const r = await db.from("booth_photos").delete().eq("path", m.path); if (r.error) throw r.error; }
+        catch (e) { console.error("네컷 사진 내리기 실패:", e.message || e); client.send("boothno", "사진을 내리지 못했어요. 잠시 후 다시 해 주세요"); return; }
+      }
+      boothPhotos = boothPhotos.filter((x) => x !== m.path);
+      this.broadcast("boothdel", m.path);
     });
 
     // 카페 의자·만연 마을 벤치: 앉기 / 일어나기 (한 자리에는 한 명만)

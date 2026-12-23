@@ -133,6 +133,10 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 #tm .pcard .pa{white-space:nowrap}
 #tm .pcard::after{content:"▾";opacity:.6}
 #tm .pcard.sel::after{content:"▴"}
+#tm .swatch{width:36px;height:36px;border-radius:50%;border:2px solid rgba(255,255,255,.7);padding:0;cursor:pointer}
+#tm .swatch.on{outline:3px solid #ffe6a8;outline-offset:2px}
+#tm .pal{gap:12px}
+#tm .pgrid .paperbig{cursor:pointer}
 #intro{position:fixed;inset:0;z-index:60;background:#f4f3ef;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:12px;touch-action:pan-y pinch-zoom}
 #introImg{width:min(100%,calc((100vh - 100px) * 16 / 9));aspect-ratio:16/9;object-fit:contain;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.18);cursor:pointer;user-select:none}
 #introNav{display:flex;align-items:center;gap:16px;color:#333}
@@ -2657,11 +2661,14 @@ function renderTree(){
     c.appendChild(h('div', 'pt', preview(p.body))); c.appendChild(h('div', 'pa', (p.photo_path ? '📷 ' : '') + '- ' + p.author_name + (likeList(p.id).length ? '  ♥ ' + likeList(p.id).length : '')));
     c.setAttribute('aria-expanded', tp.sel === p.id);
     c.addEventListener('click', function(){ tp.sel = tp.sel === p.id ? null : p.id; renderTree(); });
-    grid.appendChild(c);
-    if (tp.sel === p.id){   // 누른 쪽지는 바로 아래에 펼쳐요
-      grid.appendChild(detailCard(p));
-      setTimeout(function(){ if (c.isConnected) c.scrollIntoView({block: 'start'}); }, 0);
-    }
+    if (tp.sel !== p.id){ grid.appendChild(c); return; }
+    var open = detailCard(p);   // 접힌 줄 자리에 펼친 쪽지를 대신 놓아요
+    open.addEventListener('click', function(e){
+      if (e.target.closest('button,a,img,input,.likers')) return;
+      tp.sel = null; renderTree();
+    });
+    grid.appendChild(open);
+    setTimeout(function(){ if (open.isConnected) open.scrollIntoView({block: 'nearest'}); }, 0);
   });
   body.appendChild(grid);
 }
@@ -2670,7 +2677,8 @@ function renderCompose(body){
   body.appendChild(h('div', 'hint', '종이를 고르고 글을 적으면, 트리 위 아무 곳에 쪽지로 달려요 🎄'));
   var pal = h('div', 'pal');
   PAPERS.forEach(function(s, i){
-    var b = h('button', 'opt' + (tp.pick === i ? ' on' : ''), s.n); b.style.borderLeft = '12px solid ' + s.bg;
+    var b = h('button', 'swatch' + (tp.pick === i ? ' on' : '')); b.style.background = s.bg;
+    b.title = s.n; b.setAttribute('aria-label', s.n); b.setAttribute('aria-pressed', tp.pick === i);
     b.addEventListener('click', function(){ tp.pick = i; renderTree(); });
     pal.appendChild(b);
   });

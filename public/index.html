@@ -2344,8 +2344,8 @@ function hangSpec(p, n){
   var x = p.x, y = p.y, s2 = (x * 1000.37 + y * 77.7) % 1, s3 = (x * 7919.13 + y * 104.3) % 1, s4 = (x * 313.7 + y * 5791.1) % 1;
   var slot = hangSlot(n), R = slot.R, sc = slot.sc, phi = slot.phi, dx = Math.cos(phi), dz = Math.sin(phi);
   var yA = slot.y - (n % 2) * .55 - s4 * .35, hw = .72 * sc, hh = .9 * sc, ls = (.14 + s4 * .14) * sc;    // 반 폭, 반 높이, 줄 길이
-  var surf = leafR(yA, phi, R), rTop = surf + .2;
-  var rBot = Math.max(rTop + .2, leafR(yA - ls - 2 * hh, phi, R) + .3);   // 아랫부분은 살짝 바깥으로
+  var surf = leafR(yA, phi, R), low = leafR(yA - ls - 2 * hh, phi, R);
+  var rTop = Math.min(Math.max(surf + .2, low - .05), surf + 1), rBot = rTop + .22;   // 거의 세로로 세워서 옆에서 보이게
   var A = [dx * (surf - .15), yA, dz * (surf - .15)];                    // 걸린 자리 (가지 속)
   var yaw = (s3 - .5) * .7, cy = Math.cos(yaw), sy = Math.sin(yaw);
   var nx = dx * cy - dz * sy, nz = dx * sy + dz * cy;

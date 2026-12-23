@@ -2300,10 +2300,10 @@ function hangSpec(p){
   TR.forEach(function(r){ wsum += r; });
   t = y * wsum; while (k0 < 3 && t > TR[k0]){ t -= TR[k0]; k0++; }
   var R = TR[k0], sc = TS[k0], phi = x * Math.PI * 2, dx = Math.cos(phi), dz = Math.sin(phi);
-  var yA = TB[k0] - s4 * .5, hw = .48 * sc, hh = .6 * sc, ls = (.14 + s4 * .14) * sc;    // 반 폭, 반 높이, 줄 길이
-  var surf = leafR(yA, phi, R), rTop = surf - .05;
-  var rBot = Math.max(rTop + .2, leafR(yA - ls - 2 * hh, phi, R) + .05);   // 아랫부분은 살짝 바깥으로
-  var A = [dx * (surf - .35), yA, dz * (surf - .35)];                    // 걸린 자리 (가지 속)
+  var yA = TB[k0] - s4 * .5, hw = .72 * sc, hh = .9 * sc, ls = (.14 + s4 * .14) * sc;    // 반 폭, 반 높이, 줄 길이
+  var surf = leafR(yA, phi, R), rTop = surf + .2;
+  var rBot = Math.max(rTop + .2, leafR(yA - ls - 2 * hh, phi, R) + .3);   // 아랫부분은 살짝 바깥으로
+  var A = [dx * (surf - .15), yA, dz * (surf - .15)];                    // 걸린 자리 (가지 속)
   var yaw = (s3 - .5) * .35, cy = Math.cos(yaw), sy = Math.sin(yaw);
   var nx = dx * cy - dz * sy, nz = dx * sy + dz * cy;
   var rt = [nz, 0, -nx], sw = (s2 - .5) * .36;                          // 좌우로 삐뚤게

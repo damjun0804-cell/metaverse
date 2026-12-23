@@ -397,17 +397,19 @@ function buildRoom(id){
   mergeWorld();
 }
 
-// 로비 바닥 (public 폴더의 circle_floor.glb): 크기 조절 없이 파일 원본 크기 그대로, 큰 트리 중심에 놓아요
-var FLOOR_FILE = 'circle_floor.glb?v=2';   // 파일을 또 바꾸면 숫자를 올려 주세요 (안 올리면 예전 파일이 최대 7일 동안 보일 수 있어요)
+// 로비 트리와 바닥 (public 폴더의 glb). 두 파일은 같은 배율로 키워서 원본 비율을 지켜요
+var TREE_FILE = 'christmas_tree.glb', FLOOR_FILE = 'circle_floor1.glb';
+var TREE_S = 3.2;                 // 배율: 트리 키 약 17칸, 바닥 지름 약 16.6칸. 크기를 바꾸려면 이 숫자만 고치세요
+var treeMixer = null;             // 트리 파일에 든 전구 반짝임 애니메이션
 function buildCircleFloor(){
   loadGlb({file: FLOOR_FILE, x: TREE_POS.x, z: TREE_POS.z, h: 1, solid: false, bulbs: false, onLoad: function(g){
-    g.scale.set(1, 1, 1);   // 원본 크기 (1단위 = 1칸)
+    g.scale.setScalar(TREE_S);
   }});
 }
 
 // ---------- 1. 로비 ----------
 function buildPlaza(leafM){
-  buildGiantTree(leafM);
+  buildGiantTree();
   buildBooth();
   buildCircleFloor();
   for (var i = 0; i < 30; i++){ var a = i / 30 * Math.PI * 2 + .15; lamp(Math.cos(a) * 75, Math.sin(a) * 75); }
@@ -548,7 +550,7 @@ function glbFetch(cfg, cb){   // 이미 불러와 둔 게 있으면 바로, 없�
     var box = cfg.precise ? preciseBox(obj) : new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
     if (!(size.y > 0)){ console.error(cfg.file + ' 높이가 0이라 건너뛰어요'); delete glbCache[key]; var w0 = e.waiters; e.waiters = []; w0.forEach(function(f){ f(null); }); return; }
     console.info('[GLB] 로드됨:', cfg.file, '원본 크기', size.x.toFixed(2), size.y.toFixed(2), size.z.toFixed(2));
-    e.scene = obj; e.size = size; e.ctr = ctr; e.minY = box.min.y; e.ready = true;
+    e.scene = obj; e.anims = gltf.animations || []; e.size = size; e.ctr = ctr; e.minY = box.min.y; e.ready = true;
     var w = e.waiters; e.waiters = []; w.forEach(function(f){ f(e); });
   }, undefined, function(err){ delete glbCache[key]; console.error('[GLB] ' + cfg.file + ' 로드 실패 (파일 경로/이름, 압축 방식을 확인하세요)', err); var w1 = e.waiters; e.waiters = []; w1.forEach(function(f){ f(null); }); });
 }
@@ -603,7 +605,7 @@ function loadGlb(cfg){
         var lx0 = (b.min.x + b.max.x) / 2 - g.position.x, lz0 = (b.min.z + b.max.z) / 2 - g.position.z, c0 = Math.cos(rot0), s0 = Math.sin(rot0);
         rectCols.push({rot: rot0, cx: g.position.x + lx0 * c0 + lz0 * s0, cz: g.position.z - lx0 * s0 + lz0 * c0, hx: (b.max.x - b.min.x) / 2, hz: (b.max.z - b.min.z) / 2, m: SOLID_MARGIN});
       }
-      if (cfg.onLoad) cfg.onLoad(g, {size: size, s: cfg.h / size.y, si: si, ctr: ctr, minY: minY});   // 불러온 뒤 하고 싶은 일 (집 정보 저장 등)
+      if (cfg.onLoad) cfg.onLoad(g, {size: size, s: cfg.h / size.y, si: si, ctr: ctr, minY: minY, anims: e.anims || []});   // 불러온 뒤 하고 싶은 일 (집 정보 저장 등)
     });
   });
 }
@@ -1967,7 +1969,7 @@ var SB_URL = 'https://kczfdmfazhuuxrtceyxg.supabase.co';
 var SB_KEY = 'sb_publishable_K4W0EhqWiuhJSD638m-oHQ_iIRwx1jW'; // 공개용 키 (웹페이지에 넣어도 안전)
 var TREE_ROOM = 'plaza';              // 큰 트리가 서 있는 방 (바꾸려면 방 id로: plaza/post/hill/cafe/secret)
 var BOOTH = {x: 48, z: -4}, PHOTO_WALL = {x: 48, z: 14};
-var TREE_POS = {x: 0, z: -12}, TREE_R = 10.6, MAX_POSTS = 20;
+var TREE_POS = {x: 0, z: -12}, TREE_R = 8.5, MAX_POSTS = 20;
 var sb = null, uid = null, isAdmin = false, cloudP = null, lastSend = 0, posts = [], pollOn = false, lastN = 0;
 var PAPERS = [
   {n: '노랑 메모지',     bg: '#fff3a6', fg: '#3a2a1a'},
@@ -1978,7 +1980,7 @@ var PAPERS = [
   {n: '크리스마스 카드', bg: '#c9353a', fg: '#ffffff'}
 ];
 var giant = null, papers = [], giftCols = [];
-var TB = [2.6, 5.2, 7.6, 9.6], TR = [10, 8, 6, 4], TH = [2.2, 2.2, 2.4, 3.4], TS = [1, .85, .7, .38];   // 트리 4단: 바닥 높이 / 폭(반지름) / 단 높이 / 쪽지 크기
+var TB = [4.4, 7.4, 10.4, 13], TR = [5.9, 4.7, 3.7, 2.8], TS = [1, .85, .7, .5];   // 쪽지 4단: 매다는 높이 / 트리 겉면 반지름 / 쪽지 크기 (TREE_S 3.2 기준)
 var CELL_W = 128, CELL_H = 160, ATL_W = 2048, ATL_H = 1024, COLS = 16, PER = 96;   // 종이 한 장 크기 / 한 장짜리 그림판에 96장
 
 function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
@@ -1987,24 +1989,16 @@ function h(tag, cls, text){ var e = document.createElement(tag); if (cls) e.clas
 function fmt(d){ return new Date(d).toLocaleString('ko-KR', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'}); }
 
 // ---- 3D 큰 트리 ----
-function buildGiantTree(leafM){
+function buildGiantTree(){
   var g = new THREE.Group(); g.position.set(TREE_POS.x, 0, TREE_POS.z);
-  var trunk = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, 3.4, 12), trunkM); trunk.position.y = 1.7; g.add(trunk);
-  var core = new THREE.Mesh(new THREE.ConeGeometry(3.4, 10.8, 16), mat(0x1d6a42)); core.position.y = 2.6 + 5.4; g.add(core);   // 가운데 기둥 (단 사이 빈틈을 채워요)
-  TB.forEach(function(b, k){
-    var c = new THREE.Mesh(new THREE.ConeGeometry(TR[k], TH[k], 28), leafM); c.position.y = b + TH[k] / 2; g.add(c);
-  });
-  var star = new THREE.Mesh(new THREE.OctahedronGeometry(.8), new THREE.MeshBasicMaterial({color: 0xffd84a})); star.position.y = 14; g.add(star);
-  // 단 가장자리마다 반짝이는 구슬 줄(가랜드)
-  var total = 0; TR.forEach(function(r){ total += Math.round(r * 4.4); });
-  var gl = new THREE.InstancedMesh(new THREE.SphereGeometry(.16, 6, 5), new THREE.MeshBasicMaterial({color: 0xffffff}), total);
-  var m = new THREE.Matrix4(), col = new THREE.Color(), n = 0, GC = [0xff4a4a, 0xffd84a, 0xffffff, 0x6fd0ff];
-  TB.forEach(function(b, k){
-    var cnt = Math.round(TR[k] * 4.4), r = TR[k] - .03;
-    for (var i = 0; i < cnt; i++){ var a = i / cnt * Math.PI * 2; m.setPosition(Math.cos(a) * r, b + .1, Math.sin(a) * r); gl.setMatrixAt(n, m); col.setHex(GC[i % 4]); gl.setColorAt(n, col); n++; }
-  });
-  gl.frustumCulled = false; g.add(gl);
-  g.userData.keep = true; world.add(g); giant = g;
+  g.userData.keep = true; world.add(g); giant = g; treeMixer = null;
+  loadGlb({file: TREE_FILE, x: TREE_POS.x, z: TREE_POS.z, h: 1, solid: false, bulbs: false, onLoad: function(m, info){
+    world.remove(m); m.position.set(0, .12 * TREE_S, 0); m.scale.setScalar(TREE_S); g.add(m);   // 바닥 윗면 높이만큼 올려 놓아요
+    if (info.anims.length){
+      treeMixer = new THREE.AnimationMixer(m.children[0]);
+      info.anims.forEach(function(c){ treeMixer.clipAction(c).play(); });
+    }
+  }});
   buildGifts(); update3DOrn();
 }
 
@@ -2028,7 +2022,6 @@ function buildGifts(){
     if (stack) giftBox(x + .1, s * .8, z - .05, s * .55, RIB[c] === 0xffffff ? 0xd8343a : RIB[c], BODY[c], rnd() * 3);
     if (solid) giftCols.push({x: x, z: z, r: s * .75 + .35});
   }
-  for (var i = 0; i < 16; i++) put(i / 16 * Math.PI * 2 + rnd() * .2, 6.2 + rnd() * 3.2, 1.1 + rnd() * .8, i, i % 5 === 0, false);          // 트리 밑 (가지 아래 틈으로 보여요)
   for (var j = 0; j < 8; j++) put((35 + j * 14) * Math.PI / 180 + rnd() * .1, 12.2 + rnd() * 3.4, 1.2 + rnd() * .9, j + 3, j % 3 === 0, true);   // 앞쪽 바깥
 }
 
@@ -2083,8 +2076,8 @@ function hangSpec(p){
   TR.forEach(function(r){ wsum += r; });
   t = y * wsum; while (k0 < 3 && t > TR[k0]){ t -= TR[k0]; k0++; }
   var R = TR[k0], sc = TS[k0], phi = x * Math.PI * 2, dx = Math.cos(phi), dz = Math.sin(phi);
-  var rho = R - .12 - s2 * (k0 === 3 ? .6 : .9);
-  var A = [dx * rho, TB[k0] - .03, dz * rho];                    // 줄을 묶는 자리
+  var rho = R - s2 * .15;                          // 잎에 묻히지 않게 겉면 가까이
+  var A = [dx * rho, TB[k0] - s4 * .5, dz * rho];                    // 줄을 묶는 자리
   var yaw = (s3 - .5) * .7, cy = Math.cos(yaw), sy = Math.sin(yaw);
   var nx = dx * cy - dz * sy, nz = dx * sy + dz * cy;            // 바깥을 보는 방향 (조금씩 다르게)
   var rt = [nz, 0, -nx], sw = (s2 - .5) * .3, d = [nx * Math.sin(sw), -Math.cos(sw), nz * Math.sin(sw)];   // 오른쪽 / 매달린 방향(살짝 흔들림)
@@ -3289,6 +3282,7 @@ function loop(){
   var p = sg.attributes.position.array;
   for (var i=0;i<N;i++){ p[i*3+1] -= dt*1.6; if (p[i*3+1]<0) p[i*3+1]=20; }
   sg.attributes.position.needsUpdate = true; snow.position.set(tx,0,tz);
+  if (treeMixer && curId === TREE_ROOM) treeMixer.update(dt);
   if (boothRun) boothRender(); else renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }

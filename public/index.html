@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:,">
 <title>만연트리</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Brush+Script&display=swap">
 <style>
 :root{--bg:#cfe3f5;--panel:rgba(255,255,255,.94);--fg:#1d2a3a;--joy:rgba(24,58,112,.34);--knob:#d8343a;--accent:#d8343a;color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0e1a2c;--panel:rgba(20,28,44,.94);--fg:#e8eef8;--joy:rgba(24,58,112,.34);--knob:#d8343a}}
@@ -2888,7 +2889,7 @@ function buildCameraProp(){   // 부스 앞 삼각대 카메라 (사진에는 �
 }
 function openColorPicker(){   // 촬영 전에 벽·바닥 색을 고르고 미리 봐요
   var ov = boothPicker = boothOverlay(), view = document.createElement('canvas'), go = h('button', 'pill', '📸 이 색으로 촬영 시작');
-  view.width = 560; view.height = 420; view.style.cssText = 'display:block;margin:12px auto;width:min(420px,100%);border-radius:12px';
+  view.width = 560; view.height = 380; view.style.cssText = 'display:block;margin:8px auto;width:min(240px,70%);height:auto;border-radius:10px';   // 작은 미리보기 (height:auto가 없으면 게임 화면 스타일 때문에 길게 늘어나요)
   function redraw(){ drawPreview(view, boothColor, boothFloorColor); }
   function colorRow(title, colors, value, save){
     var box = h('div', '', ''), pick = document.createElement('input'), code = document.createElement('input');
@@ -2930,11 +2931,15 @@ function drawBackdrop(cv, color){   // 고른 색 칸과 흰 칸이 번갈아 �
   var x = cv.getContext('2d'), COLS = 7, ROWS = 6, W = cv.width / COLS, H = cv.height / ROWS;
   var n = parseInt(color.slice(1), 16), light = (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 > 165;   // 밝은 색이면 문양을 진하게
   var onColor = light ? '#222228' : '#ffffff', onWhite = light ? '#222228' : color;
-  var a = boothLogo.complete && boothLogo.width ? tintedLogo(onColor) : null, b = a ? tintedLogo(onWhite) : null;
+  var a = boothLogo.complete && boothLogo.width ? tintedLogo(onColor) : null;
   for (var r = 0; r < ROWS; r++) for (var i = 0; i < COLS; i++){
     var white = (r + i) % 2 === 1;
     x.fillStyle = white ? '#ffffff' : color; x.fillRect(i * W, r * H, W + 1, H + 1);
-    if (a){ var lw = W * .84, lh = lw * boothLogo.height / boothLogo.width; x.drawImage(white ? b : a, i * W + (W - lw) / 2, r * H + (H - lh) / 2, lw, lh); }
+    if (white){   // 흰 칸: 필기체 '만연'
+      x.fillStyle = onWhite; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.font = Math.round(H * .78) + 'px "Nanum Brush Script", cursive';
+      x.fillText('만연', i * W + W / 2, r * H + H / 2);
+    } else if (a){ var lw = W * .84, lh = lw * boothLogo.height / boothLogo.width; x.drawImage(a, i * W + (W - lw) / 2, r * H + (H - lh) / 2, lw, lh); }   // 색 칸: 문양
   }
 }
 function paintBooth(color, floor){   // 부스에 벽 색과 바닥 색을 입혀요
@@ -2947,6 +2952,11 @@ function drawPreview(cv, color, floor){   // 촬영 전 미리보기: 위는 벽
   var x = cv.getContext('2d'), W = cv.width, H = cv.height, wall = document.createElement('canvas');
   wall.width = W; wall.height = Math.round(W * 4 / 7); drawBackdrop(wall, color);
   x.fillStyle = floor; x.fillRect(0, 0, W, H); x.drawImage(wall, 0, 0);
+}
+function loadBoothFont(){   // 글씨체는 늦게 도착할 수 있어서, 다 받으면 다시 그려요
+  if (!document.fonts) return;
+  document.fonts.load('100px "Nanum Brush Script"', '만연').then(function(){ paintBooth(boothPaint, boothFloorPaint); if (boothRedraw) boothRedraw(); })
+    .catch(function(e){ console.warn('필기체 글꼴을 불러오지 못했어요', e); });
 }
 function buildBooth(){   // 입구가 트리 쪽(-x)을 향해요
   var x = BOOTH.x, z = BOOTH.z, g = new THREE.Group();
@@ -2961,6 +2971,7 @@ function buildBooth(){   // 입구가 트리 쪽(-x)을 향해요
   boothWallTex = new THREE.CanvasTexture(boothWallCv); boothWallTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   put(new THREE.PlaneGeometry(14, 8), new THREE.MeshBasicMaterial({map: boothWallTex, fog: false}), 0, 4, -3.98, g);
   paintBooth(BOOTH_BASE, BOOTH_CARPET);
+  loadBoothFont();
   rectCols.push({x0: x + 4, x1: x + 4.4, z0: z - 7.3, z1: z + 7.3});
   rectCols.push({x0: PHOTO_WALL.x - .2, x1: PHOTO_WALL.x + .2, z0: PHOTO_WALL.z - 9.6, z1: PHOTO_WALL.z + 9.6});
   boothWall = new THREE.Group(); boothWall.userData.keep = true; world.add(boothWall); boothMesh = {};

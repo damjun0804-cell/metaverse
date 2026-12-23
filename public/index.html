@@ -401,9 +401,10 @@ function buildRoom(id){
 var TREE_FILE = 'christmas_tree.glb', FLOOR_FILE = 'circle_floor1.glb';
 var TREE_S = 4.8;                 // 배율: 트리 키 약 25칸, 바닥 지름 약 25칸. 크기를 바꾸려면 이 숫자만 고치세요 (쪽지 자리·충돌 범위도 따라가요)
 var treeMixer = null;             // 트리 파일에 든 전구 반짝임 애니메이션
+var circleFloor = null, boothApron = null;   // 돌바닥, 촬영할 때만 보이는 부스 앞 연장 바닥
 function buildCircleFloor(){
   loadGlb({file: FLOOR_FILE, x: TREE_POS.x, z: TREE_POS.z, h: 1, solid: false, bulbs: false, onLoad: function(g){
-    g.scale.setScalar(TREE_S);
+    g.scale.setScalar(TREE_S); circleFloor = g;
   }});
 }
 
@@ -2922,6 +2923,9 @@ function buildBooth(){   // 입구가 트리 쪽(-x)을 향해요
   boothWallCv = document.createElement('canvas'); boothWallCv.width = 1792; boothWallCv.height = 1024;
   boothWallTex = new THREE.CanvasTexture(boothWallCv); boothWallTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   put(new THREE.PlaneGeometry(14, 8), new THREE.MeshBasicMaterial({map: boothWallTex, fog: false}), 0, 4, -3.98, g);
+  // 촬영할 때만 보이는 연장 바닥: 부스 앞쪽(카메라 쪽)까지 부스 바닥색으로 덮어요
+  boothApron = new THREE.Group(); boothApron.userData.keep = true; boothApron.visible = false; world.add(boothApron);
+  put(new THREE.BoxGeometry(4, BOOTH_H, 14), boothFloorMat, x - 6, BOOTH_H / 2, z, boothApron);
   paintBooth(BOOTH_BASE, BOOTH_CARPET);
   loadBoothFont();
   rectCols.push({x0: x + 4, x1: x + 4.4, z0: z - 7.3, z1: z + 7.3});
@@ -3000,8 +3004,12 @@ function boothPose(){   // 원래대로 돌리는 함수를 돌려줘요
   });
   snow.visible = false;
   var prop = boothProp; prop.visible = false;
-  return function(){ undo.forEach(function(f){ f(); }); snow.visible = snowOn; prop.visible = true; };
+  var stone = circleFloor, stoneOn = stone && stone.visible;   // 촬영 화면에서는 돌바닥을 숨기고 연장 바닥을 켜요
+  if (stone) stone.visible = false;
+  boothApron.visible = true;
+  return function(){ undo.forEach(function(f){ f(); }); snow.visible = snowOn; prop.visible = true; if (stone) stone.visible = stoneOn; boothApron.visible = false; };
 }
+var BOOTH_FRONT = 3.2, BOOTH_SIDE = 5.2;   // 촬영 중 이동 한계: 부스 가운데에서 앞으로 / 좌우로 (칸). 작을수록 더 일찍 막혀요
 var boothZoom = 1.1;   // 찍는 사람이 마지막에 고른 줌
 function boothFov(z){ return 2 * Math.atan(Math.tan(6.8 * Math.PI / 180) / z) * 180 / Math.PI; }
 function boothPlace(cam){   // 배경에 맞춰 고정한 정면 카메라. 멀리서 당겨 찍어 앞뒤 사람 크기 차이를 줄여요
@@ -3214,6 +3222,10 @@ function loop(){
     walk += dt*10*len; bobY = Math.abs(Math.sin(walk))*.07;
   } else bobY *= .85;
   if (inHouse >= 0 && houseM) houseStep(dt, hpx, hpz); else houseLift = 0;
+  if (boothRun && curId === 'plaza'){   // 촬영 중에는 카메라에 담기는 범위 밖으로 못 나가요 (앞, 좌우)
+    player.position.x = Math.max(BOOTH.x - BOOTH_FRONT, player.position.x);
+    player.position.z = Math.max(BOOTH.z - BOOTH_SIDE, Math.min(BOOTH.z + BOOTH_SIDE, player.position.z));
+  }
   if (!seat) player.position.y = bobY + houseLift + boothLift(player.position);   // 2층에 있으면 그만큼 위에 서요
   if (canMove && !seat){   // 점프: 스페이스바 (모바일은 점프 버튼)
     if (keys.Space && moving && jy === 0 && jv === 0) jv = 9;

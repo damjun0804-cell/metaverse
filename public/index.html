@@ -3049,17 +3049,42 @@ function bookOverlayRender(){
   renderer.autoClear = false; renderer.clearDepth(); renderer.render(bk.over, camera); renderer.autoClear = true;
 }
 
-// ---- 레드카펫 길: 책자 → 트리 앞 → 네컷 부스 ----
+// ---- 눈 치운 흙길: 책자 → 트리 앞 → 네컷 부스 ----
 var PATH_POINTS = [[0, 18], [0, 3], [44, -4]], PATH_W = 3;   // 꺾이는 점 [x, z]와 길 폭 (칸)
+function pathDist(x, z){   // 길 가운데 선까지의 거리
+  var best = 1e9;
+  for (var i = 0; i < PATH_POINTS.length - 1; i++){
+    var a = PATH_POINTS[i], b = PATH_POINTS[i + 1], dx = b[0] - a[0], dz = b[1] - a[1];
+    var t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)));
+    best = Math.min(best, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t));
+  }
+  return best;
+}
 function buildPath(){
-  [[PATH_W + .5, .03, 0xd9a93a], [PATH_W, .06, 0xb3202a]].forEach(function(layer){   // 금색 테두리 위에 붉은 카펫
+  var rnd = seeded(1224), half = PATH_W / 2;
+  [[PATH_W + .5, .03, 0xa89a8c], [PATH_W, .06, 0x6f5039]].forEach(function(layer){   // 녹은 눈이 섞인 가장자리 위에 흙
     var w = layer[0], hgt = layer[1], m = cm(layer[2]);
     for (var i = 0; i < PATH_POINTS.length - 1; i++){
       var a = PATH_POINTS[i], b = PATH_POINTS[i + 1], dx = b[0] - a[0], dz = b[1] - a[1];
       put(new THREE.BoxGeometry(w, hgt, Math.hypot(dx, dz)), m, a[0] + dx / 2, hgt / 2, a[1] + dz / 2).rotation.y = Math.atan2(dx, dz);
     }
-    PATH_POINTS.slice(1, -1).forEach(function(c){ put(new THREE.CylinderGeometry(w / 2, w / 2, hgt, 24), m, c[0], hgt / 2, c[1]); });   // 꺾이는 곳은 둥글게
+    PATH_POINTS.slice(1, -1).forEach(function(c){ put(new THREE.CylinderGeometry(w / 2, w / 2, hgt, 24), m, c[0], hgt / 2, c[1]); });
   });
+  for (var i = 0; i < PATH_POINTS.length - 1; i++){
+    var a = PATH_POINTS[i], b = PATH_POINTS[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
+    function at(t, side){ return [a[0] + ux * t - uz * side, a[1] + uz * t + ux * side]; }
+    for (var t = 0; t < len; t += .55){
+      // 흙 얼룩 · 덜 치워진 눈 자국 · 자갈
+      var p = at(t, (rnd() - .5) * (PATH_W - .8)), r = rnd(), col = r < .45 ? 0x5a3f2c : r < .8 ? 0x82624a : r < .9 ? 0xe6eef8 : 0x8f8a84;
+      var spot = put(new THREE.CylinderGeometry(.14 + rnd() * .26, .2 + rnd() * .26, .012, 7), cm(col), p[0], .064 + rnd() * .006, p[1]); spot.scale.z = .6 + rnd() * .8; spot.rotation.y = rnd() * 3;
+      // 양옆에 밀어 쌓은 눈더미
+      [-1, 1].forEach(function(s){
+        var q = at(t + rnd() * .3, s * (half + .45 + rnd() * .2)), rad = .26 + rnd() * .26;
+        if (pathDist(q[0], q[1]) < half + .35 || onBoothFloor({x: q[0] + 1, z: q[1]})) return;   // 꺾이는 안쪽과 부스 입구는 비워요
+        var lump = put(new THREE.SphereGeometry(rad, 8, 5), cm(rnd() < .8 ? 0xf7faff : 0xdde6f2), q[0], rad * .15, q[1]); lump.scale.y = .6 + rnd() * .3;
+      });
+    }
+  }
 }
 
 // ---- 네컷 부스 + 사진 벽 (로비) ----

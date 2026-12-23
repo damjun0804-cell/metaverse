@@ -2162,32 +2162,10 @@ function buildGiantTree(){
       info.anims.forEach(function(c){ treeMixer.clipAction(c).play(); });
     }
   }});
-  buildGifts(); update3DOrn();
+  update3DOrn();
 }
 
 // 트리 아래 선물상자
-function giftBox(x, y, z, s, body, rib, rot){
-  var g = new THREE.Group(), hgt = s * .8;
-  var b = new THREE.Mesh(new THREE.BoxGeometry(s, hgt, s), cm(body)); b.position.y = hgt / 2; g.add(b);
-  var r1 = new THREE.Mesh(new THREE.BoxGeometry(s * .2, hgt + .02, s + .02), cm(rib)); r1.position.y = hgt / 2; g.add(r1);
-  var r2 = new THREE.Mesh(new THREE.BoxGeometry(s + .02, hgt + .02, s * .2), cm(rib)); r2.position.y = hgt / 2; g.add(r2);
-  var bow = new THREE.Mesh(new THREE.SphereGeometry(s * .17, 8, 6), cm(rib)); bow.position.y = hgt + s * .08; bow.scale.set(1.6, .8, 1); g.add(bow);
-  g.position.set(x, y, z); g.rotation.y = rot; world.add(g);
-}
-function buildGifts(){
-  giftCols = [];
-  var rnd = seeded(2026);
-  var BODY = [0xd8343a, 0x2f7d4f, 0x3a6fd8, 0xf2c230, 0x9b4ae2, 0xff8fb1, 0x2fbf71, 0xf4f4f4];
-  var RIB  = [0xf2c230, 0xd8343a, 0xffffff, 0xd8343a, 0xf2c230, 0xffffff, 0xd8343a, 0xd8343a];
-  function put(a, dist, s, ci, stack, solid){
-    var x = TREE_POS.x + Math.cos(a) * dist, z = TREE_POS.z + Math.sin(a) * dist, c = ci % 8;
-    giftBox(x, 0, z, s, BODY[c], RIB[c], rnd() * 3);
-    if (stack) giftBox(x + .1, s * .8, z - .05, s * .55, RIB[c] === 0xffffff ? 0xd8343a : RIB[c], BODY[c], rnd() * 3);
-    if (solid) giftCols.push({x: x, z: z, r: s * .75 + .35});
-  }
-  for (var j = 0; j < 8; j++) put((35 + j * 14) * Math.PI / 180 + rnd() * .1, TREE_R + 1.3 + rnd() * 3.4, 1.2 + rnd() * .9, j + 3, j % 3 === 0, true);   // 앞쪽 바깥
-}
-
 // ---- 트리에 달리는 종이 쪽지 (진짜 글씨가 들어가요) ----
 function wrapText(cx, text, maxW, maxLines){
   var out = [], cur = '';

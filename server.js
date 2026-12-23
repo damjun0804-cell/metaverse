@@ -390,8 +390,9 @@ class GameRoom extends Room {
       const ids = [p.i];
       this.players.forEach((q) => { if (q !== p && q.ready && !q.hold && inBooth(q) && ids.length < BOOTH_MAX) ids.push(q.i); });
       this.boothBy = { id: p.id, until: now + 90000 };
-      const color = m && /^#[0-9a-f]{6}$/i.test(String(m.color)) ? String(m.color) : "#d8343a";
-      this.broadcast("booth", { ids, by: p.i, color });
+      const color = m && /^#[0-9a-f]{6}$/i.test(String(m.color)) ? String(m.color) : "#3f4fa8";
+      const floor = m && /^#[0-9a-f]{6}$/i.test(String(m.floor)) ? String(m.floor) : "#b3202a";   // 부스 바닥색
+      this.broadcast("booth", { ids, by: p.i, color, floor });
     });
     this.onMessage("boothpic", async (client, m) => {
       const p = this.players.get(client.sessionId), b = this.boothBy;

@@ -1894,6 +1894,7 @@ window.addEventListener('pagehide', function(e){ if (e.persisted || !room) retur
 function bindRoom(r){
   lastPong = Date.now(); pongSeen = false;
   r.onMessage('booth', function(m){ startBooth(m, r); });
+  r.onMessage('boothdel', function(path){ if (room === r) removeBoothPhoto(path); });
   r.onMessage('boothno', function(t){ if (room === r) toast(t); });
   r.onMessage('boothadd', function(path){ if (room !== r || boothList.indexOf(path) >= 0) return; boothList.unshift(path); drawBoothWall(); });
   r.onMessage('init', function(d){
@@ -3007,6 +3008,17 @@ function boothOverlay(){
   ov.appendChild(close); document.body.appendChild(ov); uiOpen = true; keys = {};
   return ov;
 }
+var BOOTH_REMOVER = '스비컴', photoView = null;   // 이 닉네임만 크게 보는 사진을 5번 눌러 벽에서 내릴 수 있어요
+function removeBoothPhoto(path){   // 벽에서 사진 한 장을 빼고 나머지를 다시 붙여요
+  boothList = boothList.filter(function(x){ return x !== path; });
+  var m = boothMesh[path];
+  if (m){ delete boothMesh[path]; if (boothWall) boothWall.remove(m); m.geometry.dispose(); if (m.material.map) m.material.map.dispose(); m.material.dispose(); }
+  drawBoothWall();
+  if (photoView && photoView.path === path){
+    if (photoView.ov.isConnected){ photoView.ov.remove(); uiOpen = false; keys = {}; toast('사진을 벽에서 내렸어요'); }
+    photoView = null;
+  }
+}
 function openPhoto(path){   // 벽의 사진을 누르면 크게 보고 저장해요
   var ov = boothOverlay(), msg = h('div', '', '사진을 불러오는 중...'); ov.appendChild(msg);
   cloud().then(function(){ return sb.storage.from('photos').download(path); }).then(function(r){
@@ -3015,6 +3027,13 @@ function openPhoto(path){   // 벽의 사진을 누르면 크게 보고 저장�
     img.src = url; img.style.cssText = 'display:block;max-width:100%;max-height:70vh;margin:14px auto';
     save.onclick = function(){ var a = document.createElement('a'); a.href = url; a.download = 'manyeon-4cut-' + Date.now() + '.jpg'; document.body.appendChild(a); a.click(); a.remove(); };
     msg.textContent = ''; ov.appendChild(img); ov.appendChild(save);
+    var taps = 0, tapAt = 0;
+    img.style.touchAction = 'manipulation';   // 휴대폰에서 연달아 눌러도 확대되지 않게
+    img.onclick = function(){
+      if (myName !== BOOTH_REMOVER) return;
+      var now = Date.now(); taps = now - tapAt < 1500 ? taps + 1 : 1; tapAt = now;   // 1.5초 안에 이어서 눌러야 세요
+      if (taps >= 5 && room){ taps = 0; photoView = {path: path, ov: ov}; room.send('boothdel', {path: path}); }
+    };
   }).catch(function(e){ console.error(e); msg.textContent = '사진을 불러오지 못했어요. 닫고 다시 눌러 주세요.'; });
 }
 // 촬영할 때만: 캐릭터를 작게, 이름표·말풍선·눈은 빼요. 위치와 방향은 움직인 그대로 찍혀요

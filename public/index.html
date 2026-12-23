@@ -566,9 +566,69 @@ function buildPlaza(leafM){
   buildCircleFloor();
   buildBooklet();
   buildPath();
+  buildSantaFly();
   for (var i = 0; i < 30; i++){ var a = i / 30 * Math.PI * 2 + .15; lamp(Math.cos(a) * 75, Math.sin(a) * 75); }
 }
 
+
+// ---- 로비 하늘: 루돌프 등에 탄 산타 ----
+var santaFly = null;
+function buildSantaFly(){
+  var g = new THREE.Group(); g.userData.keep = true; g.scale.setScalar(1.6); world.add(g);
+  var brown = 0x9a6436, dark = 0x5a3a22, red = 0xc8202c, white = 0xffffff, skin = 0xf2c6a0, black = 0x22242c;
+  function ball(r, c, x, y, z, sx, sy, sz, p){ var m = sph(r, c, x, y, z, p || g); m.scale.set(sx || 1, sy || 1, sz || 1); return m; }
+  // 루돌프 (앞쪽이 +z)
+  ball(.8, brown, 0, 0, 0, .85, .8, 1.6);
+  cyl(.25, .34, 1, brown, 0, .55, 1.15, g).rotation.x = .6;
+  ball(.48, brown, 0, 1.05, 1.55, 1, 1, 1.1);
+  ball(.27, 0xd9b48c, 0, .92, 2.02);
+  sph(.17, 0xff2a2a, 0, 1, 2.3, g, true);   // 빛나는 빨간 코
+  [-1, 1].forEach(function(s){
+    ball(.07, black, s * .24, 1.2, 1.99);
+    ball(.14, brown, s * .46, 1.33, 1.4, 1.4, .7, .6);
+    cyl(.05, .08, .9, dark, s * .38, 1.8, 1.4, g).rotation.z = -s * .45;
+    cyl(.04, .05, .45, dark, s * .68, 1.95, 1.4, g).rotation.z = -s * 1.2;
+    cyl(.04, .05, .4, dark, s * .42, 2, 1.55, g).rotation.x = .7;
+  });
+  ball(.2, white, 0, .25, -1.3);
+  var legs = [];
+  [[-.4, .8], [.4, .8], [-.4, -.8], [.4, -.8]].forEach(function(q){
+    var leg = new THREE.Group(); leg.position.set(q[0], -.35, q[1]); g.add(leg);
+    cyl(.13, .1, .9, brown, 0, -.45, 0, leg); cyl(.13, .14, .2, black, 0, -.95, 0, leg);
+    legs.push(leg);
+  });
+  // 산타 (루돌프 등에 걸터앉음)
+  cyl(.34, .46, .8, red, 0, 1, -.15, g);
+  cyl(.47, .47, .14, black, 0, .72, -.15, g); bx(.2, .16, .08, 0xf2c14e, 0, .72, .32, g);
+  ball(.34, skin, 0, 1.68, -.1);
+  ball(.3, white, 0, 1.5, .12, 1, .9, .7);
+  [-1, 1].forEach(function(s){
+    ball(.05, black, s * .12, 1.74, .22);
+    var thigh = cyl(.16, .16, .7, red, s * .55, .55, .05, g); thigh.rotation.z = s * .7;
+    ball(.2, black, s * .8, .2, .15, 1, .9, 1.4);
+    var arm = cyl(.11, .13, .75, red, s * .4, 1.12, .25, g); arm.rotation.set(-1.1, 0, s * .2);
+    ball(.14, white, s * .32, .95, .6);
+  });
+  ball(.36, white, 0, 1.9, -.12, 1, .3, 1);
+  var hat = put(new THREE.ConeGeometry(.3, .65, 12), cm(red), 0, 2.22, -.22, g); hat.rotation.x = -.45;
+  ball(.12, white, 0, 2.5, -.38);
+  // 등에 멘 선물가방
+  ball(.62, 0x7a5230, 0, 1.35, -.9, 1, 1.1, .85);
+  cyl(.2, .3, .25, 0x7a5230, 0, 2.05, -.82, g);
+  cyl(.24, .24, .08, 0xf2c14e, 0, 1.98, -.83, g);
+  bx(.3, .3, .3, 0x2f7d4f, -.18, 2.25, -.85, g).rotation.set(.3, .5, .2);
+  bx(.26, .26, .26, 0x3f6fd8, .2, 2.2, -.78, g).rotation.set(-.2, .3, -.3);
+  [-.28, .28].forEach(function(a){ cyl(.05, .05, 1, dark, a, 1.3, -.4, g).rotation.x = .35; });   // 가방끈
+  santaFly = {g: g, legs: legs, t: 0};
+  moveSantaFly(0);
+}
+function moveSantaFly(dt){   // 트리 둘레를 크게 돌며 날아요
+  var f = santaFly; f.t += dt;
+  var a = f.t * .22;
+  f.g.position.set(TREE_POS.x + Math.cos(a) * 24, 19 + Math.sin(f.t * 1.1) * 1.4, TREE_POS.z + Math.sin(a) * 24);
+  f.g.rotation.set(Math.cos(f.t * 1.1) * -.08, -a, 0, 'YXZ');
+  f.legs.forEach(function(l, i){ l.rotation.x = Math.sin(f.t * 6 + (i < 2 ? 0 : Math.PI)) * .6; });
+}
 
 var SOLID_MARGIN = .25;   // 트리 모델에서 캐릭터가 떨어지는 거리
 
@@ -3050,7 +3110,7 @@ function bookOverlayRender(){
 }
 
 // ---- 눈 치운 흙길: 책자 → 트리 앞 → 네컷 부스 ----
-var PATH_POINTS = [[0, 18], [0, 3], [44, -4]], PATH_W = 3;   // 꺾이는 점 [x, z]와 길 폭 (칸)
+var PATH_POINTS = [[0, 18], [0, 3], [42, -4], [45, -4]], PATH_W = 3;   // 꺾이는 점 [x, z]와 길 폭 (칸)
 function pathDist(x, z){   // 길 가운데 선까지의 거리
   var best = 1e9;
   for (var i = 0; i < PATH_POINTS.length - 1; i++){
@@ -3461,6 +3521,7 @@ var DRESS_SPIN = .15;   // 꾸미기 중 카메라가 도는 속도 (값이 작�
 function angleLerp(a,b,t){ var d = ((b-a+Math.PI*3)%(Math.PI*2))-Math.PI; return a+d*t; }
 function loop(){
   var dt = Math.min(clock.getDelta(), .05);
+  if (curId === 'plaza' && santaFly) moveSantaFly(dt);
   var hpx = player.position.x, hpz = player.position.z;   // 이번 프레임 이동 전 위치 (계단 입구 지나는지 보려고)
   if (loadLock){ fpsAcc = 0; fpsN = 0; }   // 로딩 중 끊김은 화질 자동 하향에 안 세요
   else if (joined && !document.hidden){

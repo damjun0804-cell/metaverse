@@ -2294,13 +2294,25 @@ function drawPaper(cx, p, ox, oy, bmp){
   cx.restore();
 }
 // 쪽지가 달릴 자리: 저장된 난수(x, y)로 단·각도·줄 길이를 정해요. 가지 끝(테두리 안쪽)에서 줄에 매달려 내려와요.
-function hangSpec(p){
+// n: 최신순 번호(0 = 가장 새 쪽지). 스폰 쪽 맨 아래에서 시작해 한 바퀴 돌고, 층이 차면 위층으로 밀려 올라가요
+function lerpBy(y, table){   // 높이에 맞는 값 (TB 높이표 기준)
+  var k = 0; while (k < TB.length - 2 && y > TB[k + 1]) k++;
+  return table[k] + (table[k + 1] - table[k]) * (y - TB[k]) / (TB[k + 1] - TB[k]);
+}
+function hangSlot(n){
+  for (var lap = 0;; lap++){
+    for (var row = 0; row < 8; row++){
+      var y = TB[0] + row * 2.1 + lap % 2 * 1.05, R = Math.max(2.5, lerpBy(y, TR)), sc = Math.max(.75, Math.min(1, lerpBy(y, TS)));
+      var count = Math.floor(2 * Math.PI * R / (1.6 * sc));
+      if (n < count) return {y: y, R: R, sc: sc, phi: Math.PI / 2 - (n + lap % 2 * .5) / count * Math.PI * 2};
+      n -= count;
+    }
+  }
+}
+function hangSpec(p, n){
   var x = p.x, y = p.y, s2 = (x * 1000.37 + y * 77.7) % 1, s3 = (x * 7919.13 + y * 104.3) % 1, s4 = (x * 313.7 + y * 5791.1) % 1;
-  var wsum = 0, k0 = 0, t;
-  TR.forEach(function(r){ wsum += r; });
-  t = y * wsum; while (k0 < 3 && t > TR[k0]){ t -= TR[k0]; k0++; }
-  var R = TR[k0], sc = TS[k0], phi = x * Math.PI * 2, dx = Math.cos(phi), dz = Math.sin(phi);
-  var yA = TB[k0] - s4 * .5, hw = .72 * sc, hh = .9 * sc, ls = (.14 + s4 * .14) * sc;    // 반 폭, 반 높이, 줄 길이
+  var slot = hangSlot(n), R = slot.R, sc = slot.sc, phi = slot.phi, dx = Math.cos(phi), dz = Math.sin(phi);
+  var yA = slot.y - s4 * .25, hw = .72 * sc, hh = .9 * sc, ls = (.14 + s4 * .14) * sc;    // 반 폭, 반 높이, 줄 길이
   var surf = leafR(yA, phi, R), rTop = surf + .2;
   var rBot = Math.max(rTop + .2, leafR(yA - ls - 2 * hh, phi, R) + .3);   // 아랫부분은 살짝 바깥으로
   var A = [dx * (surf - .15), yA, dz * (surf - .15)];                    // 걸린 자리 (가지 속)
@@ -2391,7 +2403,7 @@ function update3DOrn(){
       });
       var u0 = col * CELL_W / ATL_W, u1 = (col + 1) * CELL_W / ATL_W, v1 = 1 - row * CELL_H / ATL_H, v0 = 1 - (row + 1) * CELL_H / ATL_H;
       uv.set([u0, v1, u1, v1, u1, v0, u0, v0], k * 8);
-      var sp = hangSpec(p);
+      var sp = hangSpec(p, list.length - 1 - (pi * PER + k));
       pos.set(sp.q, k * 12); lp.set(sp.s, k * 12); bp.set(sp.bow, k * 36); specs.push(sp);
       idx.set([k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3], k * 6);
       ids.push(p.id);
@@ -2444,9 +2456,9 @@ function cloudErr(e){
   toast(t, 6000);
 }
 async function loadPosts(){
-  var r = await sb.from('tree_posts').select('id,author_id,author_name,ornament,x,y,body,photo_path,created_at', {count: 'exact'}).order('created_at', {ascending: true}).limit(400);
+  var r = await sb.from('tree_posts').select('id,author_id,author_name,ornament,x,y,body,photo_path,created_at', {count: 'exact'}).order('created_at', {ascending: false}).limit(400);
   if (r.error) throw r.error;
-  lastPostCount = r.count; posts = r.data || []; update3DOrn();
+  lastPostCount = r.count; posts = (r.data || []).reverse(); update3DOrn();   // 최신 400장을 오래된 순으로
   await loadLikes();
 }
 // ---- 하트(좋아요) ----

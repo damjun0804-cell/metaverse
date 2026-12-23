@@ -432,6 +432,7 @@ function makeSkyEnv(){
   x.fillStyle = gr; x.fillRect(0, 0, 256, 128);
   x.fillStyle = '#ffffff'; x.fillRect(40, 22, 28, 16); x.fillRect(150, 26, 40, 12);   // 금속에 반짝임이 생기도록 밝은 점
   var t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping;
+  t.encoding = THREE.sRGBEncoding;   // 하늘 그림도 sRGB로 읽어요 (반사가 하얗게 뜨지 않게)
   var pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(t).texture;
   t.dispose(); pm.dispose();
   return env;
@@ -486,6 +487,13 @@ function preciseBox(obj){
 // ---- glb 보관소: 같은 모델을 다시 쓸 때(우체통 방 다시 들어오기, 집 밖↔안) 처음부터 읽고 풀고 크기 재지 않게 한 번만 가공해서 보관해요.
 //      (예전에는 방에 들어올 때마다 11MB짜리 집 5개를 매번 새로 읽고, 나갈 때 GPU에서 통째로 지워서 끊겼어요)
 var glbCache = {};
+// ---- sRGB 출력: GLB 모델에만 적용해요 (눈·캐릭터·직접 만든 물체의 색은 그대로) ----
+var GLB_BRIGHT = 1.0;   // GLB가 너무 밝으면 .8처럼 낮추세요
+function srgbShader(shader){
+  shader.fragmentShader = shader.fragmentShader.replace('#include <encodings_fragment>',
+    'gl_FragColor = LinearTosRGB(vec4(gl_FragColor.rgb * float(' + GLB_BRIGHT.toFixed(3) + '), gl_FragColor.a));');
+}
+function useSRGB(m){ m.onBeforeCompile = srgbShader; m.needsUpdate = true; }
 // ---- 로딩 화면: 우체국처럼 큰 모델을 기다릴 때 화면을 가리고, 이동·버튼 입력을 잠가요. 다 불러오면 풀려요.
 var loadLock = false, loadTimer = null;
 // 만연 마을 로딩 멘트 (여기에 줄을 더하면 늘어나요)
@@ -543,7 +551,7 @@ function glbFetch(cfg, cb){   // 이미 불러와 둔 게 있으면 바로, 없�
             return;
           }
           if (cfg.env){ m.envMap = skyEnv; m.envMapIntensity = 1; }
-          m.needsUpdate = true;
+          useSRGB(m);
         });
       }
     });
@@ -557,7 +565,7 @@ function glbFetch(cfg, cb){   // 이미 불러와 둔 게 있으면 바로, 없�
 function glbDouble(e){   // 안에서 벽·천장을 봐야 하는 '양면' 버전 (모양·그림은 공유하고 재질만 따로 복제해서 가벼워요)
   if (e.dbl) return e.dbl;
   var done = {};
-  function dm(m){ return done[m.uuid] || (done[m.uuid] = (function(){ var c = m.clone(); c.side = THREE.DoubleSide; if (c.envMapIntensity !== undefined) c.envMapIntensity = HOUSE_ENV; c.needsUpdate = true; return c; })()); }
+  function dm(m){ return done[m.uuid] || (done[m.uuid] = (function(){ var c = m.clone(); c.side = THREE.DoubleSide; useSRGB(c); if (c.envMapIntensity !== undefined) c.envMapIntensity = HOUSE_ENV; c.needsUpdate = true; return c; })()); }
   e.dbl = e.scene.clone(true);
   e.dbl.traverse(function(o){ if (o.isMesh && o.material) o.material = Array.isArray(o.material) ? o.material.map(dm) : dm(o.material); });
   e.dblMats = done;

@@ -137,6 +137,8 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 #tm .swatch.on{outline:3px solid #ffe6a8;outline-offset:2px}
 #tm .pal{gap:12px}
 #tm .pgrid .paperbig{cursor:pointer}
+#tm .comp{margin-top:18px}
+#tm .comp textarea::placeholder{color:inherit;opacity:.65}
 #intro{position:fixed;inset:0;z-index:60;background:#f4f3ef;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:12px;touch-action:pan-y pinch-zoom}
 #introImg{width:min(100%,calc((100vh - 100px) * 16 / 9));aspect-ratio:16/9;object-fit:contain;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.18);cursor:pointer;user-select:none}
 #introNav{display:flex;align-items:center;gap:16px;color:#333}
@@ -2341,20 +2343,21 @@ function hangSlot(n){
 function hangSpec(p, n){
   var x = p.x, y = p.y, s2 = (x * 1000.37 + y * 77.7) % 1, s3 = (x * 7919.13 + y * 104.3) % 1, s4 = (x * 313.7 + y * 5791.1) % 1;
   var slot = hangSlot(n), R = slot.R, sc = slot.sc, phi = slot.phi, dx = Math.cos(phi), dz = Math.sin(phi);
-  var yA = slot.y - s4 * .25, hw = .72 * sc, hh = .9 * sc, ls = (.14 + s4 * .14) * sc;    // 반 폭, 반 높이, 줄 길이
+  var yA = slot.y - (n % 2) * .55 - s4 * .35, hw = .72 * sc, hh = .9 * sc, ls = (.14 + s4 * .14) * sc;    // 반 폭, 반 높이, 줄 길이
   var surf = leafR(yA, phi, R), rTop = surf + .2;
   var rBot = Math.max(rTop + .2, leafR(yA - ls - 2 * hh, phi, R) + .3);   // 아랫부분은 살짝 바깥으로
   var A = [dx * (surf - .15), yA, dz * (surf - .15)];                    // 걸린 자리 (가지 속)
-  var yaw = (s3 - .5) * .35, cy = Math.cos(yaw), sy = Math.sin(yaw);
+  var yaw = (s3 - .5) * .7, cy = Math.cos(yaw), sy = Math.sin(yaw);
   var nx = dx * cy - dz * sy, nz = dx * sy + dz * cy;
-  var rt = [nz, 0, -nx], sw = (s2 - .5) * .36;                          // 좌우로 삐뚤게
+  var roll = (n % 2 ? -1 : 1) * (.1 + s2 * .18), cr = Math.cos(roll), sr = Math.sin(roll);   // 종이 전체를 번갈아 갸우뚱
+  var side = [nz, 0, -nx], rt = [side[0] * cr, sr, side[2] * cr];
   var T = [dx * rTop, yA - ls, dz * rTop], out = rBot - rTop, down = Math.sqrt(Math.max(.1, 4 * hh * hh - out * out));
-  var d = [dx * out + rt[0] * Math.sin(sw) * 2 * hh, -down * Math.cos(sw), dz * out + rt[2] * Math.sin(sw) * 2 * hh];
-  var TL = [T[0] - rt[0] * hw, T[1], T[2] - rt[2] * hw], TRr = [T[0] + rt[0] * hw, T[1], T[2] + rt[2] * hw];
+  var d = [dx * out + side[0] * sr * down, -down * cr, dz * out + side[2] * sr * down];
+  var TL = [T[0] - rt[0] * hw, T[1] - rt[1] * hw, T[2] - rt[2] * hw], TRr = [T[0] + rt[0] * hw, T[1] + rt[1] * hw, T[2] + rt[2] * hw];
   var BL = [TL[0] + d[0], TL[1] + d[1], TL[2] + d[2]], BR = [TRr[0] + d[0], TRr[1] + d[1], TRr[2] + d[2]];
   // 빨간 리본: 날개 두 개 + 꼬리 두 개
   var B = [A[0] + dx * .33, A[1] - .04, A[2] + dz * .33];
-  function P(a, b){ return [B[0] + rt[0] * a * sc, B[1] + b * sc, B[2] + rt[2] * a * sc]; }
+  function P(a, b){ return [B[0] + side[0] * a * sc, B[1] + b * sc, B[2] + side[2] * a * sc]; }
   var bow = [].concat(P(0,0), P(-.24,.13), P(-.24,-.11), P(0,0), P(.24,-.11), P(.24,.13),
                       P(0,0), P(-.16,-.26), P(-.06,-.27), P(0,0), P(.06,-.27), P(.16,-.26));
   return {q: [].concat(TL, TRr, BR, BL), s: [].concat(B, TL, B, TRr), bow: bow, a: B, n: [dx, 0, dz], ph: s2 * 6.28};

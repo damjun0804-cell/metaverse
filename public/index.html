@@ -396,10 +396,19 @@ function buildRoom(id){
   mergeWorld();
 }
 
+// 큰 트리 밑 원형 돌바닥 (public 폴더의 circle_floor.glb)
+var FLOOR_D = 36, FLOOR_H = .1;   // 지름 / 두께 (칸). 크기를 바꾸려면 이 숫자만 고치세요
+function buildCircleFloor(){
+  loadGlb({file: 'circle_floor.glb', x: TREE_POS.x, z: TREE_POS.z, h: FLOOR_H, solid: false, onLoad: function(g, info){
+    g.scale.set(FLOOR_D / info.size.x, FLOOR_H / info.size.y, FLOOR_D / info.size.z);   // 넓게 키우되 높이는 얇게
+  }});
+}
+
 // ---------- 1. 로비 ----------
 function buildPlaza(leafM){
   buildGiantTree(leafM);
   buildBooth();
+  buildCircleFloor();
   for (var i = 0; i < 30; i++){ var a = i / 30 * Math.PI * 2 + .15; lamp(Math.cos(a) * 75, Math.sin(a) * 75); }
 }
 

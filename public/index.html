@@ -2334,7 +2334,7 @@ function hangSlot(n){
   for (var lap = 0;; lap++){
     for (var row = 0; row < 8; row++){
       var y = TB[0] + row * 2.1 + lap % 2 * 1.05, R = Math.max(2.5, lerpBy(y, TR)), sc = Math.max(.75, Math.min(1, lerpBy(y, TS)));
-      var count = Math.floor(2 * Math.PI * R / (1.6 * sc));
+      var count = Math.floor(2 * Math.PI * R * .85 / (1.9 * sc));
       if (n < count) return {y: y, R: R, sc: sc, phi: Math.PI / 2 - (n + lap % 2 * .5) / count * Math.PI * 2};
       n -= count;
     }
@@ -2343,13 +2343,13 @@ function hangSlot(n){
 function hangSpec(p, n){
   var x = p.x, y = p.y, s2 = (x * 1000.37 + y * 77.7) % 1, s3 = (x * 7919.13 + y * 104.3) % 1, s4 = (x * 313.7 + y * 5791.1) % 1;
   var slot = hangSlot(n), R = slot.R, sc = slot.sc, phi = slot.phi, dx = Math.cos(phi), dz = Math.sin(phi);
-  var yA = slot.y - (n % 2) * .55 - s4 * .35, hw = .72 * sc, hh = .9 * sc, ls = (.14 + s4 * .14) * sc;    // 반 폭, 반 높이, 줄 길이
+  var yA = slot.y + .8 - (n % 2) * .3 - s4 * .1, hw = .72 * sc, hh = .9 * sc, ls = (.14 + s4 * .14) * sc;    // 반 폭, 반 높이, 줄 길이
   var surf = leafR(yA, phi, R), low = leafR(yA - ls - 2 * hh, phi, R);
   var rTop = Math.min(Math.max(surf + .2, low - .05), surf + 1), rBot = rTop + .22;   // 거의 세로로 세워서 옆에서 보이게
   var A = [dx * (surf - .15), yA, dz * (surf - .15)];                    // 걸린 자리 (가지 속)
-  var yaw = (s3 - .5) * .7, cy = Math.cos(yaw), sy = Math.sin(yaw);
+  var yaw = (s3 - .5) * .15, cy = Math.cos(yaw), sy = Math.sin(yaw);
   var nx = dx * cy - dz * sy, nz = dx * sy + dz * cy;
-  var roll = (n % 2 ? -1 : 1) * (.1 + s2 * .18), cr = Math.cos(roll), sr = Math.sin(roll);   // 종이 전체를 번갈아 갸우뚱
+  var roll = (n % 2 ? -1 : 1) * (.03 + s2 * .05), cr = Math.cos(roll), sr = Math.sin(roll);   // 종이 전체를 번갈아 갸우뚱
   var side = [nz, 0, -nx], rt = [side[0] * cr, sr, side[2] * cr];
   var T = [dx * rTop, yA - ls, dz * rTop], out = rBot - rTop, down = Math.sqrt(Math.max(.1, 4 * hh * hh - out * out));
   var d = [dx * out + side[0] * sr * down, -down * cr, dz * out + side[2] * sr * down];
@@ -2369,7 +2369,7 @@ function swingPapers(t){
     parts.forEach(function(pt, pi){
       var at = pt[0].geometry.attributes.position, arr = at.array, base = u.base[pi], len = pt[1];
       u.specs.forEach(function(sp, k){
-        var ang = Math.sin(t * 1.3 + sp.ph) * (pi === 2 ? .03 : .07), c = Math.cos(ang), sn = Math.sin(ang), n = sp.n, a = sp.a;
+        var ang = Math.sin(t * 1.6 + sp.ph) * (pi === 2 ? .03 : .11), c = Math.cos(ang), sn = Math.sin(ang), n = sp.n, a = sp.a;
         for (var i = k * len; i < (k + 1) * len; i += 3){
           var x = base[i] - a[0], y = base[i+1] - a[1], z = base[i+2] - a[2], dot = (n[0] * x + n[2] * z) * (1 - c);
           arr[i]   = a[0] + x * c - n[2] * y * sn + n[0] * dot;

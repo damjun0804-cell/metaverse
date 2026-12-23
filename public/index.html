@@ -108,6 +108,31 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 .empty{text-align:center;opacity:.7;font-size:13px;padding:14px}
 #flSearch{font-size:16px;padding:10px;border-radius:10px;border:1px solid rgba(128,128,128,.4);background:transparent;color:var(--fg)}
 #flList{display:flex;flex-wrap:wrap;gap:8px}
+/* 트리 창 꾸미기: 초록 펠트 게시판 + 사탕지팡이 테두리 */
+#tm .mbox{--fg:#fdf6e8;color:var(--fg);color-scheme:dark;width:min(480px,100%);border:8px solid transparent;border-radius:22px;padding:12px 14px 18px;
+  background:radial-gradient(circle,rgba(255,255,255,.16) 1.5px,transparent 2px) 0 0/34px 34px padding-box,linear-gradient(#1f5a41,#143d2d) padding-box,
+  repeating-linear-gradient(45deg,#c8313a 0 10px,#fff8ee 10px 20px) border-box;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+#tm .mhead{font-size:20px;border-bottom:2px dashed rgba(255,230,170,.5);padding-bottom:8px;color:#ffe6a8}
+#tm .hint{opacity:.85;margin-bottom:4px}
+#tm .go2,#tm .pal .opt{border-radius:999px;padding:9px 18px;font-size:15px}
+#tm .go2{box-shadow:0 3px 0 #8e1f26}
+#tm .pgrid{gap:18px 14px;padding:14px 4px 4px}
+#tm .pcard{position:relative;overflow:visible;border:0;border-radius:4px;box-shadow:0 6px 12px rgba(0,0,0,.35);transform:rotate(-1.6deg);transition:transform .15s}
+#tm .pcard:nth-child(even){transform:rotate(1.4deg)}
+#tm .pcard:hover,#tm .pcard:focus-visible{transform:rotate(0) scale(1.03)}
+#tm .pcard::before{content:"";position:absolute;top:-9px;left:50%;width:18px;height:18px;margin-left:-9px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#ff9a9a,#c8202c 55%,#7d101a);box-shadow:0 3px 4px rgba(0,0,0,.35)}
+#tm .pcard:nth-child(3n+2)::before{background:radial-gradient(circle at 35% 30%,#fff0b0,#e0a921 55%,#8a6208)}
+#tm .card{background:rgba(0,0,0,.22);border:1px solid rgba(255,230,170,.55)}
+@media (prefers-reduced-motion:reduce){#tm .pcard{transition:none}}
+/* 한 줄 미리보기 목록 (누르면 펼쳐져요) */
+#tm .pgrid{grid-template-columns:minmax(0,1fr);gap:8px}
+#tm .pcard,#tm .pcard:nth-child(even),#tm .pcard:hover{transform:none;flex-direction:row;align-items:center;gap:8px;min-height:44px;padding:8px 12px 8px 30px}
+#tm .pcard::before,#tm .pcard:nth-child(3n+2)::before{top:50%;left:9px;width:12px;height:12px;margin:-6px 0 0}
+#tm .pcard .pt{flex:1;min-width:0;-webkit-line-clamp:1}
+#tm .pcard .pa{white-space:nowrap}
+#tm .pcard::after{content:"▾";opacity:.6}
+#tm .pcard.sel::after{content:"▴"}
 #intro{position:fixed;inset:0;z-index:60;background:#f4f3ef;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:12px;touch-action:pan-y pinch-zoom}
 #introImg{width:min(100%,calc((100vh - 100px) * 16 / 9));aspect-ratio:16/9;object-fit:contain;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.18);cursor:pointer;user-select:none}
 #introNav{display:flex;align-items:center;gap:16px;color:#333}
@@ -2615,9 +2640,7 @@ function detailCard(p){
 function renderTree(){
   var body = $('tmBody'); body.innerHTML = ''; $('tmTabs').innerHTML = '';
   if (tp.mode === 'compose'){ renderCompose(body); return; }
-  var sel = posts.filter(function(p){ return p.id === tp.sel; })[0];
-  if (sel) body.appendChild(detailCard(sel));
-  body.appendChild(h('div', 'hint', '쪽지 ' + posts.length + '개 · 눌러서 읽어 보세요 (내 쪽지 ' + myCount() + '/' + MAX_POSTS + ')'));
+  body.appendChild(h('div', 'hint', '쪽지 ' + posts.length + '개 · 눌러서 펼쳐 보세요 (내 쪽지 ' + myCount() + '/' + MAX_POSTS + ')'));
   var row = h('div', 'pal');
   var add = h('button', 'go2', '✍️ 쪽지 달기');
   add.disabled = myCount() >= MAX_POSTS;
@@ -2632,8 +2655,13 @@ function renderTree(){
     var st = PAPERS[p.ornament] || PAPERS[0], c = h('button', 'pcard' + (tp.sel === p.id ? ' sel' : ''));
     c.style.background = st.bg; c.style.color = st.fg;
     c.appendChild(h('div', 'pt', preview(p.body))); c.appendChild(h('div', 'pa', (p.photo_path ? '📷 ' : '') + '- ' + p.author_name + (likeList(p.id).length ? '  ♥ ' + likeList(p.id).length : '')));
-    c.addEventListener('click', function(){ tp.sel = p.id; renderTree(); $('tm').querySelector('.mbox').scrollTop = 0; });
+    c.setAttribute('aria-expanded', tp.sel === p.id);
+    c.addEventListener('click', function(){ tp.sel = tp.sel === p.id ? null : p.id; renderTree(); });
     grid.appendChild(c);
+    if (tp.sel === p.id){   // 누른 쪽지는 바로 아래에 펼쳐요
+      grid.appendChild(detailCard(p));
+      setTimeout(function(){ if (c.isConnected) c.scrollIntoView({block: 'start'}); }, 0);
+    }
   });
   body.appendChild(grid);
 }

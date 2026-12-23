@@ -2872,7 +2872,10 @@ $('treeNear').addEventListener('click', function(){ if (nearFn) nearFn(); });
 // ---- 네컷 부스 + 사진 벽 (로비) ----
 var boothRun = null, boothList = [], boothWall = null, boothMesh = {};
 var boothCam = new THREE.PerspectiveCamera(36, 16/9, .1, 300);
-function inBooth(){ return Math.abs(player.position.x - BOOTH.x) < 4 && Math.abs(player.position.z - BOOTH.z) < 7; }
+var BOOTH_H = .15;   // 부스 바닥판 높이 (돌바닥 윗면보다 높아야 안 겹쳐요)
+function onBoothFloor(p){ return Math.abs(p.x - BOOTH.x) < 4 && Math.abs(p.z - BOOTH.z) < 7; }
+function boothLift(p){ return curId === 'plaza' && onBoothFloor(p) ? BOOTH_H : 0; }   // 부스 안에서는 그만큼 올라서요
+function inBooth(){ return onBoothFloor(player.position); }
 var boothMat = null, boothProp = null, boothPicker = null, boothColor = '#d8343a';
 function buildCameraProp(){   // 부스 앞 삼각대 카메라 (사진에는 안 찍혀요)
   var x = BOOTH.x - 8.4, z = BOOTH.z, g = new THREE.Group(); g.userData.keep = true; g.position.set(x, 0, z); world.add(g);
@@ -2909,7 +2912,7 @@ function buildBooth(){   // 입구가 트리 쪽(-x)을 향해요
   g.position.set(x, 0, z); g.rotation.y = -Math.PI / 2; world.add(g);
   boothMat = new THREE.MeshBasicMaterial({color: 0xd8343a, fog: false});   // 배경(뒷벽·옆벽·바닥) 전용: 고른 색으로 바뀌어요
   buildCameraProp();
-  var fl = put(new THREE.PlaneGeometry(14, 8), boothMat, 0, .03, 0, g); fl.rotation.x = -Math.PI / 2;
+  put(new THREE.BoxGeometry(14, BOOTH_H, 8), boothMat, 0, BOOTH_H / 2, 0, g);   // 돌바닥보다 높은 부스 바닥판
   put(new THREE.BoxGeometry(14.6, 8, .4), boothMat, 0, 4, -4.2, g);
   [-7.2, 7.2].forEach(function(a){ put(new THREE.BoxGeometry(.4, 8, 8.4), boothMat, a, 4, -.2, g); rectCols.push({x0: x - 4, x1: x + 4.4, z0: z + a - .2, z1: z + a + .2}); });   // 좌우 빨간 벽
   for (var i = 0; i < 15; i++) sph(.16, 0xfff0b0, -7 + i, 6.2, -3.95, g, true);
@@ -3184,7 +3187,7 @@ function loop(){
     walk += dt*10*len; bobY = Math.abs(Math.sin(walk))*.07;
   } else bobY *= .85;
   if (inHouse >= 0 && houseM) houseStep(dt, hpx, hpz); else houseLift = 0;
-  if (!seat) player.position.y = bobY + houseLift;   // 2층에 있으면 그만큼 위에 서요
+  if (!seat) player.position.y = bobY + houseLift + boothLift(player.position);   // 2층에 있으면 그만큼 위에 서요
   if (canMove && !seat){   // 점프: 스페이스바 (모바일은 점프 버튼)
     if (keys.Space && moving && jy === 0 && jv === 0) jv = 9;
     if (jv !== 0 || jy > 0){ jv -= 24 * dt; jy += jv * dt; if (jy <= 0){ jy = 0; jv = 0; } }
@@ -3210,7 +3213,7 @@ function loop(){
     var sp = Math.hypot(o.tx-px, o.tz-pz);
     o.by = sp > .02 ? Math.abs(Math.sin(t*10 + o.i*1.7))*.07 : o.by*.85;
     o.jy += (o.ty - o.jy) * Math.min(1, dt*20);   // 다른 사람의 점프 높이를 부드럽게 따라가요
-    g.position.y = o.by + o.jy;
+    g.position.y = o.by + o.jy + boothLift(g.position);
     var cdx = g.position.x - player.position.x, cdz = g.position.z - player.position.z;
     g.visible = (cdx*cdx + cdz*cdz) < cullD2;   // 아주 먼 캐릭터는 그리지 않아요
     animSit(g, !!g.userData.sitTarget, g.userData.sitY, dt);

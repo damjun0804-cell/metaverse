@@ -396,12 +396,50 @@ function buildRoom(id){
   mergeWorld();
 }
 
-// 큰 트리 밑 원형 돌바닥 (public 폴더의 circle_floor.glb)
-var FLOOR_D = 36, FLOOR_H = .1;   // 지름 / 두께 (칸). 크기를 바꾸려면 이 숫자만 고치세요
+// 로비 돌바닥: 트리 밑은 circle_floor.glb, 그 바깥은 같은 돌 무늬의 고리를 맵 끝까지 이어 깔아요
+var FLOOR_D = 36, FLOOR_H = .1;   // 가운데 원판의 지름 / 두께 (칸)
+var FLOOR_END = 96;               // 돌바닥이 끝나는 반지름 (하얀 땅 끝과 같아요)
 function buildCircleFloor(){
   loadGlb({file: 'circle_floor.glb', x: TREE_POS.x, z: TREE_POS.z, h: FLOOR_H, solid: false, onLoad: function(g, info){
     g.scale.set(FLOOR_D / info.size.x, FLOOR_H / info.size.y, FLOOR_D / info.size.z);   // 넓게 키우되 높이는 얇게
+    var paver = null;
+    g.traverse(function(o){ if (o.isMesh && o.material.name === 'Paver') paver = o.material; });
+    if (paver) paveOutside(paver, info.size.x / FLOOR_D);
   }});
+}
+function paveOutside(paver, toModel){   // 돌 수천 개를 메쉬 하나로 만들어서 가벼워요
+  var rnd = seeded(96), pos = [], uv = [], col = [];
+  var W = 1.336, GAP = .1;            // 고리 폭 / 돌 사이 틈 (가운데 원판의 돌 크기와 같게)
+  var STONES = [[.27, .28, .23], [.36, .37, .31], [.46, .46, .39], [.57, .58, .57], [.73, .74, .72]], DARK = [.09, .09, .095], GROUT = [.04, .04, .042];
+  function quad(r0, r1, a0, a1, b0, b1, y, c){   // a: 안쪽 각도, b: 바깥쪽 각도
+    var v = [[r0, a0], [r0, a1], [r1, b1], [r0, a0], [r1, b1], [r1, b0]];
+    v.forEach(function(q){
+      var x = Math.cos(q[1]) * q[0], z = Math.sin(q[1]) * q[0];
+      pos.push(TREE_POS.x + x, y, TREE_POS.z + z);
+      uv.push(x * toModel * 1.668, z * toModel * 1.668 + 1);
+      col.push(c[0], c[1], c[2]);
+    });
+  }
+  var far = FLOOR_END + Math.hypot(TREE_POS.x, TREE_POS.z);   // 중심이 트리라서 그만큼 더 깔고, 맵 밖은 버려요
+  var start = FLOOR_D / 2 - .15;
+  for (var ring = 0, r = start; r < far; ring++, r += W){
+    var n = Math.round(Math.PI * 2 * (r + W / 2) / 1.35), d = Math.PI * 2 / n, off = rnd() * d;
+    for (var i = 0; i < n; i++){
+      var a = off + i * d, mid = r + W / 2;
+      if (Math.hypot(TREE_POS.x + Math.cos(a) * mid, TREE_POS.z + Math.sin(a) * mid) > FLOOR_END) continue;
+      quad(r, r + W, a, a + d, a, a + d, .03, GROUT);
+      var g0 = GAP / 2 / r, g1 = GAP / 2 / (r + W);
+      var c = ring % 14 === 9 ? DARK : STONES[Math.floor(rnd() * STONES.length)];   // 가끔 진한 띠
+      quad(r + GAP / 2, r + W - GAP / 2, a + g0, a + d - g0, a + g1, a + d - g1, .06 + rnd() * .012, c);
+    }
+  }
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  var m = paver.clone(); m.vertexColors = true;
+  var mesh = new THREE.Mesh(geo, m); mesh.userData.keep = true; world.add(mesh);
 }
 
 // ---------- 1. 로비 ----------

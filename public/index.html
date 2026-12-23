@@ -565,6 +565,7 @@ function buildPlaza(leafM){
   buildBooth();
   buildCircleFloor();
   buildBooklet();
+  buildPath();
   for (var i = 0; i < 30; i++){ var a = i / 30 * Math.PI * 2 + .15; lamp(Math.cos(a) * 75, Math.sin(a) * 75); }
 }
 
@@ -3046,6 +3047,19 @@ function bookStep(dt){   // 매 프레임: 받침대와 눈앞 사이를 날아�
 function bookOverlayRender(){
   if (!bk || bk.fly <= 0 || curId !== 'plaza') return;
   renderer.autoClear = false; renderer.clearDepth(); renderer.render(bk.over, camera); renderer.autoClear = true;
+}
+
+// ---- 레드카펫 길: 책자 → 트리 앞 → 네컷 부스 ----
+var PATH_POINTS = [[0, 18], [0, 3], [44, -4]], PATH_W = 3;   // 꺾이는 점 [x, z]와 길 폭 (칸)
+function buildPath(){
+  [[PATH_W + .5, .03, 0xd9a93a], [PATH_W, .06, 0xb3202a]].forEach(function(layer){   // 금색 테두리 위에 붉은 카펫
+    var w = layer[0], hgt = layer[1], m = cm(layer[2]);
+    for (var i = 0; i < PATH_POINTS.length - 1; i++){
+      var a = PATH_POINTS[i], b = PATH_POINTS[i + 1], dx = b[0] - a[0], dz = b[1] - a[1];
+      put(new THREE.BoxGeometry(w, hgt, Math.hypot(dx, dz)), m, a[0] + dx / 2, hgt / 2, a[1] + dz / 2).rotation.y = Math.atan2(dx, dz);
+    }
+    PATH_POINTS.slice(1, -1).forEach(function(c){ put(new THREE.CylinderGeometry(w / 2, w / 2, hgt, 24), m, c[0], hgt / 2, c[1]); });   // 꺾이는 곳은 둥글게
+  });
 }
 
 // ---- 네컷 부스 + 사진 벽 (로비) ----

@@ -4329,7 +4329,7 @@ function interactSpec(){   // 가까이 가면 나타나는 버튼
 $('treeNear').addEventListener('click', function(){ if (nearFn) nearFn(); });
 
 // ---- 병풍 책자 (광장 스폰 자리 앞) ----
-var SPAWN = {x: 0, z: 24}, BOOK_POS = {x: 0, z: 18}, BOOK_TOP = 1.3, BOOK_S = 1.4;
+var SPAWN = {x: 0, z: 42}, BOOK_POS = {x: 0, z: 36}, BOOK_TOP = 1.3, BOOK_S = 1.4;
 var bk = null;
 function buildBooklet(){
   put(new THREE.BoxGeometry(1.5, BOOK_TOP, .9), cm(0xf4eee3), BOOK_POS.x, BOOK_TOP / 2, BOOK_POS.z);   // 받침대
@@ -4421,7 +4421,7 @@ function bookOverlayRender(){
 }
 
 // ---- 눈 치운 흙길: 책자 → 트리 앞 → 네컷 부스 ----
-var PATH_POINTS = [[0, 18], [0, 3], [42, -4], [45, -4]], PATH_W = 3;   // 꺾이는 점 [x, z]와 길 폭 (칸)
+var PATH_POINTS = [[0, 36], [0, 3], [42, -4], [45, -4]], PATH_W = 3;   // 꺾이는 점 [x, z]와 길 폭 (칸)
 var PATH_RING_R = 15, PATH_RING = [];   // 트리를 한 바퀴 도는 둥근 길 (트리 중심에서의 거리)
 for (var ri = 0; ri <= 64; ri++){ var ra = ri / 64 * Math.PI * 2; PATH_RING.push([TREE_POS.x + Math.sin(ra) * PATH_RING_R, TREE_POS.z + Math.cos(ra) * PATH_RING_R]); }
 var PATH_SEGS = [];   // 길 토막 [시작점, 끝점]

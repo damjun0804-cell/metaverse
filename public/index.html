@@ -826,7 +826,8 @@ function dkStep(){
 }
 function dropDrink(){
   if (!myDrink) return;
-  myDrink.g.parent.remove(myDrink.g); myDrink.btn.remove(); myDrink = null;
+  if (myDrink.g.parent) myDrink.g.parent.remove(myDrink.g);
+  myDrink.btn.remove(); myDrink = null; applyLook(player, look);   // 원래 소품을 다시 들어요
 }
 function finishDrink(){
   dropDrink();
@@ -834,15 +835,19 @@ function finishDrink(){
   document.body.appendChild(b); scene.add(g); myDrink = {g: g, btn: b};
   closeDrink(); toast('의자에 앉으면 테이블에 올려놓아요 ☕');
 }
-scene.onBeforeRender = function(){   // 서 있으면 손에, 카페 의자에 앉으면 앞 테이블에
+scene.onBeforeRender = function(){   // 서 있으면 두 손에, 카페 의자에 앉으면 앞 테이블에
   if (!myDrink) return;
-  var g = myDrink.g, arm = player.userData.limbs && player.userData.limbs.aR; if (!arm) return;
-  if (seat && curId === 'cafe'){
-    if (g.parent !== scene) scene.add(g);
+  if (curId !== 'cafe'){ dropDrink(); return; }   // 카페를 나가면 자동으로 치워요
+  if (player.userData.cane || player.userData.hold) applyLook(player, Object.assign({}, look, {a: 0}));   // 사탕·선물은 잠시 내려놔요
+  var g = myDrink.g, limbs = player.userData.limbs, rig = player.userData.rig; if (!limbs) return;
+  if (seat){
+    if (g.parent !== scene){ scene.add(g); limbs.aL.rotation.z = limbs.aR.rotation.z = 0; }
+    g.scale.setScalar(1);
     g.position.set(seat.x + Math.sin(seat.th) * 1.05, 1.43, seat.z + Math.cos(seat.th) * 1.05); g.rotation.set(0, seat.th, 0);
   } else {
-    if (g.parent !== arm){ arm.add(g); g.position.set(0, -.82, .08); }
-    arm.rotation.x = -1.15; g.rotation.set(1.15, 0, 0);
+    if (g.parent !== rig) rig.add(g);
+    g.scale.setScalar(1.1); g.position.set(0, .95, .64); g.rotation.set(0, -Math.PI / 2, 0);   // 손잡이는 앞쪽
+    limbs.aL.rotation.set(-1.25, 0, .5); limbs.aR.rotation.set(-1.25, 0, -.5);   // 두 손으로 감싸요
   }
 };
 
@@ -3723,6 +3728,7 @@ function doSit(idx){
 }
 function standUp(){
   if (!seat) return;
+  if (myDrink && player.userData.limbs){ player.userData.limbs.aL.rotation.z = 0; player.userData.limbs.aR.rotation.z = 0; }
   var s = seat; seat = null; if (room) room.send('stand');
   var d = s.out || -1.0;   // 카페 의자는 뒤로, 벤치는 앞으로 일어나요
   player.position.x = s.x + Math.sin(s.th) * d; player.position.z = s.z + Math.cos(s.th) * d;

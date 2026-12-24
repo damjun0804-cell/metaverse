@@ -1624,7 +1624,7 @@ function moveSantaFly(dt){   // 트리 둘레를 크게 돌며 날아요
 }
 
 // ---- 카페 음료 만들기 (커피 · 코코아) ----
-var drinkHits = [], coffeeHits = [], myDrink = null, makerUI = null, soundMute = false;
+var myTok = '', drinkHits = [], coffeeHits = [], myDrink = null, makerUI = null, soundMute = false;
 function openMaker(srcId, title, prepare){
   if (makerUI || !joined) return;
   uiOpen = true; keys = {};
@@ -1667,7 +1667,7 @@ function takeCocoa(frame){
       for (var v = 0; v < g.attributes.position.count; v += 3) if ((at[v * 3 + 1] + at[v * 3 + 4] + at[v * 3 + 7]) / 3 >= cut) keep.push(v, v + 1, v + 2);
       if (!p){
         var u = m.uniforms, col = u ? u.uMilk.value.clone().lerp(u.uMixed.value, .25 + u.uMix.value * .75) : m.color.clone();
-        p = {pos: [], nor: [], uv: [], color: col.convertLinearToSRGB().getHex(), side: u ? THREE.DoubleSide : m.side, map: m.map ? m.map.image.toDataURL() : null, repeat: m.map ? [m.map.repeat.x, m.map.repeat.y] : null};
+        p = {pos: [], nor: [], uv: [], color: col.convertLinearToSRGB().getHex(), side: u ? THREE.DoubleSide : m.side, map: m.map ? m.map.image.toDataURL() : null, image: m.map ? m.map.image : null, repeat: m.map ? [m.map.repeat.x, m.map.repeat.y] : null};
         parts.set(m, p);
       }
       [['pos', 'position', 3], ['nor', 'normal', 3], ['uv', 'uv', 2]].forEach(function(k){
@@ -1678,14 +1678,15 @@ function takeCocoa(frame){
     }
     o.children.forEach(walk);
   })(cup);
-  holdDrink(cocoaModel({parts: Array.from(parts.values())}), '🍫 코코아 치우기');
+  var list = Array.from(parts.values());
+  holdDrink(cocoaModel({parts: list}), '🍫 코코아 치우기', {k: 'cocoa', id: ''}, list);
   closeMaker(); toast('의자에 앉으면 테이블에 올려놓아요 🍫', 4000);
 }
 function closeMaker(){ if (makerUI){ makerUI.remove(); makerUI = null; uiOpen = false; keys = {}; } }
 addEventListener('message', function(e){
   if (!makerUI || e.source !== makerUI.querySelector('iframe').contentWindow || !e.data) return;
   var c = e.data.coffee;
-  if (c){ holdDrink(coffeeModel(c), '☕ ' + c.name + ' ' + c.score + '점 · 치우기'); toast(c.name + ' ' + c.score + '점! 의자에 앉으면 테이블에 올려놓아요 ☕', 4000); }
+  if (c){ holdDrink(coffeeModel(c), '☕ ' + c.name + ' ' + c.score + '점 · 치우기', {k: 'coffee', menu: c.menu, ice: !!c.ice, score: c.score}); toast(c.name + ' ' + c.score + '점! 의자에 앉으면 테이블에 올려놓아요 ☕', 4000); }
   else return;
   closeMaker();
 });
@@ -1730,37 +1731,113 @@ function coffeeModel(c){   // 메뉴 순서: 에스프레소, 아메리카노, �
   if (m === 5) [[.8, .03], [.55, .08], [.3, .13]].forEach(function(q){ add(new THREE.SphereGeometry(R * q[0], 14, 8), '#fffdf8', 0, top + q[1], 0).scale.y = .55; });
   return g;
 }
-function holdDrink(g, label){   // 코코아·커피 공통: 손에 들고, 앉으면 테이블에
-  dropDrink();
+function holdDrink(g, label, info, parts){   // 코코아·커피 공통: 손에 들고, 앉으면 테이블에
+  dropDrink(true);
   var b = document.createElement('button'); b.type = 'button'; b.id = 'drinkDrop'; b.textContent = label; b.onclick = dropDrink;
-  document.body.appendChild(b); scene.add(g); myDrink = {g: g, btn: b};
+  document.body.appendChild(b); scene.add(g); myDrink = {g: g, btn: b, info: info, pack: parts ? packCocoa(parts) : null};
+  publishDrink();
 }
 
-function dropDrink(){
+function dropDrink(silent){
   if (!myDrink) return;
   if (myDrink.g.parent) myDrink.g.parent.remove(myDrink.g);
   myDrink.btn.remove(); myDrink = null; applyLook(player, look);   // 원래 소품을 다시 들어요
+  if (silent !== true && room && curId === 'cafe') room.send('drink', null);
+}
+// ---- 음료를 다른 사람에게도 보여 주기 ----
+function publishDrink(){
+  var d = myDrink, r = room; if (!d || !r || curId !== 'cafe') return;
+  r.send('drink', d.info);   // 먼저 바로 알리고
+  if (!d.pack) return;       // 코코아는 꾸민 모양을 올린 뒤 한 번 더 알려요
+  fetch('/api/cocoa', {method: 'POST', headers: {'Content-Type': 'application/json', 'x-drink-token': myTok}, body: d.pack})
+    .then(function(res){
+      if (res.status === 429) { setTimeout(function(){ if (myDrink === d && room === r) publishDrink(); }, 3200); return null; }
+      if (!res.ok) throw new Error('cocoa ' + res.status);
+      return res.json();
+    })
+    .then(function(j){ if (j && myDrink === d && room === r) r.send('drink', {k: 'cocoa', id: j.id}); })
+    .catch(function(e){ console.warn('코코아 모양을 보내지 못했어요 (다른 사람에게는 기본 컵으로 보여요)', e); });
+}
+function toB64(a){ var u = new Uint8Array(a.buffer), s = ''; for (var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+function fromB64(s){ var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
+function smallMap(img){ var c = document.createElement('canvas'); c.width = c.height = 256; c.getContext('2d').drawImage(img, 0, 0, 256, 256); return c.toDataURL('image/jpeg', .85); }
+function packCocoa(parts){   // 겹치는 점은 합치고 작은 정수로 줄여서 보내요
+  return JSON.stringify({parts: parts.map(function(p){
+    var seen = new Map(), pos = [], nor = [], uv = [], idx = [];
+    function q(v, s, max){ return Math.max(-max, Math.min(max, Math.round(v * s))); }
+    for (var v = 0; v < p.pos.length / 3; v++){
+      var a = [0, 1, 2].map(function(i){ return q(p.pos[v * 3 + i], 4000, 32767); }),
+          n = [0, 1, 2].map(function(i){ return q(p.nor[v * 3 + i], 127, 127); }),
+          t = [0, 1].map(function(i){ return q(p.uv[v * 2 + i], 4000, 32767); });
+      var key = a + ',' + n + ',' + t, j = seen.get(key);
+      if (j === undefined){ j = seen.size; seen.set(key, j); pos.push.apply(pos, a); nor.push.apply(nor, n); uv.push.apply(uv, t); }
+      idx.push(j);
+    }
+    return {pos: toB64(new Int16Array(pos)), nor: toB64(new Int8Array(nor)), uv: toB64(new Int16Array(uv)), idx: toB64(new Uint32Array(idx)),
+      color: p.color, side: p.side, map: p.image ? smallMap(p.image) : null, repeat: p.repeat};
+  })});
+}
+function unpackCocoa(k){
+  return {parts: k.parts.map(function(p){
+    var pos = new Int16Array(fromB64(p.pos)), nor = new Int8Array(fromB64(p.nor)), uv = new Int16Array(fromB64(p.uv)), idx = new Uint32Array(fromB64(p.idx));
+    var o = {pos: [], nor: [], uv: [], color: p.color, side: p.side, map: p.map, repeat: p.repeat};
+    for (var i = 0; i < idx.length; i++){
+      var j = idx[i];
+      for (var c = 0; c < 3; c++){ o.pos.push(pos[j * 3 + c] / 4000); o.nor.push(nor[j * 3 + c] / 127); }
+      o.uv.push(uv[j * 2] / 4000, uv[j * 2 + 1] / 4000);
+    }
+    return o;
+  })};
+}
+function freeDrink(g){
+  if (!g) return; if (g.parent) g.parent.remove(g);
+  g.traverse(function(o){ if (o.isMesh){ o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+}
+function dressOther(o){   // 음료를 들 때는 사탕·선물을 잠시 내려놔요
+  applyLook(o.g, o.drink && (o.look.a === 3 || o.look.a === 4) ? Object.assign({}, o.look, {a: 0}) : o.look);
+}
+function setOtherDrink(o, d){
+  var key = d ? JSON.stringify(d) : ''; if (key === o.dkey) return;
+  var had = !!o.drink; o.dkey = key;
+  function show(g){ freeDrink(o.drink); o.drink = g; scene.add(g); dressOther(o); }
+  if (!d){
+    freeDrink(o.drink); o.drink = null;
+    if (had){ var L = o.g.userData.limbs; if (L) L.aL.rotation.z = L.aR.rotation.z = 0; dressOther(o); }
+    return;
+  }
+  if (d.k === 'coffee'){ show(coffeeModel(d)); return; }
+  if (!d.id){ show(coffeeModel({menu: 5, score: 0})); return; }   // 모양을 받기 전에는 기본 컵
+  if (!o.drink) show(coffeeModel({menu: 5, score: 0}));
+  fetch('/api/cocoa/' + encodeURIComponent(d.id))
+    .then(function(res){ if (!res.ok) throw new Error('cocoa ' + res.status); return res.json(); })
+    .then(function(j){ if (others[o.id] === o && o.dkey === key) show(cocoaModel(unpackCocoa(j))); })
+    .catch(function(e){ console.warn('코코아 모양을 불러오지 못했어요', e); });
+}
+function tableSpot(g, s){   // 앉은 자리 앞 테이블 위 (자리마다 테이블 거리와 높이가 달라요)
+  var fwd = 1.05, top = 1.38, sn = Math.sin(s.th), cs = Math.cos(s.th);
+  if (s.out === 1.5){ fwd = 1.9; top = .87; }                              // 소파 앞 낮은 테이블
+  if (cs > .9 && s.z > 14){ fwd = 16.3 - s.z; top = 1.52; }                // 입구 벽 1인석 선반
+  if (cs < -.9 && s.z < -12){ fwd = .85; top = 1.32; }                     // 카운터 앞 스툴
+  g.position.set(s.x + sn * fwd, top, s.z + cs * fwd); g.rotation.set(0, s.th, 0);
+}
+function placeDrink(g, avatar, s){   // 앉아 있으면 테이블에, 서 있으면 두 손에
+  var limbs = avatar.userData.limbs, rig = avatar.userData.rig; if (!limbs) return;
+  if (s){
+    if (g.parent !== scene){ scene.add(g); limbs.aL.rotation.z = limbs.aR.rotation.z = 0; }
+    tableSpot(g, s);
+  } else {
+    if (g.parent !== rig) rig.add(g);
+    g.position.set(0, .88, .64); g.rotation.set(0, -Math.PI / 2, 0);        // 손잡이는 앞쪽
+    limbs.aL.rotation.set(-1.2, 0, .34); limbs.aR.rotation.set(-1.2, 0, -.34);   // 두 손으로 감싸요
+  }
 }
 scene.onBeforeRender = function(){   // 서 있으면 두 손에, 카페 의자에 앉으면 앞 테이블에
   if (!myDrink) return;
   if (curId !== 'cafe'){ dropDrink(); return; }   // 카페를 나가면 자동으로 치워요
   if (player.userData.cane || player.userData.hold) applyLook(player, Object.assign({}, look, {a: 0}));   // 사탕·선물은 잠시 내려놔요
-  var g = myDrink.g, limbs = player.userData.limbs, rig = player.userData.rig; if (!limbs) return;
-  if (seat){
-    if (g.parent !== scene){ scene.add(g); limbs.aL.rotation.z = limbs.aR.rotation.z = 0; }
-    g.scale.setScalar(1);
-    var fwd = 1.05, top = 1.38, sn = Math.sin(seat.th), cs = Math.cos(seat.th);   // 자리마다 테이블 거리와 높이가 달라요
-    var sofaSeat = seat.out === 1.5, wallSeat = cs > .9 && seat.z > 14, barSeat = cs < -.9 && seat.z < -12;
-    if (sofaSeat){ fwd = 1.9; top = .87; }                 // 소파 앞 낮은 테이블
-    if (wallSeat){ fwd = 16.3 - seat.z; top = 1.52; }      // 입구 벽 1인석 선반
-    if (barSeat){ fwd = .85; top = 1.32; }                 // 카운터 앞 스툴
-    g.position.set(seat.x + sn * fwd, top, seat.z + cs * fwd); g.rotation.set(0, seat.th, 0);
-  } else {
-    if (g.parent !== rig) rig.add(g);
-    g.scale.setScalar(1); g.position.set(0, .88, .64); g.rotation.set(0, -Math.PI / 2, 0);   // 손잡이는 앞쪽
-    limbs.aL.rotation.set(-1.2, 0, .34); limbs.aR.rotation.set(-1.2, 0, -.34);   // 두 손으로 감싸요
-    rig.updateMatrixWorld(true);   // 그리기 직전에 바꾼 자세를 바로 화면에 반영해요
-  }
+  if (!player.userData.limbs) return;
+  placeDrink(myDrink.g, player, seat);
+  if (!seat) player.userData.rig.updateMatrixWorld(true);   // 그리기 직전에 바꾼 자세를 바로 화면에 반영해요
 };
 
 var SOLID_MARGIN = .25;   // 트리 모델에서 캐릭터가 떨어지는 거리
@@ -2982,10 +3059,11 @@ var others = {}, idMap = {};   // idMap: 서버가 위치를 보낼 때 쓰는 �
 function addOther(p){
   if (others[p.id]) return;
   var g = makeAvatar(p.l, p.n); g.position.set(p.x,0,p.z); g.rotation.y = p.r;
-  others[p.id] = {g:g, n:p.n, i:p.i, tx:p.x, tz:p.z, tr:p.r, ty:p.y || 0, jy:p.y || 0, by:0, bs:{m:null, r:.5}, bR:p.b || 0}; idMap[p.i] = p.id;
+  others[p.id] = {id:p.id, g:g, look:p.l, seat:p.s, drink:null, dkey:'', n:p.n, i:p.i, tx:p.x, tz:p.z, tr:p.r, ty:p.y || 0, jy:p.y || 0, by:0, bs:{m:null, r:.5}, bR:p.b || 0}; idMap[p.i] = p.id;
   if (p.s >= 0){ g.userData.sitTarget = 1; g.userData.sitS = 1; g.userData.sitY = chairs[p.s] ? chairs[p.s].sy : .47; }
+  if (p.d) setOtherDrink(others[p.id], p.d);
 }
-function removeOther(id){ var o = others[id]; if (!o) return; if (o.bs && o.bs.m) scene.remove(o.bs.m); scene.remove(o.g); delete idMap[o.i]; delete others[id]; }
+function removeOther(id){ var o = others[id]; if (!o) return; if (o.bs && o.bs.m) scene.remove(o.bs.m); freeDrink(o.drink); scene.remove(o.g); delete idMap[o.i]; delete others[id]; }
 function clearOthers(){ for (var id in others) removeOther(id); idMap = {}; }
 
 // ---- 눈 ----
@@ -3248,7 +3326,7 @@ function bindRoom(r){
         player.position.set(SPAWN.x + (Math.random() - .5) * 3, 0, SPAWN.z + Math.random()); facing = Math.PI; player.rotation.y = facing; yaw = 0; lastSent = ''; }
       else { player.position.set(d.me.x, 0, d.me.z); facing = 0; yaw = 0; }
     }   // 재접속이면 내 위치·시점은 그대로 둬요
-    clearOthers(); d.players.forEach(addOther); updateHud();
+    clearOthers(); myTok = d.tok || ''; d.players.forEach(addOther); updateHud(); publishDrink();
     chatHist = []; var skew = d.now ? Date.now() - d.now : 0;   // 서버-내 시계 차이 보정
     (d.chat || []).forEach(function(c){ chatHist.push({n: c[0], t: c[1], ts: c[2], at: c[2] + skew}); }); pruneHist();   // 최근 30초 채팅만
     if (!d.re) chatHist.slice(-4).forEach(function(c){ addLog(c.n + ': ' + c.t, true); });
@@ -3257,7 +3335,7 @@ function bindRoom(r){
   });
   r.onMessage('join', function(p){ if (room!==r) return; addOther(p); updateHud(); addLog(p.n + '님이 입장했어요', true); });
   r.onMessage('leave', function(pid){ if (room!==r) return; var o = others[pid]; if (o) addLog(o.n + '님이 나갔어요', true); removeOther(pid); updateHud(); });
-  r.onMessage('sit', function(m){ if (room!==r) return; var o = others[idMap[m.i]]; if (!o) return; o.g.userData.sitTarget = m.c >= 0 ? 1 : 0; if (m.c >= 0 && chairs[m.c]) o.g.userData.sitY = chairs[m.c].sy; });
+  r.onMessage('sit', function(m){ if (room!==r) return; var o = others[idMap[m.i]]; if (!o) return; o.seat = m.c; o.g.userData.sitTarget = m.c >= 0 ? 1 : 0; if (m.c >= 0 && chairs[m.c]) o.g.userData.sitY = chairs[m.c].sy; });
   r.onMessage('sitok', function(m){ if (room!==r) return; if (seatPending === m.c) doSit(m.c); });
   r.onMessage('sitno', function(m){ if (room!==r) return; seatPending = -1; toast('다른 의자를 선택해주세요 🪑'); });
   r.onMessage('roll', function(m){
@@ -3277,7 +3355,8 @@ function bindRoom(r){
     }
   });
   r.onMessage('rank', function(l){ if (room!==r) return; updateRank(l); });
-  r.onMessage('look', function(m){ if (room!==r) return; var o = others[m.id]; if (o) applyLook(o.g, m.l); });
+  r.onMessage('look', function(m){ if (room!==r) return; var o = others[m.id]; if (o){ o.look = m.l; dressOther(o); } });
+  r.onMessage('drink', function(m){ if (room!==r) return; var o = others[idMap[m.i]]; if (o) setOtherDrink(o, m.d); });
   r.onMessage('snap', function(a){
     if (room !== r) return;
     for (var j=0; j+4<a.length; j+=5){   // [번호, x*10, z*10, 각도*10, 점프높이*100] 반복
@@ -4831,6 +4910,7 @@ function loop(){
     animSit(g, !!g.userData.sitTarget, g.userData.sitY, dt);
     animLimbs(g, t*10 + o.i*1.7, sp > .02 ? 1 : 0, (o.bR || 0) > 0, dt);
     stepBall(o.bs, g.position.x, g.position.z, g.rotation.y, o.bR || 0, dt);
+    if (o.drink){ placeDrink(o.drink, g, o.seat >= 0 ? chairs[o.seat] : null); o.drink.visible = g.visible; }
     if (o.bs.m) o.bs.m.visible = g.visible;
   }
 

@@ -1639,6 +1639,12 @@ function buildFanStand(){   // 책자 받침대 네 개를 길 끝에 나란히 
     rectCols.push({rot: rot, cx: x, cz: z, hx: .75, hz: .45});
   });
 }
+var AWARD = {file: 'award_all.glb', h: 3.6};   // 컨텐츠 책자와 항해일지 책자 사이의 상패. 크기는 h로 바꿔요
+function buildAward(){
+  loadGlb({file: AWARD.file, x: SPAWN.x, z: SPAWN.z + 5, h: AWARD.h, rot: Math.PI, env: true, bulbs: false, onLoad: function(g){
+    g.position.y = spawnTop; spawnProps.push(g);   // 스폰 돌바닥 위에 올려요
+  }});
+}
 function buildTrainFloor(){   // 기차와 스폰 자리에도 트리 밑과 같은 바닥을 깔아요
   stoneFloor(TOY.x, TOY.z, TOY.r + 4, null, true);
   stoneFloor(SPAWN.x, SPAWN.z, SPAWN_STONE_R, function(g, r, top){
@@ -1736,6 +1742,7 @@ function buildPlaza(leafM){
   buildCircleFloor();
   buildPath();
   buildFanStand();
+  buildAward();
   buildTrainFloor();
   buildToyTrain();
   buildSantaFly();
@@ -2155,6 +2162,13 @@ function glbFetch(cfg, cb){   // 이미 불러와 둔 게 있으면 바로, 없�
       if (o.isLight) o.visible = false;                  // 파일 안 라이트는 끄고 사이트 조명만 써요
       if (o.isMesh && o.material){
         o.userData.glbShared = true;                     // 보관소가 같이 쓰는 모델이라는 표시 (방을 바꿔도 GPU에서 안 지워요)
+        var pa = o.geometry.attributes.position;          // 좌표를 정수로 압축(quantization)한 모델은 실수로 풀어야 크기를 바르게 재요
+        if (pa.normalized){
+          var full = {5120: 127, 5121: 255}, A = (pa.data ? pa.data.array : pa.array), div = A instanceof Int16Array ? 32767 : A instanceof Uint16Array ? 65535 : A instanceof Int8Array ? full[5120] : full[5121];
+          var f = new Float32Array(pa.count * 3);
+          for (var q = 0; q < pa.count; q++){ f[q*3] = Math.max(-1, pa.getX(q) / div); f[q*3+1] = Math.max(-1, pa.getY(q) / div); f[q*3+2] = Math.max(-1, pa.getZ(q) / div); }
+          o.geometry.setAttribute('position', new THREE.BufferAttribute(f, 3)); o.geometry.boundingBox = null; o.geometry.boundingSphere = null;
+        }
         var arr = Array.isArray(o.material) ? o.material : [o.material];
         arr.forEach(function(m, mi){
           if (cfg.bulbs !== false && m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > .05){   // 빛나는 전구: 기본색이 거의 흰색이라 조명을 받으면 하얗게 떠요

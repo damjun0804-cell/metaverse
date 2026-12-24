@@ -139,6 +139,14 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 #tm .pgrid .paperbig{cursor:pointer}
 #tm .comp{margin-top:18px}
 #tm .comp textarea::placeholder{color:inherit;opacity:.65}
+#drinkUI{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(40,20,15,.6);padding:10px}
+#drinkUI .dbox{width:min(420px,100%);max-height:100%;overflow:auto;background:#fffaf3;color:#3c1d17;border-radius:24px;padding:14px;text-align:center}
+#drinkUI .dv canvas{display:block;margin:0 auto}
+#drinkUI .drow{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+#drinkUI button,#drinkDrop{font:inherit;border:0;border-radius:14px;min-height:44px;padding:0 14px;background:#f7dcd8;color:#3c1d17;cursor:pointer;touch-action:none;user-select:none}
+#drinkUI button.on{background:#c3263f;color:#fff}#drinkUI button:disabled{opacity:.4}
+#drinkUI button.dot{width:40px;min-height:40px;padding:0;border-radius:50%}#drinkUI button.dot.on{outline:3px solid #3c1d17;outline-offset:2px}
+#drinkDrop{position:fixed;left:12px;top:50%;z-index:20}
 #intro{position:fixed;inset:0;z-index:60;background:#f4f3ef;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:12px;touch-action:pan-y pinch-zoom}
 #introImg{width:min(100%,calc((100vh - 100px) * 16 / 9));aspect-ratio:16/9;object-fit:contain;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.18);cursor:pointer;user-select:none}
 #introNav{display:flex;align-items:center;gap:16px;color:#333}
@@ -659,6 +667,111 @@ function moveSantaFly(dt){   // 트리 둘레를 크게 돌며 날아요
   f.g.rotation.set(Math.cos(f.t * 1.1) * -.08, -a, 0, 'YXZ');
   f.legs.forEach(function(l, i){ l.rotation.x = Math.sin(f.t * 6 + (i < 2 ? 0 : Math.PI)) * .6; });
 }
+
+// ---- 카페 음료 만들기 ----
+var drinkHits = [], myDrink = null, dk = null, dkUI = null, dkView = null;
+var DK_CUPS = [['기본 머그', 1.8, function(t){ return 1; }], ['통통 머그', 1.6, function(t){ return .84 + .3 * Math.sin(Math.PI * (.1 + t * .82)); }], ['넓은 잔', 1.35, function(t){ return .66 + .56 * Math.pow(t, .75); }]];
+var DK_COLORS = [['#c22f45', '#ffe3dc'], ['#f8eee0', '#c22f45'], ['#2f7060', '#f5efdc'], ['#84bdd8', '#ffffff'], ['#ee9238', '#fff2d9'], ['#37406e', '#ffdc8c']];
+var DK_PATS = ['무지', '눈송이', '줄무늬', '하트', '물방울'];
+var DK_FLAVS = [['밀크 초코', '#a76a45'], ['다크 초코', '#5c3323'], ['화이트 초코', '#f6e2bd'], ['딸기', '#f09db0']];
+var DK_TOPS = ['마시멜로', '휘핑크림', '별 쿠키', '지팡이 사탕', '시나몬', '초코 가루', '스프링클'];
+function drinkModel(d){   // 고른 모양 그대로의 3D 컵 (미리보기·손·테이블이 같이 써요)
+  var g = new THREE.Group(), R = .22, cup = DK_CUPS[d.cup], H = cup[1] * R, col = DK_COLORS[d.color];
+  function mat(c, o){ return new THREE.MeshLambertMaterial(Object.assign({color: c}, o || {})); }
+  function add(geo, c, x, y, z){ var m = new THREE.Mesh(geo, mat(c)); m.position.set(x, y, z); g.add(m); return m; }
+  var cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
+  var x = cv.getContext('2d'); x.fillStyle = col[0]; x.fillRect(0, 0, 512, 128);
+  x.fillStyle = col[1]; x.font = '40px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  if (d.pat === 2) for (var i = 0; i < 3; i++) x.fillRect(0, 22 + i * 36, 512, 12);
+  else if (d.pat) for (i = 0; i < 16; i++) x.fillText({1: '❄', 3: '♥', 4: '●'}[d.pat], 32 + i % 8 * 64, i < 8 ? 40 : 92);
+  var pts = []; for (i = 0; i <= 10; i++) pts.push(new THREE.Vector2(R * cup[2](i / 10), H * i / 10));
+  var wall = new THREE.Mesh(new THREE.LatheGeometry(pts, 24), mat(0xffffff, {map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide})); g.add(wall);
+  add(new THREE.CircleGeometry(R * cup[2](0), 24), col[0], 0, .005, 0).rotation.x = -Math.PI / 2;
+  var h = add(new THREE.TorusGeometry(H * .26, .035, 8, 16, Math.PI), col[0], R * cup[2](.5), H * .52, 0); h.rotation.z = -Math.PI / 2;
+  if (d.fill <= 0) return g;
+  var t = .12 + d.fill * .78, y = H * t, lr = R * cup[2](t) * .97;
+  var milk = new THREE.Color('#fffaf3').lerp(new THREE.Color(DK_FLAVS[d.flav][1]), .25 + d.mix * .75);
+  add(new THREE.CircleGeometry(lr, 24), milk, 0, y, 0).rotation.x = -Math.PI / 2;
+  function spot(i, f){ var a = i * 2.4, r = lr * f * Math.sqrt((i + .5) / 6 % 1); return [Math.cos(a) * r, Math.sin(a) * r]; }
+  var top = y;
+  if (d.tops[1]){ [[.8, .03], [.6, .09], [.4, .14], [.2, .19]].forEach(function(q){ add(new THREE.SphereGeometry(lr * q[0], 14, 8), '#fffdf8', 0, y + q[1], 0).scale.y = .6; }); top = y + .2; }
+  if (d.tops[0]) for (i = 0; i < 5; i++){ var p = spot(i, .75); add(new THREE.CylinderGeometry(.045, .045, .06, 10), i % 2 ? '#ffd9e2' : '#ffffff', p[0], y + .04 + (d.tops[1] ? .07 : 0), p[1]).rotation.set(i, 0, i * 2); }
+  if (d.tops[2]) add(new THREE.CylinderGeometry(.09, .09, .03, 5), '#e0a85c', 0, top + .03, .02).rotation.x = .35;
+  if (d.tops[3]){ var c = add(new THREE.CylinderGeometry(.022, .022, .4, 8), '#ffffff', lr * .5, y + .14, 0); c.rotation.z = -.3;
+    for (i = 0; i < 4; i++) add(new THREE.CylinderGeometry(.024, .024, .04, 8), '#d8343a', lr * .5 + (i - 1.5) * .025, y + .14 + (i - 1.5) * .085, 0).rotation.z = -.3;
+    add(new THREE.TorusGeometry(.055, .022, 8, 12, Math.PI), '#d8343a', lr * .5 + .11, y + .33, 0).rotation.z = -.3; }
+  if (d.tops[4]) add(new THREE.CylinderGeometry(.025, .025, .42, 8), '#8a4b22', -lr * .5, y + .13, 0).rotation.z = .35;
+  [5, 6].forEach(function(k){ if (d.tops[k]) for (var i = 0; i < 18; i++){ var p = spot(i, .8);
+    add(new THREE.BoxGeometry(.018, .012, k === 6 ? .045 : .018), k === 5 ? '#4b271b' : ['#d8343a', '#f2c230', '#3a6fd8', '#2f9d5f'][i % 4], p[0], (d.tops[1] ? y + .19 - Math.hypot(p[0], p[1]) * .5 : y + .012), p[1]).rotation.y = i; } });
+  return g;
+}
+function dkShow(){
+  if (dkView.model) dkView.scene.remove(dkView.model);
+  dkView.model = drinkModel(dk); dkView.scene.add(dkView.model);
+}
+function openDrink(){
+  if (dkUI || !joined) return;
+  uiOpen = true; keys = {};
+  dk = {cup: 0, color: 0, pat: 1, flav: 0, fill: 0, mix: 0, tops: [], step: 0};
+  if (!dkView){
+    var r = new THREE.WebGLRenderer({antialias: true, alpha: true}); r.setSize(240, 200); r.setPixelRatio(Math.min(devicePixelRatio, 2));
+    var sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 1.2, .1, 10); cam.position.set(0, .9, 1.45); cam.lookAt(0, .27, 0);
+    sc.add(new THREE.HemisphereLight(0xffffff, 0x886655, 1.1));
+    dkView = {r: r, scene: sc, cam: cam};
+  }
+  dkUI = document.createElement('div'); dkUI.id = 'drinkUI';
+  dkUI.innerHTML = '<div class="dbox"><b></b><div class="dv"></div><div class="dbody"></div></div>';
+  dkUI.querySelector('.dv').appendChild(dkView.r.domElement);
+  document.body.appendChild(dkUI); dkShow(); dkStep();
+  (function spin(){ if (!dkUI) return; dkView.model.rotation.y = Math.sin(performance.now() / 1400) * .7; dkView.r.render(dkView.scene, dkView.cam); requestAnimationFrame(spin); })();
+}
+function closeDrink(){ if (dkUI){ dkUI.remove(); dkUI = null; uiOpen = false; keys = {}; } }
+function dkStep(){
+  var body = dkUI.querySelector('.dbody'); body.innerHTML = '';
+  dkUI.querySelector('b').textContent = '☕ ' + ['컵 고르기', '우유 붓기', '젓기', '토핑 올리기'][dk.step];
+  function row(){ var d = document.createElement('div'); d.className = 'drow'; body.appendChild(d); return d; }
+  function btn(p, text, fn, on){ var b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (on) b.className = 'on'; if (fn) b.onclick = fn; p.appendChild(b); return b; }
+  function pick(list, key, label){ var p = row(); list.forEach(function(v, i){
+    var b = btn(p, label ? label(v) : '', function(){ dk[key] = i; dkShow(); dkStep(); }, dk[key] === i);
+    if (!label){ b.style.background = v[0]; b.classList.add('dot'); b.setAttribute('aria-label', '컵 색 ' + (i + 1)); } }); }
+  function hold(text, key, speed){   // 누르고 있는 동안 차올라요
+    var b = btn(row(), text), on = false, last = 0;
+    function tick(now){ if (!on || !dkUI) return; dk[key] = Math.min(1, dk[key] + (now - last) / speed); last = now; dkShow(); next.disabled = dk[key] < .6; if (dk[key] < 1) requestAnimationFrame(tick); }
+    function start(e){ e.preventDefault(); if (on) return; on = true; last = performance.now(); requestAnimationFrame(tick); }
+    function stop(){ on = false; }
+    b.onpointerdown = start; b.onpointerup = b.onpointercancel = b.onpointerleave = stop;
+    b.onkeydown = function(e){ if (e.key === ' ' || e.key === 'Enter') start(e); }; b.onkeyup = b.onblur = stop;
+  }
+  if (dk.step === 0){ pick(DK_CUPS, 'cup', function(v){ return v[0]; }); pick(DK_COLORS, 'color'); pick(DK_PATS, 'pat', String); }
+  if (dk.step === 1){ pick(DK_FLAVS, 'flav', function(v){ return v[0]; }); hold('🥛 꾹 눌러서 붓기', 'fill', 1800); }
+  if (dk.step === 2) hold('🥄 꾹 눌러서 젓기', 'mix', 2200);
+  if (dk.step === 3){ var p = row(); DK_TOPS.forEach(function(n, i){ btn(p, n, function(){ dk.tops[i] = !dk.tops[i]; dkShow(); dkStep(); }, dk.tops[i]); }); }
+  var nav = row();
+  btn(nav, dk.step ? '이전' : '취소', function(){ if (!dk.step) return closeDrink(); dk.step--; dkStep(); });
+  var next = btn(nav, dk.step === 3 ? '완성! 들고 가기' : '다음', function(){ if (dk.step < 3){ dk.step++; dkStep(); } else finishDrink(); }, true);
+  next.disabled = (dk.step === 1 && dk.fill < .6) || (dk.step === 2 && dk.mix < .6);
+}
+function dropDrink(){
+  if (!myDrink) return;
+  myDrink.g.parent.remove(myDrink.g); myDrink.btn.remove(); myDrink = null;
+}
+function finishDrink(){
+  dropDrink();
+  var g = drinkModel(dk), b = document.createElement('button'); b.type = 'button'; b.id = 'drinkDrop'; b.textContent = '☕ 음료 치우기'; b.onclick = dropDrink;
+  document.body.appendChild(b); scene.add(g); myDrink = {g: g, btn: b};
+  closeDrink(); toast('의자에 앉으면 테이블에 올려놓아요 ☕');
+}
+scene.onBeforeRender = function(){   // 서 있으면 손에, 카페 의자에 앉으면 앞 테이블에
+  if (!myDrink) return;
+  var g = myDrink.g, arm = player.userData.limbs && player.userData.limbs.aR; if (!arm) return;
+  if (seat && curId === 'cafe'){
+    if (g.parent !== scene) scene.add(g);
+    g.position.set(seat.x + Math.sin(seat.th) * 1.05, 1.43, seat.z + Math.cos(seat.th) * 1.05); g.rotation.set(0, seat.th, 0);
+  } else {
+    if (g.parent !== arm){ arm.add(g); g.position.set(0, -.82, .08); }
+    arm.rotation.x = -1.15; g.rotation.set(1.15, 0, 0);
+  }
+};
 
 var SOLID_MARGIN = .25;   // 트리 모델에서 캐릭터가 떨어지는 거리
 
@@ -1301,6 +1414,10 @@ function buildCafe(){
   // 문 + 리스
   bx(2.8, 3.7, .16, 0x5a3a22, 0, 1.85, HZ - .08); bx(2.3, 3.3, .1, 0x8a5a3a, 0, 1.65, HZ - .17); bx(1.1, 1.3, .06, 0xcfe8ff, 0, 2.3, HZ - .24);
   sph(.09, 0xf2c230, .8, 1.6, HZ - .25); put(new THREE.TorusGeometry(.5, .13, 8, 18), cm(0x2f7d4f), 0, 3.0, HZ - .3); sph(.14, 0xd8343a, 0, 2.5, HZ - .32);
+  drinkHits = [-3, 7].map(function(mx){   // 커피머신을 누르면 음료 만들기
+    var m = new THREE.Mesh(new THREE.BoxGeometry(2, 1.8, 1.4), new THREE.MeshBasicMaterial({visible: false}));
+    m.position.set(mx, 2, -HZ + 2.5); m.userData.keep = true; world.add(m); return m;
+  });
   // 카운터 · 계산대 · 커피머신 · 선반 (뒷벽을 따라 길게)
   var CZ = -HZ + 2.7, CX = 0;   // 뒷벽 배치: 메뉴판 · 작업대(카운터) · 메뉴판 순서로, 카운터를 가운데에 놓아요
   bx(22, 1.2, 1.6, 0x7a4a2a, CX, .6, CZ); bx(22.4, .12, 1.9, 0xd9b98a, CX, 1.26, CZ);
@@ -3111,6 +3228,8 @@ function openMail(){   // 우체부 가까이에서만 편지를 쓸 수 있어�
 }
 function interactSpec(){   // 가까이 가면 나타나는 버튼
   if (boothRun) return null;
+  if (curId === 'cafe' && !seat) for (var di = 0; di < drinkHits.length; di++){ var dp = drinkHits[di].position;
+    if (Math.hypot(player.position.x - dp.x, player.position.z - dp.z) < 4.5) return {x: dp.x, z: dp.z, r: 4.5, label: '☕ 음료 만들기', fn: openDrink}; }
   if (curId === 'plaza' && inBooth()) return {x: player.position.x, z: player.position.z, r: 1, label: '📸 다 같이 네컷 찍기', fn: openColorPicker};
   if (inHouse >= 0) return (houseExitPos && houseM && houseM.lv === 1) ? {x: houseExitPos.x, z: houseExitPos.z, r: 3.2, label: '🚪 밖으로 나가기', fn: leaveHouse} : null;
   if (curId === 'post' && mailGroup){ var hi = nearHouse(); if (hi >= 0){ var hd0 = houseDoor(hi); return {x: hd0.x, z: hd0.z, r: HOUSE_NEAR_R, label: '🏠 ' + houseName(hi) + ' 들어가기', fn: function(){ enterHouse(hi); }}; } }
@@ -3579,6 +3698,7 @@ canvas.addEventListener('pointerup', function(e){
   if (Math.hypot(e.clientX - s0.x, e.clientY - s0.y) > 8 || performance.now() - s0.t > 400) return;
   var rc = new THREE.Raycaster();
   rc.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
+  if (curId === 'cafe' && !seat && rc.intersectObjects(drinkHits).length){ openDrink(); return; }
   if (curId === 'plaza' && bk && !boothRun && rc.intersectObjects(bk.book.panels).length){ openBooklet(); return; }
   if (curId === 'plaza' && boothWall && !boothRun){   // 사진 벽의 사진을 눌렀는지 먼저 확인
     var ph = rc.intersectObjects(boothWall.children);

@@ -201,7 +201,7 @@ function cleanDrink(m, p) {
 }
 
 // ---- 네컷 부스 (로비): 화면의 BOOTH 위치와 같아야 해요 ----
-const BOOTH = { x: 48, z: -4 }, BOOTH_MAX = 20;
+const BOOTH = { x: 40, z: -35 }, BOOTH_MAX = 20;
 const BOOTH_REMOVER = "스비컴"; // 벽의 사진을 내릴 수 있는 닉네임
 let boothPhotos = []; // 최신 사진 경로가 앞
 const inBooth = (p) => Math.abs(p.x - BOOTH.x) < 4 && Math.abs(p.z - BOOTH.z) < 7;

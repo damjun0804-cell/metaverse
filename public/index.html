@@ -4672,6 +4672,7 @@ function buildPath(){
         var q = at(t + rnd() * .3, s * (half + .45 + rnd() * .2)), rad = .26 + rnd() * .26;
         if (pathDist(q[0], q[1]) < half + .35 || onBoothFloor({x: q[0] + Math.cos(BOOTH_ROT), z: q[1] - Math.sin(BOOTH_ROT)})) return;   // 꺾이는 안쪽과 부스 입구는 비워요
         if (onStone(q[0], q[1], .5)) return;   // 돌바닥 위에는 눈더미를 쌓지 않아요
+        var bq = boothL({x: q[0], z: q[1]}); if (bq.x > -22 && bq.x < 4.5 && Math.abs(bq.z) < 9) return;   // 부스 앞(촬영 화면)에는 눈덩이를 쌓지 않아요
         var lump = put(new THREE.SphereGeometry(rad, 8, 5), cm(rnd() < .8 ? 0xf7faff : 0xdde6f2), q[0], rad * .15, q[1]); lump.scale.y = .6 + rnd() * .3;
       });
     }

@@ -2,6 +2,7 @@
 // 눈덩이 기록과 채팅은 Supabase에 저장돼서 서버를 다시 켜도 남아요 (환경변수 SUPABASE_URL, SUPABASE_SECRET_KEY 필요)
 const http = require("http");
 const path = require("path");
+const crypto = require("crypto");
 const express = require("express");
 const { Server, Room, matchMaker } = require("colyseus");
 const { WebSocketTransport } = require("@colyseus/ws-transport");
@@ -172,7 +173,32 @@ function spawn(room) {
   if (room === "cafe") return { x: (Math.random() - 0.5) * 6, z: 13.8 + Math.random() * 1.8 };
   return { x: (Math.random() - 0.5) * 8, z: 4 + Math.random() * 4 };
 }
-const pub = (p) => ({ id: p.id, i: p.i, x: p.x, z: p.z, y: p.y, r: p.r, n: p.n, l: p.l, s: p.sit, b: p.rolling ? +ballR(p.dist).toFixed(2) : 0 });
+const pub = (p) => ({ id: p.id, i: p.i, x: p.x, z: p.z, y: p.y, r: p.r, n: p.n, l: p.l, s: p.sit, d: p.drink || undefined, b: p.rolling ? +ballR(p.dist).toFixed(2) : 0 });
+
+// ---- 카페 음료: 손에 들거나 테이블에 올린 음료를 다른 사람도 볼 수 있게 ----
+// 커피는 메뉴 정보만, 코코아는 꾸민 모양(3D)을 따로 올려 받아 메모리에만 잠깐 보관해요
+const tokens = new Map();  // 올리기 권한: 비밀 토큰 -> 플레이어 (본인에게만 알려줘요)
+const cocoas = new Map();  // 코코아 id -> JSON 문자열 (한 사람당 1개)
+const COCOA_MAX = "4mb";
+const isB64 = (s) => typeof s === "string" && /^[A-Za-z0-9+/]*={0,2}$/.test(s);
+function cleanCocoa(body) {
+  const parts = body && body.parts;
+  if (!Array.isArray(parts) || !parts.length || parts.length > 80) return null;
+  const out = [];
+  for (const q of parts) {
+    if (!q || ![q.pos, q.nor, q.uv, q.idx].every(isB64)) return null;
+    const map = typeof q.map === "string" && q.map.startsWith("data:image/jpeg;base64,") && isB64(q.map.slice(23)) ? q.map : null;
+    const rep = Array.isArray(q.repeat) && q.repeat.every(Number.isFinite) ? q.repeat.slice(0, 2) : [1, 1];
+    out.push({ pos: q.pos, nor: q.nor, uv: q.uv, idx: q.idx, map, repeat: rep, color: (q.color >>> 0) & 0xffffff, side: [0, 1, 2].includes(q.side) ? q.side : 0 });
+  }
+  return JSON.stringify({ parts: out });
+}
+function cleanDrink(m, p) {
+  if (!m) return null;
+  if (m.k === "coffee" && Number.isInteger(m.menu) && m.menu >= 0 && m.menu <= 5) return { k: "coffee", menu: m.menu, ice: !!m.ice, score: Math.max(0, Math.min(100, Math.floor(Number(m.score)) || 0)) };
+  if (m.k === "cocoa") return { k: "cocoa", id: m.id && m.id === p.cocoaId ? p.cocoaId : "" };
+  return null;
+}
 
 // ---- 네컷 부스 (로비): 화면의 BOOTH 위치와 같아야 해요 ----
 const BOOTH = { x: 48, z: -4 }, BOOTH_MAX = 20;
@@ -227,7 +253,7 @@ class GameRoom extends Room {
       const first = !p.ready, re = !!p.resync; // re: 끊겼다가 돌아온 연결
       p.ready = true; p.resync = false;
       const others = [...this.players.values()].filter((q) => q.ready && q.id !== p.id).map(pub);
-      client.send("init", { id: p.id, me: pub(p), re: re ? 1 : 0, room: this.roomName, players: others, booth: this.roomName === "plaza" ? boothPhotos : undefined, rank: this.roomName === "hill" ? this.top() : undefined, snow: this.roomName === "hill" ? this.allSnow(p) : undefined, chat: (chatCache[this.roomName] || []).filter((c) => Date.now() - c[2] < CHAT_SHOW_MS), now: Date.now() });
+      client.send("init", { id: p.id, tok: p.tok, me: pub(p), re: re ? 1 : 0, room: this.roomName, players: others, booth: this.roomName === "plaza" ? boothPhotos : undefined, rank: this.roomName === "hill" ? this.top() : undefined, snow: this.roomName === "hill" ? this.allSnow(p) : undefined, chat: (chatCache[this.roomName] || []).filter((c) => Date.now() - c[2] < CHAT_SHOW_MS), now: Date.now() });
       if (first) this.broadcast("join", pub(p), { except: client }); // 재접속은 다른 사람에게 다시 알리지 않아요
       if (re && p.rolling) p.dirtyBall = true; // 굴리던 눈덩이 크기를 다시 보내요
     });
@@ -443,6 +469,18 @@ class GameRoom extends Room {
       this.broadcast("sit", { i: p.i, c: -1 }, { except: client });
     });
 
+    // 카페 음료: 들기 / 치우기 (앉았는지는 'sit'으로 이미 알려져요)
+    this.onMessage("drink", (client, m) => {
+      const p = this.players.get(client.sessionId);
+      if (!p || !p.ready || this.roomName !== "cafe") return;
+      const now = Date.now();
+      if (now - p.dt > 2000) { p.dt = now; p.dc = 0; }
+      if (++p.dc > 10) return;
+      p.drink = cleanDrink(m, p);
+      if (!p.drink && p.cocoaId) { cocoas.delete(p.cocoaId); p.cocoaId = ""; }
+      this.broadcast("drink", { i: p.i, d: p.drink }, { except: client });
+    });
+
     // 0.1초마다, "움직인 사람"만 작은 정수로 묶어서 전송: [번호, x*10, z*10, 각도*10, 점프높이*100, ...]
     this.clock.setInterval(() => {
       const flat = [];
@@ -480,8 +518,9 @@ class GameRoom extends Room {
     const sp = spawn(this.roomName);
     const cid = String((options && options.cid) || "").slice(0, 40);
     if (cid) this.players.forEach((q) => { if (q.cid === cid && q.hold) q.hold.reject(false); }); // 새로고침 전의 내 캐릭터(분신)를 바로 치워요
+    const tok = crypto.randomBytes(16).toString("hex");
     this.players.set(client.sessionId, {
-      cid,
+      cid, tok, room: this.roomName, drink: null, cocoaId: "", cocoaAt: 0, dt: 0, dc: 0,
       id: client.sessionId,
       i: this.nextIdx++,
       x: sp.x, z: sp.z, y: 0,
@@ -489,6 +528,7 @@ class GameRoom extends Room {
       ready: false, dirty: false, last: 0, lastLook: 0, mt: 0, mc: 0,
       sit: -1, rolling: false, dist: 0, dirtyBall: false, uid: null, authed: false,
     });
+    tokens.set(tok, this.players.get(client.sessionId));
     counts[this.roomName]++;
   }
 
@@ -508,6 +548,7 @@ class GameRoom extends Room {
     }
     if (p) this.board.delete(p.id); // 나간 손님의 임시 기록이 랭킹에 남지 않게
     this.players.delete(client.sessionId);
+    if (p) { tokens.delete(p.tok); cocoas.delete(p.cocoaId); }
     counts[this.roomName] = Math.max(0, counts[this.roomName] - 1);
     if (p && p.sit >= 0) this.seats.delete(p.sit);
     if (p && p.ready) this.broadcast("leave", client.sessionId);
@@ -534,6 +575,28 @@ app.use(express.static(path.join(__dirname, "public"), {
 app.get("/api/rooms", (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.json(ROOMS.map((r) => ({ id: r.id, name: r.name, count: counts[r.id], max: MAX })));
+});
+
+app.post("/api/cocoa",
+  (req, res, next) => { // 큰 본문을 읽기 전에 카페에 있는 사람인지 먼저 확인해요
+    const p = tokens.get(String(req.get("x-drink-token") || ""));
+    if (!p || p.room !== "cafe") return res.sendStatus(403);
+    if (Date.now() - p.cocoaAt < 3000) return res.sendStatus(429);
+    p.cocoaAt = Date.now(); req.player = p; next();
+  },
+  express.json({ limit: COCOA_MAX }),
+  (req, res) => {
+    const p = req.player, json = cleanCocoa(req.body);
+    if (!json || tokens.get(p.tok) !== p) return res.sendStatus(400);
+    cocoas.delete(p.cocoaId);
+    p.cocoaId = crypto.randomBytes(12).toString("hex");
+    cocoas.set(p.cocoaId, json);
+    res.json({ id: p.cocoaId });
+  });
+app.get("/api/cocoa/:id", (req, res) => {
+  const json = cocoas.get(req.params.id);
+  if (!json) return res.sendStatus(404);
+  res.type("json").send(json);
 });
 
 const server = http.createServer(app);

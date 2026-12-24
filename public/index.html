@@ -1617,6 +1617,7 @@ function openDrink(){   // 토핑을 다 올리면 바로 들고 가요
     m.addEventListener('click', function(){ soundMute = m.getAttribute('aria-pressed') === 'true'; });
   };
 }
+window.takeCocoa = takeCocoa;   // 코코아 화면(iframe)에서 부를 수 있게 내보내요
 function takeCocoa(frame){
   if (!makerUI || !frame.isConnected) return;   // 그사이 닫았으면 그만
   var w = frame.contentWindow, d = frame.contentDocument;

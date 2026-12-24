@@ -154,6 +154,7 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 #drinkUI button.on{box-shadow:inset 0 0 0 3px #c3263f;background:#fff}
 #drinkUI button.main{background:#c3263f;color:#fff;font-size:18px}#drinkUI button:disabled{opacity:.45}
 #drinkUI .drow>button.dot{flex:none;width:44px;min-height:44px;padding:0;border-radius:50%}#drinkUI button.dot.on{box-shadow:0 0 0 3px #fffaf3,0 0 0 6px #c3263f}
+#drinkUI .mute{position:absolute;left:8px;top:8px;width:44px;padding:0}
 #drinkUI .close{position:absolute;right:8px;top:8px;min-height:44px}
 #coffeeUI{position:fixed;inset:0;z-index:60;background:#000}#coffeeUI iframe{width:100%;height:100%;border:0;display:block}
 #coffeeUI>button{position:absolute;right:12px;top:64px;min-height:40px;padding:0 16px;border:0;border-radius:14px;background:#fffaf3;color:#3c1d17;font:15px Jua,sans-serif;cursor:pointer}
@@ -1175,13 +1176,38 @@ function coffeeModel(c){   // 메뉴 순서: 에스프레소, 아메리카노, �
   if (m === 5) [[.8, .03], [.55, .08], [.3, .13]].forEach(function(q){ add(new THREE.SphereGeometry(R * q[0], 14, 8), '#fffdf8', 0, top + q[1], 0).scale.y = .55; });
   return g;
 }
-function holdDrink(g, label){   // 핫초코·커피 공통: 손에 들고, 앉으면 테이블에
+function holdDrink(g, label){   // 코코아·커피 공통: 손에 들고, 앉으면 테이블에
   dropDrink();
   var b = document.createElement('button'); b.type = 'button'; b.id = 'drinkDrop'; b.textContent = label; b.onclick = dropDrink;
   document.body.appendChild(b); scene.add(g); myDrink = {g: g, btn: b};
 }
 
-// ---- 카페 핫초코 만들기 ----
+// ---- 코코아 효과음 (커피 게임과 같은 방식) ----
+var dkAc = null, dkHiss = null, dkMute = false;
+function dkWake(){ if (dkMute) return; try { dkAc = dkAc || new (window.AudioContext || window.webkitAudioContext)(); if (dkAc.state === 'suspended') dkAc.resume(); } catch (e) { dkMute = true; } }
+function dkTone(f0, f1, len, vol, type, wait){
+  if (!dkAc || dkMute) return;
+  var t = dkAc.currentTime + (wait || 0), o = dkAc.createOscillator(), g = dkAc.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + len);
+  o.connect(g).connect(dkAc.destination); o.start(t); o.stop(t + len);
+}
+function dkNoise(vol, freq, q){   // 붓기·젓기 소리 (vol 0이면 멈춤)
+  if (!dkAc) return;
+  if (!dkHiss){
+    var b = dkAc.createBuffer(1, dkAc.sampleRate, dkAc.sampleRate), d = b.getChannelData(0);
+    for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    var src = dkAc.createBufferSource(), f = dkAc.createBiquadFilter(), g = dkAc.createGain();
+    f.type = 'bandpass'; g.gain.value = 0; src.buffer = b; src.loop = true; src.connect(f).connect(g).connect(dkAc.destination); src.start();
+    dkHiss = {f: f, g: g};
+  }
+  dkHiss.g.gain.setTargetAtTime(dkMute ? 0 : vol, dkAc.currentTime, .04);
+  if (vol){ dkHiss.f.frequency.setTargetAtTime(freq, dkAc.currentTime, .05); dkHiss.f.Q.value = q; }
+}
+function dkClick(){ dkWake(); dkTone(660, 880, .1, .07, 'triangle'); }
+function dkChime(){ [659, 880, 1175].forEach(function(f, i){ dkTone(f, f, .28, .1, 'triangle', i * .08); }); }
+
+// ---- 카페 코코아 만들기 ----
 var drinkHits = [], myDrink = null, dk = null, dkUI = null, dkView = null;
 var DK_CUPS = [['기본 머그', 1.8, function(t){ return 1; }], ['통통 머그', 1.6, function(t){ return .84 + .3 * Math.sin(Math.PI * (.1 + t * .82)); }], ['넓은 잔', 1.35, function(t){ return .66 + .56 * Math.pow(t, .75); }]];
 var DK_COLORS = [['#c22f45', '#ffe3dc'], ['#f8eee0', '#c22f45'], ['#2f7060', '#f5efdc'], ['#84bdd8', '#ffffff'], ['#ee9238', '#fff2d9'], ['#37406e', '#ffdc8c']];
@@ -1294,26 +1320,31 @@ function openDrink(){
   dkUI = document.createElement('div'); dkUI.id = 'drinkUI';
   dkUI.innerHTML = '<div class="dv"></div><header><h1>나만의 코코아</h1><p class="say" aria-live="polite"></p></header><button type="button" class="close">닫기</button><section class="panel"><ol></ol><div class="dbody"></div></section>';
   dkUI.querySelector('.close').onclick = closeDrink;
+  var mb = document.createElement('button'); mb.type = 'button'; mb.className = 'mute';
+  function mbShow(){ mb.textContent = dkMute ? '🔇' : '🔊'; mb.setAttribute('aria-label', dkMute ? '소리 켜기' : '소리 끄기'); }
+  mb.onclick = function(){ dkMute = !dkMute; if (dkMute) dkNoise(0); else dkClick(); mbShow(); }; mbShow(); dkUI.appendChild(mb);
+  dkWake();
   dkUI.querySelector('.dv').appendChild(dkView.r.domElement);
   document.body.appendChild(dkUI); dkShow(); dkStep();
   (function spin(){ if (!dkUI) return; dkAnimate(performance.now()); dkFit(); dkView.r.render(dkView.scene, dkView.cam); requestAnimationFrame(spin); })();
 }
-function closeDrink(){ if (dkUI){ dkUI.remove(); dkUI = null; uiOpen = false; keys = {}; } }
+function closeDrink(){ dkNoise(0); if (dkUI){ dkUI.remove(); dkUI = null; uiOpen = false; keys = {}; } }
 function dkStep(){
   dkView.act = null;
   var body = dkUI.querySelector('.dbody'); body.innerHTML = '';
   dkUI.querySelector('.say').textContent = ['마음에 드는 컵을 골라요', '맛을 고르고 우유를 부어요', '동글동글 저어 주세요', '토핑을 올려 꾸며요'][dk.step];
   dkUI.querySelector('ol').innerHTML = ['컵', '붓기', '젓기', '토핑', '완성'].map(function(n, i){ return '<li class="' + (i === dk.step ? 'now' : i < dk.step ? 'did' : '') + '">' + n + '</li>'; }).join('');
   function row(){ var d = document.createElement('div'); d.className = 'drow'; body.appendChild(d); return d; }
-  function btn(p, text, fn, on){ var b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (on) b.className = 'on'; if (fn) b.onclick = fn; p.appendChild(b); return b; }
+  function btn(p, text, fn, on){ var b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (on) b.className = 'on'; if (fn) b.onclick = function(){ dkClick(); fn(); }; p.appendChild(b); return b; }
   function pick(list, key, label){ var p = row(); list.forEach(function(v, i){
     var b = btn(p, label ? label(v) : '', function(){ dk[key] = i; dkShow(); dkStep(); }, dk[key] === i);
     if (!label){ b.style.background = v[0]; b.classList.add('dot'); b.setAttribute('aria-label', '컵 색 ' + (i + 1)); } }); }
   function hold(text, key, speed){   // 누르고 있는 동안 차올라요
-    var b = btn(row(), text), on = false, last = 0;
-    function tick(now){ if (!on || !dkUI) return; dk[key] = Math.min(1, dk[key] + (now - last) / speed); last = now; dkShow(); next.disabled = dk[key] < .6; if (dk[key] < 1) requestAnimationFrame(tick); }
-    function start(e){ e.preventDefault(); if (on) return; on = true; dkView.act = key; last = performance.now(); requestAnimationFrame(tick); }
-    function stop(){ on = false; dkView.act = null; }
+    var b = btn(row(), text), on = false, last = 0, clink = 0;
+    function tick(now){ if (!on || !dkUI) return; dk[key] = Math.min(1, dk[key] + (now - last) / speed); last = now;
+      if (dk[key] >= 1) dkNoise(0); else if (key === 'fill') dkNoise(.13, 650 + dk.fill * 900, 1.4); else { dkNoise(.05 + .03 * Math.sin(now / 70), 1800, 3); if (now - clink > 370){ clink = now; dkTone(2100, 1800, .09, .04, 'triangle'); } } dkShow(); next.disabled = dk[key] < .6; if (dk[key] < 1) requestAnimationFrame(tick); }
+    function start(e){ e.preventDefault(); if (on) return; on = true; dkWake(); dkView.act = key; last = performance.now(); requestAnimationFrame(tick); }
+    function stop(){ on = false; dkView.act = null; dkNoise(0); }
     b.onpointerdown = start; b.onpointerup = b.onpointercancel = b.onpointerleave = stop;
     b.onkeydown = function(e){ if (e.key === ' ' || e.key === 'Enter') start(e); }; b.onkeyup = b.onblur = stop;
   }
@@ -1333,7 +1364,8 @@ function dropDrink(){
   myDrink.btn.remove(); myDrink = null; applyLook(player, look);   // 원래 소품을 다시 들어요
 }
 function finishDrink(){
-  holdDrink(drinkModel(dk), '🍫 핫초코 치우기');
+  dkChime();
+  holdDrink(drinkModel(dk), '🍫 코코아 치우기');
   closeDrink(); toast('의자에 앉으면 테이블에 올려놓아요 ☕');
 }
 scene.onBeforeRender = function(){   // 서 있으면 두 손에, 카페 의자에 앉으면 앞 테이블에
@@ -2003,7 +2035,7 @@ function buildCafe(){
     var m = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 1.4), new THREE.MeshBasicMaterial({visible: false}));
     m.position.set(mx, 2.3, -HZ + 2.5); m.userData.keep = true; world.add(m); return m;
   }
-  drinkHits = [machineHit(-3)]; coffeeHits = [machineHit(7)];   // 왼쪽 핫초코, 오른쪽 커피
+  drinkHits = [machineHit(-3)]; coffeeHits = [machineHit(7)];   // 왼쪽 코코아, 오른쪽 커피
   // 카운터 · 계산대 · 커피머신 · 선반 (뒷벽을 따라 길게)
   var CZ = -HZ + 2.7, CX = 0;   // 뒷벽 배치: 메뉴판 · 작업대(카운터) · 메뉴판 순서로, 카운터를 가운데에 놓아요
   bx(22, 1.2, 1.6, 0x7a4a2a, CX, .6, CZ); bx(22.4, .12, 1.9, 0xd9b98a, CX, 1.26, CZ);
@@ -2019,13 +2051,13 @@ function buildCafe(){
     k.fillStyle = '#fff3d6'; k.font = '700 42px Jua, sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(text, 128, 43);
     put(new THREE.PlaneGeometry(1.7, .53), new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(c)}), x, 3.45, CZ);
   }
-  // 핫초코 기계: 둥근 빨간 통 + 크림색 뚜껑 + 마시멜로 머그
+  // 코코아 기계: 둥근 빨간 통 + 크림색 뚜껑 + 마시멜로 머그
   var hx = CX - 3, hz = CZ - .2;
   cyl(.7, .75, .18, 0x5c3323, hx, 1.41, hz); cyl(.6, .6, 1.05, 0xc22f45, hx, 2.02, hz); cyl(.62, .62, .14, 0xfff3d6, hx, 2.2, hz);
   sph(.56, 0xfff3d6, hx, 2.52, hz); sph(.13, 0x5c3323, hx, 3.1, hz);
   bx(.16, .16, .3, 0xd9b98a, hx, 1.82, hz + .7); bx(.08, .25, .08, 0x5c3323, hx, 2.0, hz + .8);
   cyl(.18, .16, .3, 0xfff3d6, hx, 1.47, hz + .8); sph(.08, 0xffffff, hx - .05, 1.64, hz + .8); sph(.07, 0xffd9e2, hx + .08, 1.63, hz + .82);
-  sign('🍫 핫초코', '#9c2338', hx);
+  sign('🍫 코코아', '#9c2338', hx);
   // 커피머신: 각진 은색·초록 에스프레소 머신 + 원두통 + 포터필터 + 스팀봉
   var ex = CX + 7;
   bx(1.9, .9, .8, 0x2f7060, ex, 2.12, hz - .05); bx(2.0, .12, .95, 0xc9ced6, ex, 2.62, hz); bx(2.0, .16, 1.05, 0x8d949e, ex, 1.4, hz + .05);
@@ -3837,7 +3869,7 @@ function openMail(){   // 우체부 가까이에서만 편지를 쓸 수 있어�
 function interactSpec(){   // 가까이 가면 나타나는 버튼
   if (boothRun) return null;
   if (curId === 'cafe' && !seat){
-    var ms = [[drinkHits[0], '🍫 핫초코 만들기', openDrink], [coffeeHits[0], '☕ 커피 만들기', openCoffee]];
+    var ms = [[drinkHits[0], '🍫 코코아 만들기', openDrink], [coffeeHits[0], '☕ 커피 만들기', openCoffee]];
     for (var di = 0; di < ms.length; di++){ if (!ms[di][0]) continue; var dp = ms[di][0].position;
       if (Math.hypot(player.position.x - dp.x, player.position.z - dp.z) < 4.5) return {x: dp.x, z: dp.z, r: 4.5, label: ms[di][1], fn: ms[di][2]}; }
   }

@@ -1754,11 +1754,11 @@ function toyStep(){   // 시계 기준이라 누구 화면에서나 거의 같�
 
 // ---------- 1. 로비 ----------
 // ---- 스케이트장: 네컷 부스와 기차 사이 (트리 뒤편) ----
-var RINK_PTS = [[12, -24.7], [6, -28.4], [0, -29.5], [-6, -28.4], [-12, -24.7], [-17, -27], [-22, -29.5], [-22.7, -31.9], [-23.5, -41], [-27.6, -47.4], [-34, -51.5], [-40, -52.6], [-46.6, -51.3], [-51.3, -48.5], [-51.3, -49], [-45.1, -54.8], [-38.3, -59.8], [-30.9, -63.9], [-23, -67.2], [-14.8, -69.4], [-6.5, -70.7], [2, -71], [10.5, -70.2], [18.8, -68.5], [26.8, -65.7], [34.5, -62.1], [41.6, -57.5], [48.2, -52.2], [54, -46], [46, -45], [38, -44.5], [33, -40], [31, -34.5], [25, -30.5], [18, -26.5]];   // 얼음판 외곽선 [x, z]
+var RINK_PTS = [[14, -29], [7, -32], [0, -33], [-7, -32], [-14, -29], [-18, -29.5], [-22, -31], [-22.7, -31.9], [-23.5, -41], [-27.6, -47.4], [-34, -51.5], [-40, -52.6], [-46.6, -51.3], [-51.3, -48.5], [-51.3, -49], [-45.1, -54.8], [-38.3, -59.8], [-30.9, -63.9], [-23, -67.2], [-14.8, -69.4], [-6.5, -70.7], [2, -71], [10.5, -70.2], [18.8, -68.5], [26.8, -65.7], [34.5, -62.1], [41.6, -57.5], [48.2, -52.2], [54, -46], [46, -45], [38, -44.5], [33, -40], [31, -34.5], [25, -31.5], [19, -29]];   // 얼음판 외곽선 [x, z]
 var RINK_LIFT = .16, RINK_SPEED = 2;            // 날 높이만큼 올라서기, 얼음 위 속도 배수
 var skateV = {x: 0, z: 0}, skateGeo = null;
-function onRink(p){
-  if (curId !== 'plaza') return false;
+function onRink(p){ return curId === 'plaza' && inRink(p); }
+function inRink(p){   // 방에 상관없이 외곽선 안쪽인지
   var inside = false;
   for (var i = 0, j = RINK_PTS.length - 1; i < RINK_PTS.length; j = i++){
     var A = RINK_PTS[i], B = RINK_PTS[j];
@@ -1766,12 +1766,14 @@ function onRink(p){
   }
   return inside;
 }
+function nearRink(x, z, pad){   // 얼음판 위이거나 pad칸 안쪽으로 가까운지
+  if (inRink({x: x, z: z})) return true;
+  for (var k = 0; k < 8; k++){ var a = k * Math.PI / 4; if (inRink({x: x + Math.cos(a) * pad, z: z + Math.sin(a) * pad})) return true; }
+  return false;
+}
 function buildRink(){
   var sh = new THREE.Shape(RINK_PTS.map(function(q){ return new THREE.Vector2(q[0], -q[1]); }));
   put(new THREE.ShapeGeometry(sh), cm(0x7cc2ee), 0, .07, 0).rotation.x = -Math.PI / 2;   // 파란 얼음 바닥
-  [[-30, -60, 6, .4], [-10, -44, 7, 2.6], [8, -60, 5, 4.1], [24, -52, 4, 1.2], [40, -53, 5, 5], [-4, -54, 8, 3.3], [16, -38, 3.5, .9], [-20, -55, 3, 2]].forEach(function(m){   // 날이 지나간 자국
-    var t = put(new THREE.TorusGeometry(m[2], .035, 4, 24, 1.9), cm(0xe4f6ff), m[0], .075, m[1]); t.rotation.set(-Math.PI / 2, 0, m[3]);
-  });
 }
 function setSkates(g, on){   // 얼음 위에서는 신발 대신 스케이트화
   var L = g.userData.limbs; if (!L) return;
@@ -4738,6 +4740,7 @@ function buildPath(){
       [-1, 1].forEach(function(s){
         var q = at(t + rnd() * .3, s * (half + .45 + rnd() * .2)), rad = .26 + rnd() * .26;
         if (pathDist(q[0], q[1]) < half + .35 || onBoothFloor({x: q[0] + Math.cos(BOOTH_ROT), z: q[1] - Math.sin(BOOTH_ROT)})) return;   // 꺾이는 안쪽과 부스 입구는 비워요
+        if (nearRink(q[0], q[1], 4)) return;   // 스케이트장 둘레에는 눈덩이를 두지 않아요
         if (onStone(q[0], q[1], .5)) return;   // 돌바닥 위에는 눈더미를 쌓지 않아요
         var bq = boothL({x: q[0], z: q[1]}); if (bq.x > -22 && bq.x < 4.5 && Math.abs(bq.z) < 9) return;   // 부스 앞(촬영 화면)에는 눈덩이를 쌓지 않아요
         var lump = put(new THREE.SphereGeometry(rad, 8, 5), cm(rnd() < .8 ? 0xf7faff : 0xdde6f2), q[0], rad * .15, q[1]); lump.scale.y = .6 + rnd() * .3;

@@ -1753,7 +1753,55 @@ function toyStep(){   // 시계 기준이라 누구 화면에서나 거의 같�
 }
 
 // ---------- 1. 로비 ----------
+// ---- 스케이트장: 네컷 부스와 기차 사이 (트리 뒤편) ----
+var RINK = {x: 0, z: -38, hx: 14, hz: 8, r: 5};   // 가운데, 가로 절반, 세로 절반, 모서리 둥글기
+var RINK_LIFT = .16, RINK_SPEED = 1.5;            // 날 높이만큼 올라서기, 얼음 위 속도 배수
+var skateV = {x: 0, z: 0}, skateGeo = null;
+function onRink(p){
+  if (curId !== 'plaza') return false;
+  var dx = Math.max(Math.abs(p.x - RINK.x) - (RINK.hx - RINK.r), 0), dz = Math.max(Math.abs(p.z - RINK.z) - (RINK.hz - RINK.r), 0);
+  return Math.hypot(dx, dz) <= RINK.r;
+}
+function buildRink(){
+  var x = RINK.x, z = RINK.z, hx = RINK.hx, hz = RINK.hz, r = RINK.r, PI = Math.PI;
+  var sh = new THREE.Shape();
+  sh.moveTo(-hx + r, -hz); sh.lineTo(hx - r, -hz); sh.absarc(hx - r, -hz + r, r, -PI / 2, 0, false);
+  sh.lineTo(hx, hz - r); sh.absarc(hx - r, hz - r, r, 0, PI / 2, false);
+  sh.lineTo(-hx + r, hz); sh.absarc(-hx + r, hz - r, r, PI / 2, PI, false);
+  sh.lineTo(-hx, -hz + r); sh.absarc(-hx + r, -hz + r, r, PI, PI * 1.5, false);
+  put(new THREE.ShapeGeometry(sh, 12), cm(0xbfe6f7), x, .07, z).rotation.x = -PI / 2;
+  [[-6, -2, 3.2, .4], [5, 2, 4, 2.6], [1, -3, 2.4, 4.1], [-3, 3, 2, 1.2], [9, -2, 2.6, 5]].forEach(function(m){   // 날이 지나간 자국
+    var t = put(new THREE.TorusGeometry(m[2], .025, 4, 24, 1.9), cm(0xeefaff), x + m[0], .075, z + m[1]); t.rotation.set(-PI / 2, 0, m[3]);
+  });
+  var rim = cm(0xc8202c);   // 낮은 테두리 (넘어 다닐 수 있어요)
+  [-1, 1].forEach(function(s){
+    bx((hx - r) * 2, .14, .25, 0xc8202c, x, .09, z + s * hz);
+    bx(.25, .14, (hz - r) * 2, 0xc8202c, x + s * hx, .09, z);
+  });
+  [[1, 1, -PI / 2], [-1, 1, PI], [-1, -1, PI / 2], [1, -1, 0]].forEach(function(c){
+    var t = put(new THREE.TorusGeometry(r, .12, 6, 16, PI / 2), rim, x + c[0] * (hx - r), .09, z + c[1] * (hz - r));
+    t.rotation.set(-PI / 2, 0, c[2]);
+  });
+  var sp = textSprite(['⛸ 스케이트장'], 34, 'rgba(31,95,160,.92)'); sp.position.set(x, 3.4, z - hz); world.add(sp);
+}
+function setSkates(g, on){   // 얼음 위에서는 신발 대신 스케이트화
+  var L = g.userData.limbs; if (!L) return;
+  [L.lL, L.lR].forEach(function(pv){
+    var kn = pv.userData.kn, sk = kn.userData.skate;
+    if (on && !sk){
+      if (!skateGeo) skateGeo = {boot: new THREE.BoxGeometry(.3, .2, .44), cuff: new THREE.CylinderGeometry(.17, .17, .16, 10), blade: new THREE.BoxGeometry(.05, .09, .56), post: new THREE.BoxGeometry(.05, .06, .06),
+        white: new THREE.MeshLambertMaterial({color: 0xffffff}), red: new THREE.MeshLambertMaterial({color: 0xc8202c}), steel: new THREE.MeshLambertMaterial({color: 0x9aa6b5})};
+      var G = skateGeo; sk = kn.userData.skate = new THREE.Group(); kn.add(sk);
+      [[G.boot, G.white, .13, .08], [G.cuff, G.red, .27, 0], [G.blade, G.steel, -.035, .08], [G.post, G.steel, .02, -.06], [G.post, G.steel, .02, .22]].forEach(function(a){
+        var m = new THREE.Mesh(a[0], a[1]); m.position.set(0, a[2], a[3]); sk.add(m);
+      });
+    }
+    if (sk) sk.visible = on;
+    pv.userData.ft.visible = !on;
+  });
+}
 function buildPlaza(leafM){
+  buildRink();
   buildGiantTree();
   buildBooth();
   buildCircleFloor();
@@ -4714,7 +4762,7 @@ var boothRun = null, boothList = [], boothWall = null, boothMesh = {};
 var boothCam = new THREE.PerspectiveCamera(36, 16/9, .1, 300);
 var BOOTH_H = .15;   // 부스 바닥판 높이 (돌바닥 윗면보다 높아야 안 겹쳐요)
 function onBoothFloor(p){ var q = boothL(p); return Math.abs(q.x) < 4 && Math.abs(q.z) < 7; }
-function boothLift(p){ if (curId !== 'plaza') return 0; if (onBoothFloor(p)) return BOOTH_H;
+function boothLift(p){ if (curId !== 'plaza') return 0; if (onBoothFloor(p)) return BOOTH_H; if (onRink(p)) return RINK_LIFT;
   if (Math.hypot(p.x - TREE_POS.x, p.z - TREE_POS.z) < treeStoneR) return treeTop;
   if (Math.hypot(p.x - SPAWN.x, p.z - SPAWN.z) < SPAWN_STONE_R) return spawnTop;
   return onStone(p.x, p.z, 0) ? STONE_Y : 0; }   // 부스 안에서는 그만큼 올라서요
@@ -5229,9 +5277,22 @@ function loop(){
   var len = Math.hypot(ix,iy); if (len>1){ ix/=len; iy/=len; len=1; }
   if (seat && len > .35) standUp();
   if (seat){   // 앉아 있는 동안: 의자 자리로 부드럽게 이동
-    var ks = Math.min(1, dt * 10);
+    var ks = Math.min(1, dt * 10); skateV.x = skateV.z = 0;
     player.position.x += (seat.x - player.position.x) * ks; player.position.z += (seat.z - player.position.z) * ks; player.position.y = 0; bobY = 0;
     facing = angleLerp(facing, seat.th, ks); player.rotation.y = facing;
+  } else if (onRink(player.position) && !boothRun){   // 얼음 위: 천천히 붙는 속도, 손을 떼도 미끄러져요
+    var run = canMove && (keys.ShiftLeft || keys.ShiftRight || runOn) ? 1.8 : 1;
+    var top = SPEED * RINK_SPEED * run * (rolling ? Math.max(.45, 1 - (myR - .5) * .2) : 1);
+    var push = len > .05, wx = 0, wz = 0;
+    if (push){ wx = (-Math.sin(yaw)*iy + Math.cos(yaw)*ix) * top; wz = (-Math.cos(yaw)*iy - Math.sin(yaw)*ix) * top; }
+    var grip = 1 - Math.exp(-dt * (push ? 2.2 : .8));   // 숫자가 작을수록 더 미끄러워요
+    skateV.x += (wx - skateV.x) * grip; skateV.z += (wz - skateV.z) * grip;
+    if (!joined || loadLock || freeOn) skateV.x = skateV.z = 0;
+    var ox = player.position.x, oz = player.position.z, nS = Math.max(1, Math.ceil(Math.hypot(skateV.x, skateV.z)*dt/.12));
+    for (var sj = 0; sj < nS; sj++){ player.position.x += skateV.x*dt/nS; player.position.z += skateV.z*dt/nS; collide(player.position); }
+    if (dt > 0){ skateV.x = (player.position.x - ox)/dt; skateV.z = (player.position.z - oz)/dt; }   // 막히면 그만큼 속도가 죽어요
+    if (push){ facing = angleLerp(facing, Math.atan2(wx, wz), Math.min(1,dt*8)); player.rotation.y = facing; walk += dt*5*len; }
+    bobY = 0;
   } else if (len > .05){
     var mx = -Math.sin(yaw)*iy + Math.cos(yaw)*ix, mz = -Math.cos(yaw)*iy - Math.sin(yaw)*ix;
     var spd = SPEED * (rolling ? Math.max(.45, 1 - (myR - .5) * .2) : 1) * (canMove && (keys.ShiftLeft || keys.ShiftRight || runOn) ? 1.8 : 1);
@@ -5240,8 +5301,9 @@ function loop(){
       player.position.x += mx*spd*dt/nSub; player.position.z += mz*spd*dt/nSub; collide(player.position);
     }
     facing = angleLerp(facing, Math.atan2(mx,mz), Math.min(1,dt*12)); player.rotation.y = facing;
+    skateV.x = mx*spd; skateV.z = mz*spd;
     walk += dt*10*len; bobY = Math.abs(Math.sin(walk))*.07;
-  } else bobY *= .85;
+  } else { bobY *= .85; skateV.x = skateV.z = 0; }
   if (inHouse >= 0 && houseM) houseStep(dt, hpx, hpz); else houseLift = 0;
   if (boothRun && curId === 'plaza'){   // 촬영 중에는 카메라에 담기는 범위 밖으로 못 나가요 (앞, 좌우)
     var q = boothL(player.position), w = boothW(Math.max(-BOOTH_FRONT, q.x), Math.max(-BOOTH_SIDE, Math.min(BOOTH_SIDE, q.z)));
@@ -5255,6 +5317,7 @@ function loop(){
   } else { jy = 0; jv = 0; }
 
   animSit(player, !!seat, seat ? seat.sy : player.userData.sitY, dt);
+  setSkates(player, !seat && onRink(player.position));
   animLimbs(player, walk, (!seat && len > .05) ? len : 0, rolling, dt);
   stepBall(myBallS, player.position.x, player.position.z, facing, rolling ? myR : 0, dt);
   stepBag(dt);
@@ -5276,7 +5339,8 @@ function loop(){
     var sp = Math.hypot(o.tx-px, o.tz-pz);
     o.by = sp > .02 ? Math.abs(Math.sin(t*10 + o.i*1.7))*.07 : o.by*.85;
     o.jy += (o.ty - o.jy) * Math.min(1, dt*20);   // 다른 사람의 점프 높이를 부드럽게 따라가요
-    g.position.y = o.by + o.jy + boothLift(g.position);
+    var ice = !g.userData.sitTarget && onRink(g.position); setSkates(g, ice);
+    g.position.y = (ice ? 0 : o.by) + o.jy + boothLift(g.position);
     var cdx = g.position.x - player.position.x, cdz = g.position.z - player.position.z;
     g.visible = !o.ghost && (freeOn || (cdx*cdx + cdz*cdz) < cullD2);   // 아주 먼 캐릭터는 그리지 않아요
     animSit(g, !!g.userData.sitTarget, g.userData.sitY, dt);

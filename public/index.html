@@ -1794,7 +1794,7 @@ function setSkates(g, on){   // 얼음 위에서는 신발 대신 스케이트�
 // ---- 로비의 산타 썰매: 자리(x, z) · 키(h) · 방향(rot)은 여기서 고치세요 ----
 var SLEIGH = {file: 'santa_sleigh.glb', x: -22, z: 20, h: 4, rot: 0};   // 시작 위치에서 왼쪽 앞 (스케이트장 반대쪽)
 function buildSleigh(){
-  loadGlb({file: SLEIGH.file, x: SLEIGH.x, z: SLEIGH.z, h: SLEIGH.h, rot: SLEIGH.rot, env: true, bulbs: false});
+  loadGlb({file: SLEIGH.file, x: SLEIGH.x, z: SLEIGH.z, h: SLEIGH.h, rot: SLEIGH.rot, env: true, bulbs: false, dequantize: true});
 }
 function buildPlaza(leafM){
   buildRink();
@@ -2248,7 +2248,7 @@ function glbFetch(cfg, cb){   // 이미 불러와 둔 게 있으면 바로, 없�
         });
       }
     });
-    obj.traverse(function(o){ if (o.isMesh) dequantize(o.geometry); });   // 좌표가 정수로 압축된 모델도 크기를 바르게 재요
+    obj.traverse(function(o){ if (o.isMesh && cfg.dequantize) dequantize(o.geometry); });   // dequantize:true인 모델(썰매)만 처리해요
     var box = cfg.precise ? preciseBox(obj) : new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
     if (!(size.y > 0)){ console.error(cfg.file + ' 높이가 0이라 건너뛰어요'); delete glbCache[key]; var w0 = e.waiters; e.waiters = []; w0.forEach(function(f){ f(null); }); return; }
     console.info('[GLB] 로드됨:', cfg.file, '원본 크기', size.x.toFixed(2), size.y.toFixed(2), size.z.toFixed(2));

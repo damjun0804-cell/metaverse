@@ -425,7 +425,7 @@ class GameRoom extends Room {
       const floor = m && /^#[0-9a-f]{6}$/i.test(String(m.floor)) ? String(m.floor) : "#b3202a";   // 부스 바닥색
       const names = {};
       this.players.forEach((q) => { if (ids.includes(q.i)) names[q.i] = q.n; }); // 사진 속 네임택
-      this.broadcast("booth", { ids, by: p.i, color, floor, names });
+      this.broadcast("booth", { ids, by: p.i, color, floor, names, hanja: !!(m && m.hanja) });
     });
     this.onMessage("boothpic", async (client, m) => {
       const p = this.players.get(client.sessionId), b = this.boothBy;

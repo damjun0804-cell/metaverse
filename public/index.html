@@ -1550,6 +1550,45 @@ function buildCircleFloor(){
   }});
 }
 
+// ---- 로비 왼쪽을 원으로 도는 KTX ----
+var KTX = {x: -44, z: -8, r: 17, speed: 9, cars: 5, len: 6, gap: .5}, ktxCars = [];   // 선로 중심·반지름, 속도(칸/초), 객차 수
+function buildKtx(){
+  var i, PI = Math.PI;
+  var bed = put(new THREE.RingGeometry(KTX.r - 1.7, KTX.r + 1.7, 128), cm(0x8f8a84), KTX.x, .02, KTX.z); bed.rotation.x = -PI / 2;   // 자갈 바닥
+  var n = Math.round(PI * 2 * KTX.r / 1.3);
+  for (i = 0; i < n; i++){ var a = i / n * PI * 2; bx(.45, .1, 2.5, 0x6b4528, KTX.x + Math.sin(a) * KTX.r, .08, KTX.z + Math.cos(a) * KTX.r).rotation.y = a + PI / 2; }   // 침목
+  [-.8, .8].forEach(function(d){ put(new THREE.TorusGeometry(KTX.r + d, .09, 6, 160), cm(0x555a63), KTX.x, .2, KTX.z).rotation.x = PI / 2; });   // 레일
+  var WHITE = 0xf4f6fa, NAVY = 0x1d3a7a, BLUE = 0x2f6fd0, GLASS = 0x1c2633, DARK = 0x33363d;
+  ktxCars = [];
+  for (i = 0; i < KTX.cars; i++){
+    var g = new THREE.Group(), L = KTX.len, head = i === 0, tail = i === KTX.cars - 1; g.userData.keep = true; world.add(g);
+    bx(2.4, 1.7, L, WHITE, 0, 1.65, 0, g);
+    var roof = cyl(1.2, 1.2, L, WHITE, 0, 2.5, 0, g); roof.rotation.x = PI / 2; roof.scale.z = .45;   // 둥근 지붕
+    bx(2.44, .5, L - .9, GLASS, 0, 2.05, 0, g);     // 창문 띠
+    for (var w = -2; w <= 2; w++) bx(2.46, .52, .12, WHITE, 0, 2.05, w * 1.02, g);   // 창틀
+    bx(2.45, .22, L, BLUE, 0, 1.52, 0, g);          // 파란 줄
+    bx(2.42, .4, L, NAVY, 0, .98, 0, g);            // 아래 남색
+    [-L * .32, L * .32].forEach(function(z){ bx(2.0, .45, 1.4, DARK, 0, .55, z, g); });   // 바퀴 부분
+    [head ? 1 : 0, tail ? -1 : 0].forEach(function(dir){   // 맨 앞·맨 뒤는 뾰족한 머리
+      if (!dir) return;
+      sph(1.2, WHITE, 0, 1.65, dir * L / 2, g).scale.set(1, .88, 2.5);
+      sph(1.21, NAVY, 0, 1.2, dir * L / 2, g).scale.set(1, .45, 2.45);
+      var win = sph(.62, GLASS, 0, 2.28, dir * (L / 2 + 1.2), g); win.scale.set(1.2, .6, 1.7); win.rotation.x = dir * .32;   // 운전석 창
+      [-.55, .55].forEach(function(x){ sph(.13, head ? 0xfff0b0 : 0xff4a4a, x, 1.6, dir * (L / 2 + 2.75), g, true); });   // 전조등 / 후미등
+    });
+    mergeKids(g); ktxCars.push(g);
+  }
+  ktxStep();
+}
+function ktxStep(){   // 시계 기준이라 누구 화면에서나 거의 같은 자리를 달려요
+  if (!ktxCars.length || !ktxCars[0].parent) return;
+  var turn = Math.PI * 2 * KTX.r, head = (Date.now() / 1000 * KTX.speed % turn) / KTX.r;
+  ktxCars.forEach(function(g, i){
+    var a = head - i * (KTX.len + KTX.gap) / KTX.r;
+    g.position.set(KTX.x + Math.sin(a) * KTX.r, 0, KTX.z + Math.cos(a) * KTX.r); g.rotation.y = a + Math.PI / 2;
+  });
+}
+
 // ---------- 1. 로비 ----------
 function buildPlaza(leafM){
   buildGiantTree();
@@ -1557,6 +1596,7 @@ function buildPlaza(leafM){
   buildCircleFloor();
   buildBooklet();
   buildPath();
+  buildKtx();
   buildSantaFly();
   for (var i = 0; i < 30; i++){ var a = i / 30 * Math.PI * 2 + .15; lamp(Math.cos(a) * 75, Math.sin(a) * 75); }
 }
@@ -4839,6 +4879,7 @@ function applyQuality(l){   // 화면이 버벅이면 화질을 한 단계씩 �
   cullD2 = l >= 3 ? 484 : (l >= 2 ? 900 : 1444);
 }
 var clock = new THREE.Clock(), facing = 0, walk = 0, SPEED = 6, sendT = 0, lastSent = '';
+player.position.set(SPAWN.x, 0, SPAWN.z); facing = player.rotation.y = Math.PI;   // 이름 짓는 첫 화면도 스폰 장소에서 트리를 보고 서요
 var camD = 10, camLook = 1.6, nearOn = false;
 var DRESS_SPIN = .15;   // 꾸미기 중 카메라가 도는 속도 (값이 작을수록 천천히. 예전엔 0.5)
 function angleLerp(a,b,t){ var d = ((b-a+Math.PI*3)%(Math.PI*2))-Math.PI; return a+d*t; }
@@ -4924,7 +4965,7 @@ function loop(){
     if (nid !== nameTarget){ nameTarget = nid; $('nameBtn').style.display = nid ? '' : 'none'; }
   }
   // 카메라: 평소엔 뒤에서 따라가고, 꾸미기 중엔 가까이 + 천천히 회전
-  if (!joined && !dress) yaw += dt*.15;
+  if (!joined && !dress) yaw = 0;   // 첫 화면은 돌지 않고, 입장했을 때와 같은 방향으로 봐요
   if (dress && lookId === null) yaw += dt*DRESS_SPIN;
   var kc = 1 - Math.exp(-dt*6);
   var zt = dress ? 6.5 : zoomT;
@@ -4954,6 +4995,7 @@ function loop(){
   sg.attributes.position.needsUpdate = true; snow.position.set(tx,0,tz);
   if (treeMixer && curId === TREE_ROOM) treeMixer.update(dt);
   bookStep(dt);
+  ktxStep();
   if (boothRun) boothRender(); else { renderer.render(scene, camera); bookOverlayRender(); }
   requestAnimationFrame(loop);
 }

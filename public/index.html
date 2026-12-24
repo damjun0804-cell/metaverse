@@ -1553,36 +1553,6 @@ function buildCircleFloor(){
   }});
 }
 
-// ---- 로비 눈밭에 널브러진 팬아트 (public/art 폴더의 01.jpg ~ 28.jpg) ----
-var ART_SIZES = [[640,640],[640,640],[640,640],[457,640],[315,640],[485,640],[360,640],[489,640],[640,427],[640,427],[640,427],[640,640],[426,640],[275,640],[640,360],[640,640],[640,640],[640,213],[640,640],[482,640],[512,640],[640,600],[640,613],[598,640],[640,640],[640,595],[640,360],[640,640]];
-function artSpots(){   // 트리·돌바닥, 흙길, 책자, 부스를 피해서 늘 같은 자리에 흩어 놓아요
-  var rnd = seeded(2512), out = [], gap = 6.6;
-  for (var tries = 0; out.length < ART_SIZES.length && tries < 20000; tries++){
-    if (tries && tries % 4000 === 0) gap -= .5;   // 자리가 모자라면 조금 더 겹치게
-    var x = (rnd() - .5) * 64, z = -36 + rnd() * 70, d = Math.hypot(x - TREE_POS.x, z - TREE_POS.z);
-    if (d < 17 || d > 34 || x > 34) continue;
-    if (pathDist(x, z) < PATH_W / 2 + 3.4) continue;
-    if (Math.hypot(x - BOOK_POS.x, z - BOOK_POS.z) < 4.5 || Math.hypot(x - SPAWN.x, z - SPAWN.z) < 4.5) continue;
-    if (out.some(function(o){ return Math.hypot(x - o.x, z - o.z) < gap; })) continue;
-    out.push({x: x, z: z, rot: (rnd() - .5) * 1.3});   // 시작 자리에서 봐도 뒤집히지 않을 만큼만 기울여요
-  }
-  return out;
-}
-function buildArt(){
-  var loader = new THREE.TextureLoader();
-  artSpots().forEach(function(s, i){
-    var px = ART_SIZES[i], k = 5.2 / Math.max(px[0], px[1]), w = px[0] * k, hh = px[1] * k;
-    var g = new THREE.Group(); g.userData.keep = true; g.position.set(s.x, .05 + i * .004, s.z); g.rotation.y = s.rot; world.add(g);
-    put(new THREE.PlaneGeometry(w + .3, hh + .3), new THREE.MeshBasicMaterial({color: 0x8c7f76}), 0, 0, 0, g).rotation.x = -Math.PI / 2;   // 눈 위에서도 보이게 테두리
-    var mat = new THREE.MeshBasicMaterial({color: 0xffffff}), pic = put(new THREE.PlaneGeometry(w, hh), mat, 0, .002, 0, g);
-    pic.rotation.x = -Math.PI / 2; pic.visible = false;
-    loader.load('art/' + (i < 9 ? '0' : '') + (i + 1) + '.jpg', function(t){
-      if (!g.parent){ t.dispose(); return; }   // 그사이 다른 방으로 갔으면 버려요
-      t.anisotropy = renderer.capabilities.getMaxAnisotropy(); mat.map = t; mat.needsUpdate = true; pic.visible = true;
-    });
-  });
-}
-
 // ---------- 1. 로비 ----------
 function buildPlaza(leafM){
   buildGiantTree();
@@ -1590,7 +1560,6 @@ function buildPlaza(leafM){
   buildCircleFloor();
   buildBooklet();
   buildPath();
-  buildArt();
   buildSantaFly();
   for (var i = 0; i < 30; i++){ var a = i / 30 * Math.PI * 2 + .15; lamp(Math.cos(a) * 75, Math.sin(a) * 75); }
 }

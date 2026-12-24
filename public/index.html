@@ -139,13 +139,22 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 #tm .pgrid .paperbig{cursor:pointer}
 #tm .comp{margin-top:18px}
 #tm .comp textarea::placeholder{color:inherit;opacity:.65}
-#drinkUI{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(40,20,15,.6);padding:10px}
-#drinkUI .dbox{width:min(420px,100%);max-height:100%;overflow:auto;background:#fffaf3;color:#3c1d17;border-radius:24px;padding:14px;text-align:center}
-#drinkUI .dv canvas{display:block;margin:0 auto}
+#drinkUI{position:fixed;inset:0;z-index:60;background:#e58b98;color:#3c1d17;font:16px/1.45 Jua,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;text-align:center}
+#drinkUI .dv,#drinkUI .dv canvas{position:absolute;inset:0;display:block}
+#drinkUI header{position:absolute;left:50%;top:0;transform:translateX(-50%);width:max-content;max-width:calc(100% - 120px);padding:12px 26px;background:#fffaf3;border-radius:0 0 24px 24px}
+#drinkUI h1{margin:0;font-size:clamp(24px,5vw,40px);line-height:1.05;font-weight:400;color:#c3263f}
+#drinkUI .say{margin:4px 0 0}
+#drinkUI .panel{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(620px,100%);max-height:55%;overflow:auto;background:#fffaf3;border-radius:26px 26px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px))}
+#drinkUI ol{display:flex;list-style:none;margin:0;padding:0;font-size:15px;color:#8d6a60}
+#drinkUI li{flex:1;padding-bottom:6px;border-bottom:4px solid #f7dcd8}
+#drinkUI li.did{border-color:#e9a3ae}#drinkUI li.now{color:#c3263f;border-color:#c3263f}
 #drinkUI .drow{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
-#drinkUI button,#drinkDrop{font:inherit;border:0;border-radius:14px;min-height:44px;padding:0 14px;background:#f7dcd8;color:#3c1d17;cursor:pointer;touch-action:none;user-select:none}
-#drinkUI button.on{background:#c3263f;color:#fff}#drinkUI button:disabled{opacity:.4}
-#drinkUI button.dot{width:40px;min-height:40px;padding:0;border-radius:50%}#drinkUI button.dot.on{outline:3px solid #3c1d17;outline-offset:2px}
+#drinkUI .drow>button{flex:1 1 auto}
+#drinkUI button,#drinkDrop{font:inherit;font-family:Jua,sans-serif;border:0;border-radius:16px;min-height:48px;padding:0 16px;background:#f7dcd8;color:#3c1d17;cursor:pointer;touch-action:none;user-select:none}
+#drinkUI button.on{box-shadow:inset 0 0 0 3px #c3263f;background:#fff}
+#drinkUI button.main{background:#c3263f;color:#fff;font-size:18px}#drinkUI button:disabled{opacity:.45}
+#drinkUI .drow>button.dot{flex:none;width:44px;min-height:44px;padding:0;border-radius:50%}#drinkUI button.dot.on{box-shadow:0 0 0 3px #fffaf3,0 0 0 6px #c3263f}
+#drinkUI .close{position:absolute;right:8px;top:8px;min-height:44px}
 #drinkDrop{position:fixed;left:12px;top:50%;z-index:20}
 #intro{position:fixed;inset:0;z-index:60;background:#f4f3ef;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:12px;touch-action:pan-y pinch-zoom}
 #introImg{width:min(100%,calc((100vh - 100px) * 16 / 9));aspect-ratio:16/9;object-fit:contain;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.18);cursor:pointer;user-select:none}
@@ -153,6 +162,7 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 #introNav button{font:inherit;font-size:15px;padding:10px 18px;border:0;border-radius:999px;background:#c9594b;color:#fff;cursor:pointer}
 #introNav button:disabled{opacity:.35;cursor:default}
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -692,6 +702,13 @@ function drinkModel(d){   // 고른 모양 그대로의 3D 컵 (미리보기·�
   var t = .12 + d.fill * .78, y = H * t, lr = R * cup[2](t) * .97;
   var milk = new THREE.Color('#fffaf3').lerp(new THREE.Color(DK_FLAVS[d.flav][1]), .25 + d.mix * .75);
   add(new THREE.CircleGeometry(lr, 24), milk, 0, y, 0).rotation.x = -Math.PI / 2;
+  if (d.mix < 1){   // 덜 섞인 진한 줄기 (저을수록 옅어져요)
+    var sw = new THREE.Group(); sw.name = 'swirl'; sw.position.y = y + .004; g.add(sw);
+    [[.72, 0, 2.4], [.48, 2.2, 2.8], [.24, 4.4, 3.4]].forEach(function(q){
+      var a = new THREE.Mesh(new THREE.TorusGeometry(lr * q[0], .011, 4, 20, q[2]), mat(DK_FLAVS[d.flav][1], {transparent: true, opacity: 1 - d.mix}));
+      a.rotation.set(Math.PI / 2, 0, q[1]); sw.add(a);
+    });
+  }
   function spot(i, f){ var a = i * 2.4, r = lr * f * Math.sqrt((i + .5) / 6 % 1); return [Math.cos(a) * r, Math.sin(a) * r]; }
   var top = y;
   if (d.tops[1]){ [[.8, .03], [.6, .09], [.4, .14], [.2, .19]].forEach(function(q){ add(new THREE.SphereGeometry(lr * q[0], 14, 8), '#fffdf8', 0, y + q[1], 0).scale.y = .6; }); top = y + .2; }
@@ -706,29 +723,84 @@ function drinkModel(d){   // 고른 모양 그대로의 3D 컵 (미리보기·�
   return g;
 }
 function dkShow(){
-  if (dkView.model) dkView.scene.remove(dkView.model);
+  if (dkView.model){
+    dkView.scene.remove(dkView.model);
+    dkView.model.traverse(function(o){ if (o.isMesh){ o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+  }
   dkView.model = drinkModel(dk); dkView.scene.add(dkView.model);
+}
+function dkTools(){   // 미리보기에만 나오는 우유 주전자 · 우유 줄기 · 숟가락
+  function mesh(p, geo, c, x, y, z){ var m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({color: c})); m.position.set(x, y, z); p.add(m); return m; }
+  var jug = new THREE.Group(), spoon = new THREE.Group();
+  mesh(jug, new THREE.CylinderGeometry(.09, .075, .18, 18), '#c22f45', 0, 0, 0);
+  mesh(jug, new THREE.CircleGeometry(.082, 18), '#fffaf3', 0, .092, 0).rotation.x = -Math.PI / 2;
+  mesh(jug, new THREE.TorusGeometry(.055, .018, 8, 14, Math.PI), '#c22f45', -.085, 0, 0).rotation.z = Math.PI / 2;
+  var stream = mesh(dkView.scene, new THREE.CylinderGeometry(.018, .024, 1, 8), '#fffaf3', -.12, 0, 0);
+  mesh(spoon, new THREE.CylinderGeometry(.014, .014, .44, 8), '#c9ced6', 0, .2, 0);
+  mesh(spoon, new THREE.SphereGeometry(.045, 10, 8), '#c9ced6', 0, -.02, 0).scale.set(1, 1.3, .45);
+  dkView.scene.add(jug); dkView.scene.add(spoon);
+  dkView.jug = jug; dkView.stream = stream; dkView.spoon = spoon; dkView.ang = 0;
+}
+function dkRoom(){   // 데모의 방: 분홍 벽, 눈 내리는 창문, 식탁
+  function box(w, h, d, c, x, y, z){ var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({color: c})); m.position.set(x, y, z); dkView.scene.add(m); return m; }
+  box(6, .1, 2.2, '#a8683f', 0, -.07, -.1);                                   // 식탁
+  var cloth = new THREE.Mesh(new THREE.CircleGeometry(.55, 40), new THREE.MeshLambertMaterial({color: '#fffaf3'}));
+  cloth.rotation.x = -Math.PI / 2; cloth.position.y = -.015; dkView.scene.add(cloth);
+  box(1.1, 1.1, .04, '#fffaf3', -.75, .95, -1.5); box(.98, .98, .02, '#37406e', -.75, .95, -1.47);   // 창문
+  box(.05, 1, .02, '#fffaf3', -.75, .95, -1.45); box(1, .05, .02, '#fffaf3', -.75, .95, -1.45);
+  dkView.snow = [];
+  for (var i = 0; i < 28; i++){ var f = box(.022, .022, .005, '#ffffff', -1.2 + (i * .37 % .9), .5 + (i * .23 % .9), -1.44); dkView.snow.push(f); }
+}
+function dkFit(){   // 화면 크기에 맞추고, 컵이 제목과 아래 칸 사이에 오게 해요
+  var w = dkUI.clientWidth, h = dkUI.clientHeight, top = dkUI.querySelector('header').offsetHeight, bottom = dkUI.querySelector('.panel').offsetHeight;
+  var v = dkView, size = v.r.getSize(new THREE.Vector2()), free = Math.max(120, h - top - bottom);
+  if (size.x !== w || size.y !== h) v.r.setSize(w, h);
+  var t = 2 * Math.tan(v.cam.fov * Math.PI / 360), dist = Math.max(1.05 / (t * free / h), .9 / (t * w / h));
+  v.cam.aspect = w / h; v.cam.position.set(0, .35 + dist * .42, dist * .91); v.cam.lookAt(0, .35, 0);
+  v.cam.setViewOffset(w, h, 0, (bottom - top) / 2, w, h);
+  v.snow.forEach(function(f){ f.position.y -= .0022; if (f.position.y < .48) f.position.y = 1.42; });
+}
+function dkAnimate(now){
+  var v = dkView, pour = v.act === 'fill' && dk.fill < 1, stir = v.act === 'mix';
+  var y = DK_CUPS[dk.cup][1] * .22 * (.12 + dk.fill * .78);
+  v.model.rotation.y = (dk.step === 1 || dk.step === 2) ? 0 : Math.sin(now / 1400) * .7;
+  v.jug.visible = dk.step === 1;
+  v.jug.position.set(-.26, .62, 0);
+  v.jug.rotation.z += ((pour ? -1.2 : -.15) - v.jug.rotation.z) * .15;
+  v.stream.visible = pour && v.jug.rotation.z < -.9;
+  v.stream.scale.set(1 + Math.sin(now / 45) * .18, .57 - y, 1); v.stream.position.y = (.57 + y) / 2;
+  v.spoon.visible = dk.step === 2;
+  if (stir) v.ang += .17;
+  v.spoon.position.set(Math.cos(v.ang) * .1, y, Math.sin(v.ang) * .07);
+  v.spoon.rotation.set(Math.sin(v.ang) * .18, 0, -.3 - Math.cos(v.ang) * .18);
+  var sw = v.model.getObjectByName('swirl'); if (sw) sw.rotation.y = -v.ang;
 }
 function openDrink(){
   if (dkUI || !joined) return;
   uiOpen = true; keys = {};
   dk = {cup: 0, color: 0, pat: 1, flav: 0, fill: 0, mix: 0, tops: [], step: 0};
   if (!dkView){
-    var r = new THREE.WebGLRenderer({antialias: true, alpha: true}); r.setSize(240, 200); r.setPixelRatio(Math.min(devicePixelRatio, 2));
+    var r = new THREE.WebGLRenderer({antialias: true}); r.setPixelRatio(Math.min(devicePixelRatio, 2));
     var sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 1.2, .1, 10); cam.position.set(0, .9, 1.45); cam.lookAt(0, .27, 0);
-    sc.add(new THREE.HemisphereLight(0xffffff, 0x886655, 1.1));
+    sc.background = new THREE.Color('#e58b98'); sc.add(new THREE.HemisphereLight(0xfff3ec, 0xa8604f, .75));
+    var sun = new THREE.DirectionalLight(0xfff0dc, .55); sun.position.set(-4, 8, 5); sc.add(sun);
     dkView = {r: r, scene: sc, cam: cam};
+    dkTools(); dkRoom();
   }
+  dkView.act = null;
   dkUI = document.createElement('div'); dkUI.id = 'drinkUI';
-  dkUI.innerHTML = '<div class="dbox"><b></b><div class="dv"></div><div class="dbody"></div></div>';
+  dkUI.innerHTML = '<div class="dv"></div><header><h1>나만의 코코아</h1><p class="say" aria-live="polite"></p></header><button type="button" class="close">닫기</button><section class="panel"><ol></ol><div class="dbody"></div></section>';
+  dkUI.querySelector('.close').onclick = closeDrink;
   dkUI.querySelector('.dv').appendChild(dkView.r.domElement);
   document.body.appendChild(dkUI); dkShow(); dkStep();
-  (function spin(){ if (!dkUI) return; dkView.model.rotation.y = Math.sin(performance.now() / 1400) * .7; dkView.r.render(dkView.scene, dkView.cam); requestAnimationFrame(spin); })();
+  (function spin(){ if (!dkUI) return; dkAnimate(performance.now()); dkFit(); dkView.r.render(dkView.scene, dkView.cam); requestAnimationFrame(spin); })();
 }
 function closeDrink(){ if (dkUI){ dkUI.remove(); dkUI = null; uiOpen = false; keys = {}; } }
 function dkStep(){
+  dkView.act = null;
   var body = dkUI.querySelector('.dbody'); body.innerHTML = '';
-  dkUI.querySelector('b').textContent = '☕ ' + ['컵 고르기', '우유 붓기', '젓기', '토핑 올리기'][dk.step];
+  dkUI.querySelector('.say').textContent = ['마음에 드는 컵을 골라요', '맛을 고르고 우유를 부어요', '동글동글 저어 주세요', '토핑을 올려 꾸며요'][dk.step];
+  dkUI.querySelector('ol').innerHTML = ['컵', '붓기', '젓기', '토핑', '완성'].map(function(n, i){ return '<li class="' + (i === dk.step ? 'now' : i < dk.step ? 'did' : '') + '">' + n + '</li>'; }).join('');
   function row(){ var d = document.createElement('div'); d.className = 'drow'; body.appendChild(d); return d; }
   function btn(p, text, fn, on){ var b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (on) b.className = 'on'; if (fn) b.onclick = fn; p.appendChild(b); return b; }
   function pick(list, key, label){ var p = row(); list.forEach(function(v, i){
@@ -737,8 +809,8 @@ function dkStep(){
   function hold(text, key, speed){   // 누르고 있는 동안 차올라요
     var b = btn(row(), text), on = false, last = 0;
     function tick(now){ if (!on || !dkUI) return; dk[key] = Math.min(1, dk[key] + (now - last) / speed); last = now; dkShow(); next.disabled = dk[key] < .6; if (dk[key] < 1) requestAnimationFrame(tick); }
-    function start(e){ e.preventDefault(); if (on) return; on = true; last = performance.now(); requestAnimationFrame(tick); }
-    function stop(){ on = false; }
+    function start(e){ e.preventDefault(); if (on) return; on = true; dkView.act = key; last = performance.now(); requestAnimationFrame(tick); }
+    function stop(){ on = false; dkView.act = null; }
     b.onpointerdown = start; b.onpointerup = b.onpointercancel = b.onpointerleave = stop;
     b.onkeydown = function(e){ if (e.key === ' ' || e.key === 'Enter') start(e); }; b.onkeyup = b.onblur = stop;
   }
@@ -748,7 +820,8 @@ function dkStep(){
   if (dk.step === 3){ var p = row(); DK_TOPS.forEach(function(n, i){ btn(p, n, function(){ dk.tops[i] = !dk.tops[i]; dkShow(); dkStep(); }, dk.tops[i]); }); }
   var nav = row();
   btn(nav, dk.step ? '이전' : '취소', function(){ if (!dk.step) return closeDrink(); dk.step--; dkStep(); });
-  var next = btn(nav, dk.step === 3 ? '완성! 들고 가기' : '다음', function(){ if (dk.step < 3){ dk.step++; dkStep(); } else finishDrink(); }, true);
+  var next = btn(nav, dk.step === 3 ? '완성! 들고 가기' : '다음', function(){ if (dk.step < 3){ dk.step++; dkStep(); } else finishDrink(); });
+  next.className = 'main';
   next.disabled = (dk.step === 1 && dk.fill < .6) || (dk.step === 2 && dk.mix < .6);
 }
 function dropDrink(){

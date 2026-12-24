@@ -154,8 +154,9 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 #drinkUI button.on{box-shadow:inset 0 0 0 3px #c3263f;background:#fff}
 #drinkUI button.main{background:#c3263f;color:#fff;font-size:18px}#drinkUI button:disabled{opacity:.45}
 #drinkUI .drow>button.dot{flex:none;width:44px;min-height:44px;padding:0;border-radius:50%}#drinkUI button.dot.on{box-shadow:0 0 0 3px #fffaf3,0 0 0 6px #c3263f}
-#drinkUI .mute{position:absolute;left:8px;top:8px;width:44px;padding:0}
-#drinkUI .close{position:absolute;right:8px;top:8px;min-height:44px}
+#drinkUI .mute{position:absolute;right:12px;top:12px;min-height:44px;font-size:15px;background:#fbe6b8;color:#32160e}
+#drinkUI .close{position:absolute;right:12px;top:64px;min-height:40px;border-radius:14px;background:#fffaf3;font-size:15px}
+@media (max-width:620px){#drinkUI header{left:0;transform:none;text-align:left;max-width:calc(100% - 108px);padding:10px 18px 10px 16px;border-radius:0 0 24px 0}#drinkUI .mute{right:8px;top:8px;padding:0 12px}}
 #coffeeUI{position:fixed;inset:0;z-index:60;background:#000}#coffeeUI iframe{width:100%;height:100%;border:0;display:block}
 #coffeeUI>button{position:absolute;right:12px;top:64px;min-height:40px;padding:0 16px;border:0;border-radius:14px;background:#fffaf3;color:#3c1d17;font:15px Jua,sans-serif;cursor:pointer}
 #drinkDrop{position:fixed;left:12px;top:50%;z-index:20}
@@ -625,7 +626,9 @@ function start() {
   $('panel').addEventListener('contextmenu', e => e.preventDefault());
   const typing = e => (e.key === ' ' || e.key === 'Enter') && screen === 'play';
   addEventListener('keydown', e => { if (typing(e) && e.target.id !== 'mute') { e.preventDefault(); if (!e.repeat) press(); } }); addEventListener('keyup', e => { if (typing(e)) release(); }); addEventListener('blur', release);
-  $('mute').onclick = () => { mute = !mute; $('mute').textContent = mute ? '소리 켜기' : '소리 끄기'; $('mute').setAttribute('aria-pressed', mute); wake(); };
+  const showMute = () => { $('mute').textContent = mute ? '소리 켜기' : '소리 끄기'; $('mute').setAttribute('aria-pressed', mute); };
+  try { mute = !!parent.dkMute; } catch (e) {} showMute();   // 코코아와 같은 소리 설정
+  $('mute').onclick = () => { mute = !mute; try { parent.dkMute = mute; } catch (e) {} showMute(); wake(); };
   // 커피머신을 누르면 시작, 게임 중에는 화면 아무 데나 눌러도 버튼과 같음
   const ray = new THREE.Raycaster(), hitMachine = e => { ray.setFromCamera({x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2}, camera); const o = ray.ray.origin, d = ray.ray.direction, t = (.4 - o.z) / d.z, x = o.x + d.x * t, y = o.y + d.y * t; return Math.abs(x) < 2.1 && y > 0 && y < 4.5; };
   canvas.addEventListener('pointerdown', e => { wake(); if (screen === 'intro') { if (hitMachine(e)) menu(); } else if (screen === 'play') { canvas.setPointerCapture(e.pointerId); press(); } });
@@ -1321,7 +1324,7 @@ function openDrink(){
   dkUI.innerHTML = '<div class="dv"></div><header><h1>나만의 코코아</h1><p class="say" aria-live="polite"></p></header><button type="button" class="close">닫기</button><section class="panel"><ol></ol><div class="dbody"></div></section>';
   dkUI.querySelector('.close').onclick = closeDrink;
   var mb = document.createElement('button'); mb.type = 'button'; mb.className = 'mute';
-  function mbShow(){ mb.textContent = dkMute ? '🔇' : '🔊'; mb.setAttribute('aria-label', dkMute ? '소리 켜기' : '소리 끄기'); }
+  function mbShow(){ mb.textContent = dkMute ? '소리 켜기' : '소리 끄기'; mb.setAttribute('aria-pressed', dkMute); }
   mb.onclick = function(){ dkMute = !dkMute; if (dkMute) dkNoise(0); else dkClick(); mbShow(); }; mbShow(); dkUI.appendChild(mb);
   dkWake();
   dkUI.querySelector('.dv').appendChild(dkView.r.domElement);

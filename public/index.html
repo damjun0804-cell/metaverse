@@ -1627,10 +1627,10 @@ function lobbySpot(deg){   // 0도 = 시작 위치에서 트리 쪽, 양수 = �
   var a = deg * Math.PI / 180;
   return {x: SPAWN.x + Math.sin(a) * LOBBY_R, z: SPAWN.z - Math.cos(a) * LOBBY_R};
 }
-function buildFanStand(){   // 책자 받침대 네 개. 비석 두 개와 함께 60도 간격으로 둥글게 놓여요
+function buildFanStand(){   // 책자 받침대 네 개. 1시부터 시계방향: 초청장 · 수상기록 · 포차 · 판타지 · 컨텐츠 · 항해일지
   fanHits = [];
   BOOKS.forEach(function(b, n){   // 표지가 가운데를 봐요
-    var at = lobbySpot([-30, 30, -90, 90][n]), x = at.x, z = at.z, rot = Math.atan2(SPAWN.x - x, SPAWN.z - z);
+    var at = lobbySpot([-150, 150, -90, -30][n]), x = at.x, z = at.z, rot = Math.atan2(SPAWN.x - x, SPAWN.z - z);
     var g = new THREE.Group(); g.userData.keep = true; g.position.set(x, spawnTop, z); g.rotation.y = rot; world.add(g); spawnProps.push(g);
     put(new THREE.BoxGeometry(1.5, BOOK_TOP, .9), cm(0xf4eee3), 0, BOOK_TOP / 2, 0, g);
     put(new THREE.BoxGeometry(1.62, .08, 1.02), cm(0xa5402f), 0, .04, 0, g);
@@ -1646,8 +1646,8 @@ function buildFanStand(){   // 책자 받침대 네 개. 비석 두 개와 함�
 }
 // ---- 로비의 비석: 누르면 html이 열려요. 키(h)와 원 위의 자리(deg)는 여기서 고치세요 ----
 var STONES = [
-  {glb: 'award_all.glb', file: 'award_book.html', name: '만연 비석', deg: -150, h: 3.5},
-  {glb: 'welcome_stone.glb', file: 'welcome_book.html', name: '만연 인사말 비석', deg: 150, h: 3}
+  {glb: 'award_all.glb', file: 'award_book.html', name: '만연 비석', deg: 90, h: 3.5},
+  {glb: 'welcome_stone.glb', file: 'welcome_book.html', name: '만연 인사말 비석', deg: 30, h: 3}
 ];
 function buildStones(){
   STONES.forEach(function(st){

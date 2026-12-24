@@ -6,6 +6,7 @@
 <link rel="icon" href="data:,">
 <title>만연트리</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Brush+Script&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@900&display=swap">
 <style>
 :root{--bg:#cfe3f5;--panel:rgba(255,255,255,.94);--fg:#1d2a3a;--joy:rgba(24,58,112,.34);--knob:#d8343a;--accent:#d8343a;color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0e1a2c;--panel:rgba(20,28,44,.94);--fg:#e8eef8;--joy:rgba(24,58,112,.34);--knob:#d8343a}}
@@ -4750,10 +4751,10 @@ function drawBackdrop(cv, color){   // 고른 색 칸과 흰 칸이 번갈아 �
   for (var r = 0; r < ROWS; r++) for (var i = 0; i < COLS; i++){
     var white = (r + i) % 2 === 1;
     x.fillStyle = white ? '#ffffff' : color; x.fillRect(i * W, r * H, W + 1, H + 1);
-    if (white){   // 흰 칸: 필기체 '만연'
+    if (white){   // 흰 칸: '萬 緣' (만인의 인연)
       x.fillStyle = onWhite; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.font = Math.round(H * .78) + 'px "Nanum Brush Script", cursive';
-      x.fillText('만연', i * W + W / 2, r * H + H / 2);
+      x.font = '900 ' + Math.round(H * .46) + 'px ' + HANJA_FONT;
+      x.fillText('萬 緣', i * W + W / 2, r * H + H / 2);
     } else if (a){ var k = Math.min(W * .9 / a.width, H * .96 / a.height), lw = a.width * k, lh = a.height * k; x.drawImage(a, i * W + (W - lw) / 2, r * H + (H - lh) / 2, lw, lh); }   // 색 칸: 문양
   }
 }
@@ -4770,8 +4771,45 @@ function drawPreview(cv, color, floor){   // 촬영 전 미리보기: 위는 벽
 }
 function loadBoothFont(){   // 글씨체는 늦게 도착할 수 있어서, 다 받으면 다시 그려요
   if (!document.fonts) return;
-  document.fonts.load('100px "Nanum Brush Script"', '만연').then(function(){ paintBooth(boothPaint, boothFloorPaint); if (boothRedraw) boothRedraw(); })
+  document.fonts.load('900 100px "Noto Serif KR"', '萬緣만인의연').then(function(){ paintBooth(boothPaint, boothFloorPaint); paintBoothSign(); if (boothRedraw) boothRedraw(); })
     .catch(function(e){ console.warn('필기체 글꼴을 불러오지 못했어요', e); });
+}
+var HANJA_FONT = '"Noto Serif KR", "Batang", serif', boothSignTex = null;
+function paintBoothSign(){   // 지붕 위 간판: 萬 緣 · 만인의 인연
+  if (!boothSignTex) return;
+  var c = boothSignTex.image.getContext('2d');
+  c.fillStyle = '#f2c14e'; c.fillRect(0, 0, 1024, 320); c.fillStyle = '#7f0021'; c.fillRect(14, 14, 996, 292);
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff4dc';
+  c.font = '900 176px ' + HANJA_FONT; c.fillText('萬 緣', 512, 130);
+  c.font = '900 46px ' + HANJA_FONT; c.fillText('만인의 인연', 512, 262);
+  boothSignTex.needsUpdate = true;
+}
+function decorateBooth(g){   // 간판 · 화환과 전구 · 지팡이 사탕 기둥 · 양옆 트리와 선물
+  var sign = signPlane(7.2, 2.25, 1024, 320, function(){}); sign.position.set(0, 9.35, -3.9); g.add(sign);
+  bx(7.5, 2.5, .2, 0xf2c14e, 0, 9.35, -4.05, g);
+  boothSignTex = sign.material.map; sign.material.fog = false; paintBoothSign();
+  var LC = [0xff4a4a, 0xffd84a, 0x6fd0ff, 0x7aff9a], i;
+  function garland(x0, z0, x1, z1, n){   // 벽 위를 따라 늘어지는 초록 화환과 전구
+    for (var k = 0; k <= n; k++){
+      var t = k / n, y = 8.05 - Math.abs(Math.sin(t * Math.PI * 4)) * .4, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+      sph(.27, 0x2f7d4f, x, y, z, g);
+      if (k % 2) sph(.13, LC[(k >> 1) % 4], x, y - .25, z + .15, g, true);
+    }
+  }
+  garland(-7.2, -3.9, 7.2, -3.9, 40); garland(-7.2, -3.9, -7.2, 4, 22); garland(7.2, -3.9, 7.2, 4, 22);
+  [-7.2, 7.2].forEach(function(x){
+    for (i = 0; i < 16; i++) cyl(.3, .3, .5, i % 2 ? 0xc8202c : 0xffffff, x, .25 + i * .5, 4.2, g);   // 지팡이 사탕 기둥
+    sph(.42, 0xf2c14e, x, 8.3, 4.2, g);
+    var side = x < 0 ? -1 : 1, tx = x + side * 1.3;
+    cyl(.2, .25, .7, 0x8a5a3a, tx, .35, 2.4, g);
+    [0, 1, 2].forEach(function(j){ put(new THREE.ConeGeometry(1.2 - j * .3, 1.3, 12), cm(0x2f7d4f), tx, 1.2 + j * .75, 2.4, g); });
+    sph(.22, 0xffd84a, tx, 3.5, 2.4, g, true);
+    [[.2, 3.9, .8, 0xc8202c], [-.1, .8, .6, 0x3f4fa8]].forEach(function(p){
+      var px = tx + side * p[0];
+      bx(p[2], p[2], p[2], p[3], px, p[2] / 2, p[1], g); bx(p[2] + .03, p[2] + .03, p[2] * .18, 0xf2c14e, px, p[2] / 2, p[1], g);
+    });
+    var w = boothW(-2.4, tx); giftCols.push({x: w.x, z: w.z, r: 1});
+  });
 }
 function buildBooth(){   // 입구가 트리 쪽(-x)을 향해요
   var x = BOOTH.x, z = BOOTH.z, g = new THREE.Group();
@@ -4789,6 +4827,7 @@ function buildBooth(){   // 입구가 트리 쪽(-x)을 향해요
   boothApron = new THREE.Group(); boothApron.userData.keep = true; boothApron.visible = false; world.add(boothApron);
   boothApron.position.set(x, 0, z); boothApron.rotation.y = BOOTH_ROT;
   put(new THREE.BoxGeometry(4, BOOTH_H, 14), boothFloorMat, -6, BOOTH_H / 2, 0, boothApron);
+  decorateBooth(g);
   paintBooth(BOOTH_BASE, BOOTH_CARPET);
   loadBoothFont();
   var back = boothW(4.2, 0); rectCols.push({rot: BOOTH_ROT, cx: back.x, cz: back.z, hx: .2, hz: 7.3});
@@ -4924,7 +4963,7 @@ function boothCompose(shots, title){
   shots.forEach(function(s, i){ c.drawImage(s, 30 + (i % 2) * 660, 30 + Math.floor(i / 2) * 380); });
   c.fillStyle = '#fff4dc'; c.font = '800 48px ' + FONT_KO; c.textAlign = 'center';
   c.textBaseline = 'alphabetic';
-  c.fillText(title || '만연 네컷', 680, 820, 1300);
+  c.fillText(title || '萬緣 네컷', 680, 820, 1300);
   c.font = '700 28px ' + FONT_KO;
   c.fillText(new Date().toLocaleString('ko-KR', {year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit'}), 680, 862, 1300);
   return cv;

@@ -2636,6 +2636,7 @@ function cafeTable(tx, tz, n, base){
   }
 }
 var IMG_VER = 2;   // GitHub에서 2.png · 3.png를 바꿀 때마다 1씩 올려 주세요 (예전 그림이 남지 않게)
+var cafeTop = null, CAFE_TOP_HIDE_Y = 5.8;   // 자유시점 카메라가 이 높이보다 올라가면 카페 천장·조명을 숨겨요
 function buildCafe(){
   // 카페 크기 40x34 (서버 spawn 위치도 여기에 맞춰야 해요)
   var HX = 20, HZ = 17, WH = 8.5, i, WALL = 0xf0e0c8, WOOD = 0x6b4528;
@@ -2650,8 +2651,9 @@ function buildCafe(){
   bx(.4, WH, HZ * 2, WALL, -HX - .2, WH / 2, 0); bx(.4, WH, HZ * 2, WALL, HX + .2, WH / 2, 0);
   bx(HX * 2, 1.3, .12, WOOD, 0, .65, -HZ + .06); bx(HX * 2, 1.3, .12, WOOD, 0, .65, HZ - .06);
   bx(.12, 1.3, HZ * 2, WOOD, -HX + .06, .65, 0); bx(.12, 1.3, HZ * 2, WOOD, HX - .06, .65, 0);
-  bx(HX * 2 + .8, .3, HZ * 2 + .8, 0xe7d3b3, 0, WH + .15, 0);
-  for (i = 0; i < 6; i++) bx(HX * 2, .3, .35, 0x5a3a22, 0, WH - .15, -15 + i * 6);
+  cafeTop = new THREE.Group(); cafeTop.userData.keep = true; world.add(cafeTop);   // 위에서 찍을 때 숨길 것들
+  bx(HX * 2 + .8, .3, HZ * 2 + .8, 0xe7d3b3, 0, WH + .15, 0, cafeTop);
+  for (i = 0; i < 6; i++) bx(HX * 2, .3, .35, 0x5a3a22, 0, WH - .15, -15 + i * 6, cafeTop);
   // 창문 (눈 내리는 바깥)
   var paneMat = new THREE.MeshBasicMaterial({map: canvasTex(128, 128, function(c, w, h){
     var g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#bcd8f5'); g.addColorStop(1, '#eaf3fc'); c.fillStyle = g; c.fillRect(0, 0, w, h);
@@ -2745,7 +2747,7 @@ function buildCafe(){
   wallBar(-10.3, HZ); wallBar(10.3, HZ);   // 입구 문 양옆 1인석 7 + 7 (전체 74자리)
   // 조명
   var shade = new THREE.MeshLambertMaterial({color: 0xd9a14a, side: THREE.DoubleSide});
-  function pend(x, z, y){ cyl(.02, .02, WH - y, 0x222222, x, (WH + y) / 2, z); put(new THREE.CylinderGeometry(.2, .7, .5, 14, 1, true), shade, x, y, z); sph(.17, 0xfff0b0, x, y - .1, z, undefined, true); }
+  function pend(x, z, y){ cyl(.02, .02, WH - y, 0x222222, x, (WH + y) / 2, z, cafeTop); put(new THREE.CylinderGeometry(.2, .7, .5, 14, 1, true), shade, x, y, z, cafeTop); sph(.17, 0xfff0b0, x, y - .1, z, cafeTop, true); }
   tables.forEach(function(t){ pend(t[0], t[1], 6.5); });
   groups.forEach(function(g){ pend(g[0] - 2, g[1], 6.5); pend(g[0] + 2, g[1], 6.5); });
   sofas.forEach(function(f){ pend(f[0], f[1], 6.5); });
@@ -2764,7 +2766,8 @@ function buildCafe(){
   var im = new THREE.InstancedMesh(new THREE.SphereGeometry(.12, 6, 5), new THREE.MeshBasicMaterial({color: 0xffffff}), pts.length);
   var mm = new THREE.Matrix4(), cc = new THREE.Color();
   pts.forEach(function(p, k){ mm.setPosition(p[0], p[1], p[2]); im.setMatrixAt(k, mm); cc.setHex(LC[k % 4]); im.setColorAt(k, cc); });
-  im.frustumCulled = false; world.add(im);
+  mergeKids(cafeTop);   // 천장 부품끼리만 합쳐서 그리는 횟수를 줄여요 (전구 줄을 넣기 전에)
+  im.frustumCulled = false; cafeTop.add(im);
 }
 
 // ---------- 5. 비밀방 ----------
@@ -5306,6 +5309,7 @@ function loop(){
   else camera.lookAt(camera.position.x - cdx3*.5, camera.position.y - cdy3*.5, camera.position.z - cdz3*.5);
   if (freeOn) freeMove(dt);
   freeView();
+  if (cafeTop) cafeTop.visible = !(freeOn && freePos.y > CAFE_TOP_HIDE_Y);
   var p = sg.attributes.position.array;
   for (var i=0;i<N;i++){ p[i*3+1] -= dt*1.6; if (p[i*3+1]<0) p[i*3+1]=20; }
   sg.attributes.position.needsUpdate = true; snow.position.set(freeOn ? freePos.x : tx, 0, freeOn ? freePos.z : tz);

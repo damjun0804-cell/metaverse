@@ -195,7 +195,7 @@ function cleanCocoa(body) {
 }
 function cleanDrink(m, p) {
   if (!m) return null;
-  if (m.k === "coffee" && Number.isInteger(m.menu) && m.menu >= 0 && m.menu <= 5) return { k: "coffee", menu: m.menu, ice: !!m.ice, score: Math.max(0, Math.min(100, Math.floor(Number(m.score)) || 0)) };
+  if (m.k === "coffee" && Number.isInteger(m.menu) && m.menu >= 0 && m.menu <= 6) return { k: "coffee", menu: m.menu, ice: !!m.ice, score: Math.max(0, Math.min(100, Math.floor(Number(m.score)) || 0)) };
   if (m.k === "cocoa") return { k: "cocoa", id: m.id && m.id === p.cocoaId ? p.cocoaId : "" };
   return null;
 }

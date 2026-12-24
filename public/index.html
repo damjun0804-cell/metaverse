@@ -139,26 +139,9 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 #tm .pgrid .paperbig{cursor:pointer}
 #tm .comp{margin-top:18px}
 #tm .comp textarea::placeholder{color:inherit;opacity:.65}
-#drinkUI{position:fixed;inset:0;z-index:60;background:#e58b98;color:#3c1d17;font:16px/1.45 Jua,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;text-align:center}
-#drinkUI .dv,#drinkUI .dv canvas{position:absolute;inset:0;display:block}
-#drinkUI header{position:absolute;left:50%;top:0;transform:translateX(-50%);width:max-content;max-width:calc(100% - 120px);padding:12px 26px;background:#fffaf3;border-radius:0 0 24px 24px}
-#drinkUI h1{margin:0;font-size:clamp(24px,5vw,40px);line-height:1.05;font-weight:400;color:#c3263f}
-#drinkUI .say{margin:4px 0 0}
-#drinkUI .panel{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(620px,100%);max-height:55%;overflow:auto;background:#fffaf3;border-radius:26px 26px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px))}
-#drinkUI ol{display:flex;list-style:none;margin:0;padding:0;font-size:15px;color:#8d6a60}
-#drinkUI li{flex:1;padding-bottom:6px;border-bottom:4px solid #f7dcd8}
-#drinkUI li.did{border-color:#e9a3ae}#drinkUI li.now{color:#c3263f;border-color:#c3263f}
-#drinkUI .drow{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
-#drinkUI .drow>button{flex:1 1 auto}
-#drinkUI button,#drinkDrop{font:inherit;font-family:Jua,sans-serif;border:0;border-radius:16px;min-height:48px;padding:0 16px;background:#f7dcd8;color:#3c1d17;cursor:pointer;touch-action:none;user-select:none}
-#drinkUI button.on{box-shadow:inset 0 0 0 3px #c3263f;background:#fff}
-#drinkUI button.main{background:#c3263f;color:#fff;font-size:18px}#drinkUI button:disabled{opacity:.45}
-#drinkUI .drow>button.dot{flex:none;width:44px;min-height:44px;padding:0;border-radius:50%}#drinkUI button.dot.on{box-shadow:0 0 0 3px #fffaf3,0 0 0 6px #c3263f}
-#drinkUI .mute{position:absolute;right:12px;top:12px;min-height:44px;font-size:15px;background:#fbe6b8;color:#32160e}
-#drinkUI .close{position:absolute;right:12px;top:64px;min-height:40px;border-radius:14px;background:#fffaf3;font-size:15px}
-@media (max-width:620px){#drinkUI header{left:0;transform:none;text-align:left;max-width:calc(100% - 108px);padding:10px 18px 10px 16px;border-radius:0 0 24px 0}#drinkUI .mute{right:8px;top:8px;padding:0 12px}}
-#coffeeUI{position:fixed;inset:0;z-index:60;background:#000}#coffeeUI iframe{width:100%;height:100%;border:0;display:block}
-#coffeeUI>button{position:absolute;right:12px;top:64px;min-height:40px;padding:0 16px;border:0;border-radius:14px;background:#fffaf3;color:#3c1d17;font:15px Jua,sans-serif;cursor:pointer}
+#makerUI{position:fixed;inset:0;z-index:60;background:#000}#makerUI iframe{width:100%;height:100%;border:0;display:block}
+#makerUI>button{position:absolute;right:12px;top:64px;min-height:40px;padding:0 16px;border:0;border-radius:14px;background:#fffaf3;color:#3c1d17;font:15px Jua,sans-serif;cursor:pointer}
+#drinkDrop{font:15px Jua,sans-serif;border:0;border-radius:16px;min-height:48px;padding:0 16px;background:#f7dcd8;color:#3c1d17;cursor:pointer}
 #drinkDrop{position:fixed;left:12px;top:50%;z-index:20}
 #intro{position:fixed;inset:0;z-index:60;background:#f4f3ef;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:12px;touch-action:pan-y pinch-zoom}
 #introImg{width:min(100%,calc((100vh - 100px) * 16 / 9));aspect-ratio:16/9;object-fit:contain;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.18);cursor:pointer;user-select:none}
@@ -252,6 +235,480 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 <script type="module">
   import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
   window.SBCreate = createClient;
+</script>
+<script type="text/template" id="cocoaSrc">
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>나만의 코코아 만들기</title>
+<meta name="claude:search" content="컵을 고르고 우유를 붓고 저은 뒤 마시멜로, 휘핑크림, 지팡이 사탕 같은 토핑을 떨어뜨려 나만의 코코아를 만드는 3D 꾸미기 게임. 분홍 벽과 눈 내리는 창문이 있는 방에서 하고, 완성하면 이름을 붙인 카드 이미지가 나온다. Hot chocolate maker, cooking game, dress-up style cafe toy, three.js.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<style>
+/* 분홍 벽 방 하나가 배경이라 밝은/어두운 테마에서 같은 색을 써요 */
+:root{color-scheme:light;--wall:#e58b98;--choco:#3c1d17;--cherry:#c3263f;--milk:#fffaf3;--soft:#f7dcd8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--wall);color:var(--choco);font:16px/1.45 Jua,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+header{position:fixed;left:50%;top:0;transform:translateX(-50%);width:max-content;max-width:100%;padding:12px 26px 12px;pointer-events:none;text-align:center;background:var(--milk);border-radius:0 0 24px 24px}
+h1{margin:0;font-size:clamp(28px,5vw,40px);line-height:1.05;font-weight:400;color:var(--cherry)}
+#say{margin:4px auto 0;font-size:17px;line-height:1.3;color:var(--choco)}
+#mute{position:fixed;right:12px;top:12px;min-height:44px;padding:0 14px;font-size:15px}
+#panel{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(620px,100%);background:var(--milk);border-radius:26px 26px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px))}
+#steps{display:flex;justify-content:space-between;list-style:none;margin:0 0 12px;padding:0;font-size:15px;color:#8d6a60}
+#steps li{flex:1;text-align:center;padding-bottom:6px;border-bottom:4px solid var(--soft)}
+#steps .did{border-color:#e9a3ae}#steps .now{color:var(--cherry);border-color:var(--cherry)}
+button{font:inherit;color:var(--choco);background:var(--soft);border:0;border-radius:16px;min-height:48px;padding:0 18px;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+button:hover{background:#f3ccc8}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--cherry);outline-offset:2px}
+.main{background:var(--cherry);color:#fff;font-size:18px}.main:hover{background:#a81d34}
+.hold{touch-action:none;width:100%;min-height:60px;font-size:20px}
+.row{display:flex;gap:8px;margin-bottom:10px}.row>*{flex:1}
+.row.fit>*{flex:none}
+.pick{padding:4px 0 8px;min-height:60px;overflow:hidden;line-height:1.1;font-size:15px}
+.pick img{display:block;margin:0 auto;height:56px;pointer-events:none}
+.pick[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--cherry);background:#fff}
+.sw{height:44px;min-height:44px;border-radius:50%;padding:0;flex:none!important;width:44px}
+.sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--milk),0 0 0 6px var(--cherry)}
+.sws{justify-content:space-between;padding:4px 6px}
+.pt{padding-top:0}.pt i{display:block;height:34px;margin-bottom:6px;background-size:auto 150%;background-position:30% 40%}
+#tops{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.bar{height:14px;border-radius:7px;background:var(--soft);overflow:hidden;margin-bottom:10px}.bar i{display:block;height:100%;width:0;background:var(--cherry);border-radius:7px}
+label{display:block;margin-bottom:6px}
+input{font:inherit;font-size:18px;width:100%;height:50px;border:2px solid #d99ca4;border-radius:14px;background:#fff;color:var(--choco);padding:0 14px;margin-bottom:10px}
+dialog{border:0;padding:16px;border-radius:24px;background:var(--milk);color:var(--choco);width:min(420px,calc(100% - 32px));max-height:calc(100% - 24px)}
+dialog::backdrop{background:rgba(60,29,23,.72)}
+dialog img{display:block;width:100%;max-height:62vh;object-fit:contain;margin:0 auto 12px;border-radius:14px}
+dialog p{margin:0 0 10px;text-align:center}
+#fail{position:fixed;inset:auto 24px 45%;text-align:center;font-size:20px}
+[hidden]{display:none!important}
+@media (max-width:620px){header{left:0;transform:none;text-align:left;width:auto;max-width:calc(100% - 108px);padding:10px 18px 10px 16px;border-radius:0 0 24px 0}h1{font-size:26px}#say{font-size:16px}#mute{right:8px;top:8px;padding:0 12px}}
+@media (max-height:640px){.pick img{height:38px}.pick{min-height:46px}.hold{min-height:52px}#steps{margin-bottom:8px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="식탁 위 머그컵이 보이는 3D 방"></canvas>
+<header><h1>나만의 코코아</h1><p id="say" aria-live="polite">식탁을 차리고 있어요</p></header>
+<button id="mute" aria-pressed="false">소리 끄기</button>
+<section id="panel" aria-label="코코아 만들기" hidden>
+  <ol id="steps"></ol>
+  <div id="body"></div>
+</section>
+<dialog id="card" aria-label="완성 카드">
+  <img id="cardImg" alt="">
+  <p id="cardSay" hidden>그림을 길게 누르거나 오른쪽 클릭하면 저장할 수 있어요.</p>
+  <div class="row"><button id="save" class="main" hidden>이미지 저장</button></div>
+  <div class="row"><button id="more">더 꾸미기</button><button id="again">새로 만들기</button></div>
+</dialog>
+<p id="fail" hidden></p>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>
+<script>
+{
+const $ = id => document.getElementById(id), TAU = Math.PI * 2, rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ============================================================
+   1. 고를 수 있는 것들 — 색, 맛, 토핑은 여기서 바꿔요
+   ============================================================ */
+const COLORS = [['체리', '#c22f45', '#ffe3dc'], ['우유', '#f8eee0', '#c22f45'], ['솔잎', '#2f7060', '#f5efdc'], ['하늘', '#84bdd8', '#ffffff'], ['귤', '#ee9238', '#fff2d9'], ['밤하늘', '#37406e', '#ffdc8c']];
+const PATTERNS = [['무지', null], ['눈송이', 'snow'], ['줄무늬', 'stripe'], ['하트', 'heart'], ['물방울', 'dot']];
+// powder: 컵 바닥 가루, dark: 덜 섞인 진한 줄기, mixed: 다 섞인 색
+const FLAVORS = [
+  {name: '밀크 초코', powder: '#8a5030', dark: '#70391f', mixed: '#a76a45'},
+  {name: '다크 초코', powder: '#4b271b', dark: '#331710', mixed: '#5c3323'},
+  {name: '화이트 초코', powder: '#f0d9a6', dark: '#e2bf82', mixed: '#f6e2bd'},
+  {name: '딸기', powder: '#de6482', dark: '#d2446a', mixed: '#f09db0'}
+];
+// r: 물 위에서 차지하는 반지름, off: 떠 있는 높이, on: 다른 토핑 위에 얹힐 때 높이, top: 윗면까지 높이
+const TOPS = [
+  {id: 'mallow', name: '마시멜로', r: .2, off: .06, on: .15, top: .15},
+  {id: 'whip', name: '휘핑크림', r: .44, off: -.06, on: -.02, top: .5, dome: true},
+  {id: 'cookie', name: '별 쿠키', r: .3, off: .05, on: .05, top: .07},
+  {id: 'cane', name: '지팡이 사탕', stick: true}, {id: 'cinnamon', name: '시나몬', stick: true},
+  {id: 'powder', name: '초코 가루', bits: true}, {id: 'sprinkle', name: '스프링클', bits: true}
+];
+// 컵 모양: H 높이, r(t) 높이 비율 t에서의 바깥 반지름
+const MUGS = [
+  {name: '기본 머그', H: 1.8, r: t => 1},
+  {name: '통통 머그', H: 1.6, r: t => .84 + .3 * Math.sin(Math.PI * (.1 + t * .82))},
+  {name: '넓은 잔', H: 1.35, r: t => .66 + .56 * Math.pow(t, .75)}
+];
+const STEPS = ['컵', '붓기', '젓기', '토핑'];
+const my = {mug: 0, color: 0, pattern: 1, flavor: 0, top: 0, fill: 0, mix: 0, name: ''};
+
+/* ============================================================
+   2. 소리 (파일 없이 코드로 내요)
+   ============================================================ */
+let ac = null, mute = false, pourGain = null;
+const wake = () => { if (mute) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) { mute = true; } };
+const tone = (f0, f1, len, vol, type = 'sine', wait = 0) => { if (!ac || mute) return; const t = ac.currentTime + wait, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + len); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len); };
+const plop = r => tone(520 - r * 500, 150, .16, .22), clink = () => tone(rand(1900, 2500), 1500, .07, .035, 'triangle'), yay = () => [523, 659, 784].forEach((f, i) => tone(f, f, .35, .09, 'triangle', i * .09));
+const pourSound = (on, f) => {
+  if (!ac) return;
+  if (!pourGain) { const b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = ac.createBufferSource(), q = ac.createBiquadFilter(); pourGain = ac.createGain(); pourGain.gain.value = 0; s.buffer = b; s.loop = true; q.type = 'bandpass'; q.Q.value = 2.5; s.connect(q).connect(pourGain).connect(ac.destination); s.start(); pourGain.q = q; }
+  pourGain.gain.setTargetAtTime(on && !mute ? .14 : 0, ac.currentTime, .05); pourGain.q.frequency.setTargetAtTime(500 + f * 900, ac.currentTime, .1);   // 찰수록 높은 소리
+};
+
+/* ============================================================
+   3. 모양 만들기 도구
+   ============================================================ */
+const lin = h => new THREE.Color(h).convertSRGBToLinear();
+const paint = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
+const texture = c => { const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; };
+let env = null;
+const std = (color, rough = .5, more = {}) => new THREE.MeshStandardMaterial({color: lin(color), roughness: rough, metalness: 0, envMap: env, envMapIntensity: .35, ...more});
+const mesh = (g, m, shadow = true) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = shadow; return o; };
+function surf(nu, nv, f) {                                // f(u,v) → [x,y,z] 로 곡면 만들기. u 방향은 이어 붙음
+  const P = [], U = [], I = [], g = new THREE.BufferGeometry();
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { P.push(...f(i / nu, j / nv)); U.push(i / nu, j / nv); }
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, d = a + nu + 1; I.push(a, a + 1, d, a + 1, d + 1, d); }
+  g.setIndex(I); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.computeVertexNormals();
+  const n = g.attributes.normal.array;                    // 이음매가 안 보이게 양 끝 법선을 같게
+  for (let j = 0; j <= nv; j++) { const a = j * (nu + 1) * 3, b = a + nu * 3; for (let k = 0; k < 3; k++) n[a + k] = n[b + k] = (n[a + k] + n[b + k]) / 2; }
+  return g;
+}
+const spin = (r, y, nu = 48, nv = 24) => surf(nu, nv, (u, v) => { const a = u * TAU, q = r(v, a); return [q * Math.sin(a), y(v, a), q * Math.cos(a)]; });      // 돌려 깎기
+const sp = (v, k) => Math.sign(v) * Math.pow(Math.abs(v), k);
+const puck = (R, h, k, star = 0, nu = 40) => spin((v, a) => R * Math.pow(Math.max(0, Math.cos((v - .5) * Math.PI)), k) * (1 + star * Math.cos(5 * a)), v => h * sp(Math.sin((v - .5) * Math.PI), k), nu, 14);   // 모서리가 둥근 납작한 덩어리
+const ball = r => spin(v => r * Math.sin(v * Math.PI), v => -r * Math.cos(v * Math.PI), 20, 12);
+const tube = (path, r, nv = 40, nu = 14) => surf(nu, nv, (u, v) => { const [x, y] = path(v), [x2, y2] = path(v + .001), l = Math.hypot(x2 - x, y2 - y), nx = (y2 - y) / l, ny = -(x2 - x) / l, a = -u * TAU, q = typeof r === 'function' ? r(v) : r; return [x + nx * Math.cos(a) * q, y + ny * Math.cos(a) * q, Math.sin(a) * q]; });
+const bez = (...p) => t => { const s = 1 - t; return [0, 1].map(k => s * s * s * p[0][k] + 3 * s * s * t * p[1][k] + 3 * s * t * t * p[2][k] + t * t * t * p[3][k]); };
+
+const motif = (x, kind, a, b, s, c) => {
+  x.fillStyle = x.strokeStyle = c; x.lineCap = 'round'; x.lineWidth = s * .16;
+  if (kind === 'dot') { x.beginPath(); x.arc(a, b, s * .5, 0, 7); x.fill(); }
+  if (kind === 'heart') { x.beginPath(); x.moveTo(a, b + s * .8); x.bezierCurveTo(a - s * 1.5, b - s * .1, a - s * .75, b - s, a, b - s * .3); x.bezierCurveTo(a + s * .75, b - s, a + s * 1.5, b - s * .1, a, b + s * .8); x.fill(); }
+  if (kind === 'snow') for (let i = 0; i < 6; i++) { x.save(); x.translate(a, b); x.rotate(i * TAU / 6); x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -s); x.moveTo(-s * .3, -s * .85); x.lineTo(0, -s * .55); x.lineTo(s * .3, -s * .85); x.stroke(); x.restore(); }
+};
+const pattern = (kind, bg, fg) => paint(1280, 400, (x, w, h) => {
+  x.fillStyle = bg; x.fillRect(0, 0, w, h);
+  if (kind === 'stripe') { x.fillStyle = fg; for (const y of [.18, .34, .62, .78]) x.fillRect(0, h * y, w, h * .07); return; }
+  if (kind) for (let j = 0; j < 3; j++) for (let i = -1; i < 9; i++) motif(x, kind, (i + (j % 2) * .5 + .25) * w / 8, h * (.22 + j * .28), kind === 'dot' ? 38 : kind === 'heart' ? 32 : j === 1 ? 50 : 36, fg);
+});
+
+/* ============================================================
+   4. 장면 만들기
+   ============================================================ */
+function start() {
+  const canvas = $('c'), renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: true});
+  renderer.outputEncoding = THREE.sRGBEncoding; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.setClearColor(0, 0);
+  const dpr = Math.min(devicePixelRatio || 1, matchMedia('(pointer:coarse)').matches ? 1.75 : 2);
+  // 유약에 비칠 방 (밝은 창과 따뜻한 벽)
+  { const t = texture(paint(256, 128, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#fff1ea'); g.addColorStop(.5, '#eebcbc'); g.addColorStop(1, '#6b3a2e'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.fillRect(30, 18, 34, 34); x.fillRect(150, 10, 50, 26); })); t.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(renderer); env = pm.fromEquirectangular(t).texture; }
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .1, 80); scene.background = new THREE.Color('#e58b98');
+  const lights = to => { const h = new THREE.HemisphereLight(lin('#fff3ec'), lin('#a8604f'), .62), d = new THREE.DirectionalLight(lin('#fff0dc'), .78); d.position.set(-4, 8, 5); to.add(h, d); return d; };
+  const sun = lights(scene); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, {left: -4.5, right: 4.5, top: 4.5, bottom: -4.5, near: 1, far: 20}); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.radius = 4;
+  const flat = (w, h, m, x, y, z, to = scene) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); to.add(o); return o; };
+  const pic = c => new THREE.MeshBasicMaterial({map: texture(c)});
+
+  // 벽, 창문, 식탁
+  flat(40, 16, pic(paint(1024, 410, (x, w, h) => { const g = x.createRadialGradient(w * .5, h * .45, 20, w * .5, h * .45, w * .42); g.addColorStop(0, '#f3aab0'); g.addColorStop(1, '#d8798a'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.10)'; for (let i = 0; i < 64; i += 2) x.fillRect(i * w / 64, 0, w / 64, h); })), 0, 6, -6);
+  flat(5.6, 5, pic(paint(700, 625, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#3f7f9f'); g.addColorStop(.6, '#9fd0db'); g.addColorStop(1, '#f7e3d6'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    const hill = (c, y, a, p) => { x.fillStyle = c; x.beginPath(); x.moveTo(0, h); for (let i = 0; i <= 30; i++) x.lineTo(w * i / 30, h * y + Math.sin(i * .24 + p) * a); x.lineTo(w, h); x.fill(); };
+    const pine = (a, b, s, c, l) => { for (let i = 0; i < 4; i++) { const t = b - s * i * .22, q = s * (.34 - i * .065); x.fillStyle = c; x.beginPath(); x.moveTo(a, t - s * .42); x.quadraticCurveTo(a + q * .4, t - s * .1, a + q, t); x.quadraticCurveTo(a, t + s * .07, a - q, t); x.quadraticCurveTo(a - q * .4, t - s * .1, a, t - s * .42); x.fill(); x.fillStyle = l; x.beginPath(); x.moveTo(a, t - s * .42); x.quadraticCurveTo(a - q * .4, t - s * .1, a - q, t); x.quadraticCurveTo(a - q * .3, t - s * .03, a, t - s * .2); x.fill(); } };
+    hill('#8fbfcb', .66, 22, 1); for (let i = 0; i < 8; i++) pine(40 + i * 92, h * .74, 90 + (i * 37) % 50, '#5f9aa3', '#cfe8ea'); hill('#d6ebee', .76, 16, 3); pine(110, h * .97, 250, '#2f6f70', '#f3fbfb'); pine(590, h * .93, 190, '#3b7f7e', '#f3fbfb'); hill('#ffffff', .9, 10, 5);
+  })), 0, 4.1, -5.95);
+  const white = std('#fff4ea', .6);
+  const box = (w, h, d, m, x, y, z, to = scene) => { const o = mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); to.add(o); return o; };
+  box(6.1, .3, .3, white, 0, 6.7, -5.85); box(6.7, .3, .8, white, 0, 1.5, -5.7); for (const s of [-1, 0, 1]) box(s ? .28 : .14, 5, .24, white, s * 2.9, 4.1, -5.85); box(5.6, .14, .2, white, 0, 4.3, -5.85);
+  const table = mesh(new THREE.PlaneGeometry(44, 24), std('#ffffff', .55, {map: texture(paint(1024, 560, (x, w, h) => { x.fillStyle = '#7a4431'; x.fillRect(0, 0, w, h); for (let j = 0; j < 7; j++) { x.fillStyle = ['#7f4834', '#744030', '#844d38'][j % 3]; x.fillRect(0, j * h / 7, w, h / 7 - 3); x.strokeStyle = 'rgba(60,26,18,.22)'; for (let k = 0; k < 9; k++) { x.lineWidth = 1 + (k * 7 + j) % 3; x.beginPath(); const y = (j + (k + .5) / 9) * h / 7; x.moveTo(0, y); for (let i = 0; i <= 12; i++) x.lineTo(w * i / 12, y + Math.sin(i * 1.3 + k + j * 2) * 3); x.stroke(); } } }))})); table.rotation.x = -Math.PI / 2; table.position.set(0, 0, 6.3); scene.add(table);
+  const mat = mesh(spin(v => v < .12 ? 1.6 + .05 * Math.sin(v / .12 * Math.PI) : 1.6 * (1 - (v - .12) / .88), v => Math.min(1, v / .12) * .07, 96, 24), std('#ffffff', .95, {map: texture(paint(1024, 384, (x, w, h) => {      // 위쪽이 가운데, 아래쪽이 가장자리
+    for (let j = 0; j < 16; j++) { const c = ['#f9efe2', '#f9efe2', '#7fb9ae', '#f9efe2', '#c96a78', '#f9efe2', '#7fb9ae', '#7fb9ae'][(15 - j) % 8]; x.fillStyle = c; x.fillRect(0, j * h / 16, w, h / 16 + 1); x.strokeStyle = 'rgba(70,30,20,.16)'; x.lineWidth = 2; for (let i = 0; i < 80; i++) { const a = (i + .5) * w / 80, y = j * h / 16; x.beginPath(); x.moveTo(a - 6, y); x.lineTo(a, y + h / 16); x.lineTo(a + 6, y); x.stroke(); } }
+  }))})); mat.castShadow = false; scene.add(mat);
+  // 뒤쪽 소품: 작은 트리와 마시멜로 그릇
+  { const t = new THREE.Group(); for (let i = 0; i < 3; i++) { const c = mesh(spin((v, a) => (.95 - i * .22) * (1 - v) * (1 + .05 * Math.sin(a * 9)), v => .3 + i * .55 + v * .95, 36, 8), std(['#2f7060', '#37806d', '#43907b'][i], .8)); t.add(c); } const s = mesh(puck(.2, .05, .6, .3), std('#ffd46b', .4)); s.rotation.x = Math.PI / 2; s.position.y = 2.5; t.add(s); t.add(mesh(spin(v => .12, v => v * .4, 12, 1), std('#5b3022', .9))); for (let i = 0; i < 11; i++) { const b = mesh(ball(.075), std(['#c22f45', '#ffd46b', '#fff4ea'][i % 3], .25)), a = i * 2.4, y = .42 + i * .16; b.position.set(Math.sin(a) * (.86 - i * .07), y, Math.cos(a) * (.86 - i * .07)); t.add(b); } t.position.set(-3.5, 0, -3); t.scale.setScalar(1.1); scene.add(t); }
+
+  // 창밖의 눈
+  const snowN = 90, snowP = new Float32Array(snowN * 3); for (let i = 0; i < snowN; i++) snowP.set([rand(-2.7, 2.7), rand(1.7, 6.5), -5.93 + rand(0, .02)], i * 3);
+  const snowG = new THREE.BufferGeometry(); snowG.setAttribute('position', new THREE.BufferAttribute(snowP, 3)); const dotTex = texture(paint(32, 32, x => { const g = x.createRadialGradient(16, 16, 2, 16, 16, 15); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); }));
+  const snow = new THREE.Points(snowG, new THREE.PointsMaterial({size: .16, map: dotTex, transparent: true, depthWrite: false})); snow.frustumCulled = false; scene.add(snow);
+  // 꼬마전구
+  const bulbs = []; { const y = x => 6.35 - .75 * Math.cos(x * 1.55) * .5 - Math.abs(x) * .02; const wire = new THREE.Mesh(tube(t => [-4.6 + 9.2 * t, y(-4.6 + 9.2 * t)], .022, 90, 6), std('#3c1d17', .8)); wire.position.z = -5.5; scene.add(wire); for (let i = 0; i < 12; i++) { const x = -4.4 + i * .8, m = new THREE.MeshBasicMaterial({color: lin(['#ffe08a', '#ff6f7d', '#fff7ec', '#8fe0c8'][i % 4])}), b = new THREE.Mesh(spin(v => .11 * Math.pow(Math.sin(v * Math.PI), .8), v => -.3 * v, 14, 10), m); b.position.set(x, y(x), -5.5); scene.add(b); const g = flat(1, 1, new THREE.MeshBasicMaterial({map: dotTex, color: m.color, transparent: true, opacity: .4, depthWrite: false}), x, y(x) - .16, -5.45); bulbs.push(g); } }
+
+  /* ---------- 컵 (블렌더 머그로 바꿀 때는 buildMug만 고치면 돼요) ---------- */
+  const cup = new THREE.Group(); cup.position.y = .08; scene.add(cup);
+  const TH = .1, BOT = .14, shape = () => MUGS[my.mug];
+  const Ro = (y, m = shape()) => { const t = clamp(y / m.H, 0, 1); return m.r(t) * (t < .1 ? .8 + .2 * Math.sqrt(t / .1) : 1); }, Rin = y => Ro(y) - TH;
+  function buildMug(m, body, inner) {
+    const g = new THREE.Group(), H = m.H;
+    g.add(mesh(surf(72, 26, (u, v) => { const a = u * TAU, y = v * H, r = Ro(y, m); return [r * Math.sin(a), y, r * Math.cos(a)]; }), body));
+    g.add(mesh(surf(72, 34, (u, v) => { const a = u * TAU; let r, y; if (v < .25) { const q = v / .25 * Math.PI; r = Ro(H, m) - TH / 2 + TH / 2 * Math.cos(q); y = H + TH / 2 * Math.sin(q); } else if (v < .8) { y = H + (BOT - H) * (v - .25) / .55; r = Ro(y, m) - TH; } else { y = BOT; r = (Ro(BOT, m) - TH) * (1 - (v - .8) / .2); } return [r * Math.sin(a), y, r * Math.cos(a)]; }), inner));
+    const a = H * .8, b = H * .24; g.add(mesh(tube(bez([Ro(a, m) - .05, a], [Ro(a, m) + .78, a + .12], [Ro(b, m) + .8, b - .02], [Ro(b, m) - .05, b]), v => .105 + .02 * Math.cos(v * TAU)), body.handle || inner));
+    return g;
+  }
+  let mug = null, bodyMat = null; const inMat = std('#fff8ee', .3);
+  const mugMats = () => { const c = COLORS[my.color], m = std('#ffffff', .28, {map: texture(pattern(PATTERNS[my.pattern][1], c[1], c[2])), envMapIntensity: .5}); m.map.wrapS = THREE.RepeatWrapping; m.handle = std(c[1], .28, {envMapIntensity: .5}); return m; };
+  const redoMug = () => { if (mug) { cup.remove(mug); mug.children.forEach(o => o.geometry.dispose()); bodyMat.map.dispose(); } bodyMat = mugMats(); mug = buildMug(shape(), bodyMat, inMat); cup.add(mug); mound.scale.set(Rin(BOT + .2) * .92, 1, Rin(BOT + .2) * .92); };
+  const level = () => BOT + my.fill * (shape().H * .9 - BOT);
+
+  // 바닥의 코코아 가루
+  const mound = mesh(spin(v => Math.max(0, 1 - Math.pow(v, 1.6)), (v, a) => BOT + .26 * v * v * (1 + .1 * Math.sin(a * 3)) + (v < 1 ? .02 * Math.sin(a * 7 + v * 20) * (1 - v) : 0), 40, 12), std('#8a5030', .95)); cup.add(mound);
+
+  /* ---------- 코코아 표면: 저을수록 우유와 초코가 소용돌이치며 섞여요 ---------- */
+  const NI = 18, ND = 6, U = {uMilk: {value: lin('#fff6ea')}, uDark: {value: lin('#70391f')}, uMixed: {value: lin('#a76a45')}, uMix: {value: 0}, uTwist: {value: 0}, uDip: {value: 0}, uR: {value: 1}, uItems: {value: Array.from({length: NI}, () => new THREE.Vector3())}, uDrops: {value: Array.from({length: ND}, () => new THREE.Vector3(0, 0, 9))}};
+  const liquid = new THREE.Mesh(new THREE.RingGeometry(.001, 1, 64, 10), new THREE.ShaderMaterial({uniforms: U,
+    vertexShader: `uniform float uDip; varying vec2 vP; void main(){ vP = vec2(position.x, -position.y); vec3 p = position; p.z += uDip * (dot(vP, vP) - .6); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
+    fragmentShader: `uniform vec3 uMilk, uDark, uMixed; uniform float uMix, uTwist, uR, uDip; uniform vec3 uItems[${NI}], uDrops[${ND}]; varying vec2 vP;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+      void main(){
+        float r = length(vP), a = uTwist * (1.15 - r), s = sin(a), c = cos(a); vec2 p = mat2(c, -s, s, c) * vP;
+        float v = n(p * 2.6 + 4.) * .6 + n(p * 6. + 9.) * .28 + n(p * 13.) * .12;
+        vec3 col = mix(mix(uMilk, uDark, smoothstep(.40, .60, v)), uMixed, uMix * uMix * (3. - 2. * uMix));
+        vec3 foam = mix(uMixed, uMilk, .55); col = mix(col, foam, .55 * smoothstep(.90, .985, r + (v - .5) * .08));   // 가장자리 거품
+        col = mix(col, foam, .20 * uMix * smoothstep(.5, .8, n(mat2(cos(uTwist * .3), -sin(uTwist * .3), sin(uTwist * .3), cos(uTwist * .3)) * vP * 3.4 + 7.)));
+        vec2 w = vP * uR; float hgt = 0.; for (int i = 0; i < ${ND}; i++) { float d = distance(w, uDrops[i].xy), t = uDrops[i].z; hgt += sin(d * 22. - t * 15.) * exp(-t * 3.2) * exp(-abs(d - t * .75) * 5.) ; }
+        float shade = 1.; for (int i = 0; i < ${NI}; i++) { float q = uItems[i].z; if (q > 0.) shade *= 1. - .42 * (1. - smoothstep(q * .75, q * 1.4, distance(w + vec2(-.05, .0), uItems[i].xy))); }
+        shade *= mix(.70, 1.04, smoothstep(-1.25, -.35, vP.x + vP.y * -.45));                                       // 컵 벽 그림자
+        float shine = smoothstep(.78, .9, n(vP * 3. + vec2(uTwist * .3, 0.))) * uDip * 1.5;
+        gl_FragColor = vec4(col * shade * (1. + hgt * .22) + shine * .25, 1.);
+        #include <encodings_fragment>
+      }`}));
+  liquid.rotation.x = -Math.PI / 2; cup.add(liquid);
+  let dropI = 0; const ripple = (x, z) => { U.uDrops.value[dropI++ % ND].set(x, z, 0); };
+
+  /* ---------- 주전자와 우유 줄기 ---------- */
+  const jug = new THREE.Group(), jugIn = new THREE.Group(); jug.add(jugIn); scene.add(jug); let pouring = 0, jugShow = 0;
+  { const bow = (v, a) => (.52 + .22 * Math.sin(v * 2.6)) + .26 * Math.pow(v, 6) * Math.exp(-Math.pow(Math.atan2(Math.sin(a + Math.PI / 2), Math.cos(a + Math.PI / 2)), 2) * 7), out = std('#8fd0c4', .25, {envMapIntensity: .5}), inn = std('#fff8ee', .4, {side: THREE.DoubleSide});
+    jugIn.add(mesh(spin(bow, v => v * 1.15), out), mesh(spin((v, a) => bow(v, a) - .035, v => .02 + v * 1.12), inn), mesh(tube(bez([.68, .95], [1.35, 1.1], [1.3, .2], [.66, .28]), .07), out), mesh(spin(v => .68 * v, v => .86, 40, 2), std('#fffaf2', .3, {side: THREE.DoubleSide})), mesh(spin(v => .5 * (1 - v) + .001, () => .01, 30, 1), out));
+    jugIn.position.set(.8, -1.13, 0); }
+  const stream = mesh(spin(v => .075 - .02 * Math.sin(v * 3), v => v, 16, 10), std('#fffaf2', .3)); scene.add(stream);
+
+  /* ---------- 숟가락 ---------- */
+  const spoon = new THREE.Group(); { const m = std('#e8c98f', .45); const bowl = mesh(ball(1), m); bowl.scale.set(.24, .3, .09); spoon.add(bowl, mesh(tube(t => [0, .2 + 2.1 * t], t => .05 + .03 * t * t, 6, 12), m)); const tip = mesh(ball(.085), std('#c22f45', .4)); tip.position.y = 2.32; spoon.add(tip); } cup.add(spoon);
+  const spoonAt = {x: .4, z: 0, a: 0, show: 0, last: null};
+
+  /* ---------- 김 ---------- */
+  const steam = []; for (let i = 0; i < 9; i++) { const m = flat(1, 1, new THREE.MeshBasicMaterial({map: dotTex, transparent: true, opacity: 0, depthWrite: false}), 0, 0, 0); m.userData = {t: i / 9, x: rand(-.4, .4), z: rand(-.3, .3), p: rand(0, 6)}; m.renderOrder = 5; steam.push(m); }
+
+  /* ---------- 토핑 (블렌더 모델로 바꿀 때는 MODEL의 각 줄을 glb로 바꾸면 돼요) ---------- */
+  const G = {
+    mallow: puck(.19, .15, .42), whip: spin((v, a) => .46 * Math.pow(Math.cos(v * Math.PI / 2), .62) * (1 + .13 * Math.cos(6 * a + v * 9)) * (v < .06 ? .75 + v * 4 : 1), v => .62 * Math.pow(v, 1.15), 60, 26),
+    cookie: puck(.26, .06, .5, .2, 60), icing: puck(.2, .035, .5, .2, 60), eye: ball(.045), roll: tube(t => [0, 2.1 * t], .062, 4, 14), cap: spin(v => .036 * (1 - v), () => 0, 14, 1), cane: tube(t => t < .72 ? [0, t / .72 * 1.75] : [.26 - .26 * Math.cos((t - .72) / .28 * 3.3), 1.75 + .26 * Math.sin((t - .72) / .28 * 3.3)], .085, 64, 16), crumb: ball(.03), rod: spin(v => .02 * Math.pow(Math.sin(v * Math.PI), .3), v => (v - .5) * .11, 8, 6)
+  };
+  const M = {white: std('#fffaf4', .85), pink: std('#ffc3cd', .85), cream: std('#fff6e6', .55), dough: std('#d99a55', .8), ice: std('#fffdf8', .5), cherry: std('#c22f45', .4), bark: std('#a4602f', .85), hole: std('#4b2513', 1), choc: std('#4a2416', .9), tan: std('#8a5030', .9),
+    cane: std('#ffffff', .25, {envMapIntensity: .5, map: (() => { const t = texture(paint(128, 128, (x, w, h) => { x.fillStyle = '#fffaf4'; x.fillRect(0, 0, w, h); x.fillStyle = '#c22f45'; for (let k = -1; k < 2; k++) { x.beginPath(); x.moveTo(0, k * h); x.lineTo(w, (k + 1) * h); x.lineTo(w, (k + 1.45) * h); x.lineTo(0, (k + .45) * h); x.fill(); } })); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 7); return t; })()}),
+    spr: ['#c22f45', '#ffd46b', '#8fd0c4', '#ff9db0', '#fffaf4'].map(c => std(c, .4))};
+  const MODEL = {
+    mallow: k => mesh(G.mallow, k % 3 === 2 ? M.pink : M.white),
+    whip: () => mesh(G.whip, M.cream),
+    cookie: () => { const g = new THREE.Group(), i = mesh(G.icing, M.ice, false); i.position.y = .045; g.add(mesh(G.cookie, M.dough), i); for (const [x, z] of [[-.06, .02], [.06, .02]]) { const e = mesh(G.eye, M.choc, false); e.scale.setScalar(.55); e.position.set(x, .08, z); g.add(e); } const n = mesh(G.eye, M.cherry, false); n.scale.setScalar(.6); n.position.set(0, .08, .07); g.add(n); return g; },
+    cane: () => mesh(G.cane, M.cane),
+    cinnamon: () => { const g = new THREE.Group(); for (const x of [-.058, .058]) { const r = mesh(G.roll, M.bark), c = mesh(G.cap, M.hole, false), d = mesh(G.cap, M.hole, false); r.position.x = x; c.position.set(x, 2.101, 0); g.add(r, c); const top = mesh(spin(v => .062 * (1 - v), () => 0, 14, 1), M.bark, false); top.position.set(x, 2.1, 0); g.add(top); } return g; },
+    powder: () => mesh(G.crumb, Math.random() < .5 ? M.choc : M.tan, false),
+    sprinkle: () => { const o = mesh(G.rod, M.spr[Math.floor(Math.random() * 5)], false); o.rotation.set(Math.PI / 2 + rand(-.3, .3), 0, rand(0, 6)); return o; }
+  };
+
+  /* ============================================================
+     5. 토핑의 움직임: 떨어지고, 퐁당 빠지고, 둥둥 떠다녀요
+     ============================================================ */
+  const items = [], falling = [], log = [], raft = new THREE.Group(); cup.add(raft); let whirl = 0, bitCount = 0;
+  const topOf = (it, d) => it.y + (it.k.dome ? it.k.top * (1 - Math.pow(d / it.k.r, 2) * .75) : it.k.top);
+  const under = (x, z) => { let best = null, y = -1; for (const it of items) if (it.k.r) { const d = Math.hypot(x - it.x, z - it.z); if (d < it.k.r * .82) { const t = topOf(it, d); if (t > y) { y = t; best = it; } } } return best; };
+  function drop(k, x, z) {
+    const R = Rin(level()), d = Math.hypot(x, z), act = {id: k.id, items: [], bits: []};
+    if (k.stick) {
+      if (items.filter(i => i.k.stick).length >= 4) return tell('막대는 네 개까지 꽂을 수 있어요');
+      const a = d < .15 ? rand(-1, 1) : Math.atan2(z, x), H = shape().H, x0 = -.3 * Rin(BOT + .1), y0 = BOT + .08, x1 = Rin(H) - .08, tilt = Math.atan2(x1 - x0, H - y0);
+      const g = new THREE.Group(), o = MODEL[k.id](); g.rotation.y = -a; o.rotation.z = -tilt; g.add(o); cup.add(g);
+      const s = (level() - y0) / (H - y0), xl = x0 + (x1 - x0) * s;
+      const it = {k, obj: g, stickObj: o, x0, y0, tilt, t: 0, x: Math.cos(a) * xl, z: Math.sin(a) * xl, y: 0, r: .1}; items.push(it); act.items.push(it);
+    } else if (k.bits) {
+      if (bitCount > 260) return tell('가루는 이 정도면 충분해요');
+      for (let i = 0; i < 20; i++) { const a = rand(0, TAU), q = Math.sqrt(Math.random()) * .36; let bx = x + Math.cos(a) * q, bz = z + Math.sin(a) * q; const e = Math.hypot(bx, bz), m = R - .06; if (e > m) { bx *= m / e; bz *= m / e; } const o = MODEL[k.id](); o.position.set(bx, shape().H + 1.1 + rand(0, .7), bz); cup.add(o); const b = {o, vy: 0}; falling.push(b); act.bits.push(o); bitCount++; }
+      tone(3200, 1800, .12, .03, 'triangle');
+    } else {
+      if (items.length >= 26) return tell('컵이 꽉 찼어요');
+      const m = R - k.r * .9; if (d > m) { x *= m / d; z *= m / d; }
+      const o = MODEL[k.id](log.length), p = under(x, z), it = {k, obj: o, x, z, y: shape().H + 1.7, vx: 0, vz: 0, vy: 0, a: rand(0, TAU), wet: false, on: p, r: k.r, tx: k.id === 'mallow' ? rand(-.5, .5) + (Math.random() < .35 ? Math.PI / 2 : 0) : k.id === 'cookie' ? rand(-.25, .25) : 0};
+      if (p) { it.dx = x - p.x; it.dz = z - p.z; it.a0 = p.a; } cup.add(o); items.push(it); act.items.push(it);
+    }
+    log.push(act); redoCount();
+  }
+  function undo() { const a = log.pop(); if (!a) return; for (const it of a.items) { it.obj.parent.remove(it.obj); items.splice(items.indexOf(it), 1); } for (const o of a.bits) { if (o.parent) o.parent.remove(o); const i = falling.findIndex(b => b.o === o); if (i >= 0) falling.splice(i, 1); bitCount--; } tone(300, 520, .12, .1); redoCount(); }
+  const v3 = new THREE.Vector3();
+  function moveItems(dt) {
+    const L = level(), R = Rin(L), fl = items.filter(i => i.wet && !i.on);
+    for (const it of items) {
+      if (it.k.stick) { if (it.t < 1) { it.t = Math.min(1, it.t + dt * 2.6); const e = 1 - it.t, s = e * e * 2.4; it.stickObj.position.set(it.x0 + Math.sin(it.tilt) * s, it.y0 + Math.cos(it.tilt) * s, 0); if (it.t === 1) { clink(); ripple(it.x, it.z); plop(.2); } } continue; }
+      let ground = L;
+      if (it.on) { const p = it.on, a = -(p.a - it.a0), c = Math.cos(a), s = Math.sin(a), d = Math.hypot(it.dx, it.dz); it.x = p.x + it.dx * c - it.dz * s; it.z = p.z + it.dx * s + it.dz * c; ground = topOf(p, d); }
+      const goal = ground + (it.on ? it.k.on : it.k.off);
+      if (!it.wet) { it.vy -= 17 * dt; it.y += it.vy * dt; if (it.y <= goal) { it.wet = true; if (it.on) { it.y = goal; it.vy = 0; it.on.vy = (it.on.vy || 0) - 1; tone(240, 130, .09, .16); } else { it.vy *= .38; ripple(it.x, it.z); plop(it.r); for (const o of fl) { const dx = o.x - it.x, dz = o.z - it.z, d = Math.hypot(dx, dz) || .1; o.vx += dx / d * .5 / (1 + d * 4); o.vz += dz / d * .5 / (1 + d * 4); } } } }
+      else if (it.on) it.y += (goal - it.y) * Math.min(1, dt * 16);
+      else { it.vy += ((goal - it.y) * 80 - it.vy * 6.5) * dt; it.y += it.vy * dt; const k = 1 - Math.exp(-dt * 1.6); it.vx += (-whirl * it.z - it.vx) * k; it.vz += (whirl * it.x - it.vz) * k; it.x += it.vx * dt; it.z += it.vz * dt; it.a -= whirl * dt; }
+    }
+    for (let n = 0; n < 3; n++) for (let i = 0; i < fl.length; i++) {
+      const a = fl[i];
+      for (let j = i + 1; j < fl.length; j++) { const b = fl[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || .01, o = (a.r + b.r) * .96 - d; if (o > 0) { const wa = b.r / (a.r + b.r), q = o * .35; a.x -= dx / d * q * wa; a.z -= dz / d * q * wa; b.x += dx / d * q * (1 - wa); b.z += dz / d * q * (1 - wa); } }
+      for (const s of items) if (s.k.stick && s.t === 1) { const dx = a.x - s.x, dz = a.z - s.z, d = Math.hypot(dx, dz) || .01, o = a.r * .9 + s.r - d; if (o > 0) { a.x += dx / d * o * .4; a.z += dz / d * o * .4; } }
+      const d = Math.hypot(a.x, a.z), m = R - a.r * .92; if (d > m) { a.x *= m / d; a.z *= m / d; }
+    }
+    for (const it of items) if (!it.k.stick) { it.obj.position.set(it.x, it.y, it.z); const w = it.wet && !it.on ? clamp(it.vy * .12, -.2, .2) : 0; it.obj.rotation.set(it.tx + w, it.a, w); }
+    raft.position.y = L + .012; raft.rotation.y -= whirl * dt;
+    for (let i = falling.length - 1; i >= 0; i--) {
+      const b = falling[i], p = b.o.position; b.vy -= 11 * dt; p.y += b.vy * dt; const it = under(p.x, p.z), y = it ? topOf(it, Math.hypot(p.x - it.x, p.z - it.z)) - (it.k.dome ? .03 : 0) : L + .012;
+      if (p.y <= y) { p.y = y; falling.splice(i, 1); cup.updateMatrixWorld(); v3.copy(p); cup.localToWorld(v3); const to = it ? it.obj : raft; to.worldToLocal(v3); cup.remove(b.o); b.o.position.copy(v3); to.add(b.o); }
+    }
+    const near = items.filter(i => i.k.stick ? i.t === 1 : !i.on && i.y < L + 1); U.uItems.value.forEach((v, i) => { const it = near[i]; it ? v.set(it.x, it.z, it.r * clamp(1 - (it.y - L - .2) * .8, .2, 1)) : v.set(0, 0, 0); });
+    whirl *= Math.exp(-dt * .9);
+  }
+
+  /* ============================================================
+     6. 단계와 화면 조작
+     ============================================================ */
+  let step = 0, hold = false, turn = -.35, turnTo = -.35, note = '', noteT = 0, idle = 0;
+  const thumb = (() => { const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(28, 1, .1, 30); lights(s); return (o, r, y = 0, up = .55) => { s.add(o); const d = r / Math.tan(14 * Math.PI / 180); c.position.set(0, y + d * up, d * Math.sqrt(1 - up * up)); c.lookAt(0, y, 0); renderer.setPixelRatio(1); renderer.setSize(132, 132, false); renderer.render(s, c); s.remove(o); return canvas.toDataURL(); }; })();
+  const topPic = {}; { const pile = (id, n) => { const g = new THREE.Group(); for (let i = 0; i < n; i++) { const o = MODEL[id](), a = rand(0, TAU), q = Math.sqrt(Math.random()) * .3; o.position.set(Math.cos(a) * q, .1 - q * .3, Math.sin(a) * q); o.scale.multiplyScalar(1.8); g.add(o); } return g; }; const lean = o => { const g = new THREE.Group(); o.rotation.z = -.5; o.position.set(-.45, -.95, 0); g.add(o); return g; };
+    topPic.mallow = thumb(MODEL.mallow(0), .3); topPic.whip = thumb(MODEL.whip(), .52, .24, .3); topPic.cookie = thumb(MODEL.cookie(), .36, 0, .85); topPic.cane = thumb(lean(MODEL.cane()), 1.15, 0, .1); topPic.cinnamon = thumb(lean(MODEL.cinnamon()), 1.15, 0, .1); topPic.powder = thumb(pile('powder', 90), .42); topPic.sprinkle = thumb(pile('sprinkle', 34), .42); }
+  const mugPic = () => { const b = mugMats(), out = MUGS.map(m => { const g = buildMug(m, b, inMat); g.position.x = -.2; g.rotation.y = .3; return thumb(g, 1.5, m.H / 2, .35); }); return out; };
+
+  const tell = t => { note = t; noteT = 2.2; hint(); };
+  const hint = () => { const t = noteT > 0 ? note : [
+    '마음에 드는 컵을 골라요. 컵을 끌면 돌아가요', my.fill < .6 ? '가루 맛을 고르고, 꾹 눌러 우유를 부어요' : my.fill < 1 ? '더 부어도 되고, 여기서 멈춰도 돼요' : '찰랑찰랑 가득 찼어요',
+    my.mix < 1 ? '컵 안을 빙글빙글 저어요' : '골고루 다 섞였어요', '토핑을 고르고 컵 안을 눌러요', '이름을 붙이면 완성이에요'][step]; if ($('say').textContent !== t) $('say').textContent = t; };
+  const press = (id, i, sel) => `aria-pressed="${i === sel}" data-${id}="${i}"`;
+  const next = (t, off) => `<div class="row">${step ? '<button id="prev">이전</button>' : ''}<button id="next" class="main" ${off ? 'disabled' : ''}>${t}</button></div>`;
+  function ui() {
+    $('steps').innerHTML = STEPS.map((s, i) => `<li class="${i === step ? 'now' : i < step ? 'did' : ''}" ${i === step ? 'aria-current="step"' : ''}>${s}</li>`).join('');
+    const c = COLORS[my.color];
+    if (step === 0) { const p = mugPic(); $('body').innerHTML = `<div class="row">${MUGS.map((m, i) => `<button class="pick" ${press('mug', i, my.mug)}><img src="${p[i]}" alt="">${m.name}</button>`).join('')}</div><div class="row sws">${COLORS.map((k, i) => `<button class="sw" ${press('color', i, my.color)} aria-label="${k[0]}색" style="background:${k[1]}"></button>`).join('')}</div><div class="row">${PATTERNS.map((k, i) => `<button class="pick pt" ${press('pattern', i, my.pattern)}><i style="background-image:url(${pattern(k[1], c[1], c[2]).toDataURL('image/jpeg', .85)})"></i>${k[0]}</button>`).join('')}</div>${next('이 컵으로 할래요')}`; size(); }
+    if (step === 1) $('body').innerHTML = `<div class="row">${FLAVORS.map((k, i) => `<button class="pick" ${press('flavor', i, my.flavor)} style="padding:8px 0"><i style="display:block;width:26px;height:26px;border-radius:50%;margin:0 auto 5px;background:${k.powder}"></i>${k.name}</button>`).join('')}</div><button id="hold" class="hold main">꾹 눌러 우유 붓기</button><div style="height:10px"></div>${next('다 부었어요', my.fill < .6)}`;
+    if (step === 2) $('body').innerHTML = `<div class="bar" role="progressbar" aria-label="섞인 정도" aria-valuemin="0" aria-valuemax="100"><i id="mixBar"></i></div><button id="hold" class="hold">꾹 눌러 자동으로 젓기</button><div style="height:10px"></div>${next('토핑 올리러 가기', my.mix < 1)}`;
+    if (step === 3) $('body').innerHTML = `<div id="tops" role="group" aria-label="토핑. 고른 토핑을 한 번 더 누르면 아무 데나 떨어져요">${TOPS.map((k, i) => `<button class="pick" ${press('top', i, my.top)}><img src="${topPic[k.id]}" alt="">${k.name}</button>`).join('')}<button id="undo">하나 빼기</button></div>${next('들고 가기')}`;
+    if (step === 4) $('body').innerHTML = `<label for="nm">코코아 이름</label><input id="nm" maxlength="16" autocomplete="off" placeholder="${suggest()}">${next('카드 만들기')}`;
+    if (step === 4) { $('nm').value = my.name; $('nm').oninput = e => { my.name = e.target.value; }; $('nm').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) makeCard(); }; }
+    redoCount(); hint(); size();
+  }
+  const redoCount = () => { const u = $('undo'); if (u) u.disabled = !log.length; };
+  const go = n => { step = n; hold = false; idle = 0; turnTo = n === 0 || n === 4 ? -.35 : Math.round(turn / TAU) * TAU; whirl *= .3; ui(); const f = $('body').querySelector('button.main:not([disabled]),button'); if (f && matchMedia('(pointer:fine)').matches) f.focus({preventScroll: true}); };
+  $('body').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; wake(); const d = b.dataset;
+    if (b.id === 'next') { tone(660, 880, .12, .08, 'triangle'); if (step < 3) go(step + 1); else { b.disabled = true; setTimeout(() => parent.takeCocoa(window.frameElement), 900); } return; }
+    if (b.id === 'prev') return go(step - 1); if (b.id === 'undo') return undo();
+    for (const k of ['mug', 'color', 'pattern', 'flavor', 'top']) if (d[k] !== undefined) {
+      const i = +d[k], same = my[k] === i; my[k] = i; tone(700, 760, .05, .05, 'triangle');
+      if (k === 'top') { if (same) { const q = Math.sqrt(Math.random()) * Rin(level()) * .7, a = rand(0, TAU); drop(TOPS[i], Math.cos(a) * q, Math.sin(a) * q); } b.parentNode.querySelectorAll('[data-top]').forEach(o => o.setAttribute('aria-pressed', o === b)); return; }
+      if (k === 'flavor') { flavor(); b.parentNode.querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b)); return; }
+      redoMug(); ui(); const f = $('body').querySelector(`[data-${k}="${i}"]`); if (f) f.focus({preventScroll: true});
+    }
+  });
+  const flavor = () => { const f = FLAVORS[my.flavor]; mound.material.color.copy(lin(f.powder)); U.uDark.value.copy(lin(f.dark)); U.uMixed.value.copy(lin(f.mixed)); };
+  // 꾹 누르기 (버튼, 스페이스 키)
+  $('body').addEventListener('pointerdown', e => { if (e.target.id === 'hold') { wake(); hold = true; e.target.setPointerCapture(e.pointerId); } });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) $('body').addEventListener(t, () => { hold = false; });
+  $('body').addEventListener('contextmenu', e => e.preventDefault());
+  $('body').addEventListener('keydown', e => { if (e.target.id === 'hold' && (e.key === ' ' || e.key === 'Enter')) { wake(); hold = true; e.preventDefault(); } });
+  $('body').addEventListener('keyup', e => { if (e.target.id === 'hold') hold = false; });
+  addEventListener('blur', () => { hold = false; });
+  $('mute').onclick = () => { mute = !mute; $('mute').textContent = mute ? '소리 켜기' : '소리 끄기'; $('mute').setAttribute('aria-pressed', mute); wake(); };
+
+  // 3D 화면 누르기·끌기
+  const ray = new THREE.Raycaster(); let drag = null;
+  const onLiquid = e => { ray.setFromCamera({x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2}, camera); const o = ray.ray.origin, d = ray.ray.direction, y = cup.position.y + level() + .05, t = (y - o.y) / d.y; v3.set(o.x + d.x * t, y, o.z + d.z * t); cup.worldToLocal(v3); return {x: v3.x, z: v3.z, d: Math.hypot(v3.x, v3.z)}; };
+  canvas.addEventListener('pointerdown', e => { wake(); drag = {id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, far: 0, p: onLiquid(e)}; canvas.setPointerCapture(e.pointerId); if (step === 1) hold = true; if (step === 2) moveSpoon(drag.p, true); });
+  canvas.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) { canvas.style.cursor = step === 0 || step === 4 ? 'grab' : 'pointer'; return; }
+    drag.far = Math.max(drag.far, Math.hypot(e.clientX - drag.x, e.clientY - drag.y)); const p = onLiquid(e), q = drag.p; drag.p = p;
+    if (step === 0 || step === 4) turnTo += (e.clientX - drag.lx) * .012; drag.lx = e.clientX;
+    if (step === 2) moveSpoon(p);
+    if (step === 3 && drag.far > 8) for (const it of items) if (it.wet && !it.on && !it.k.stick) { const d = Math.hypot(it.x - p.x, it.z - p.z); if (d < it.r + .3) { it.vx += clamp((p.x - q.x) * 7, -1.2, 1.2); it.vz += clamp((p.z - q.z) * 7, -1.2, 1.2); } }
+  });
+  const lift = e => { if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; if (step === 1) hold = false; if (step === 3 && e.type === 'pointerup' && d.far <= 8 && d.p.d < Rin(level()) * 1.35) drop(TOPS[my.top], d.p.x, d.p.z); };
+  canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
+  let clinkT = 0;
+  function moveSpoon(p, first) {
+    const m = Rin(level()) * .66, k = p.d > m ? m / p.d : 1, x = p.x * k, z = p.z * k, a = Math.atan2(z, x);
+    if (!first && Math.hypot(x, z) > .12) { let da = a - spoonAt.a; da -= Math.round(da / TAU) * TAU; stir(da); }
+    spoonAt.a = a; spoonAt.x = x; spoonAt.z = z; idle = -9;
+  }
+  function stir(da) {
+    da = clamp(da, -.6, .6); const was = my.mix; my.mix = Math.min(1, my.mix + Math.abs(da) / 30); U.uTwist.value -= da * .85; whirl = clamp(whirl + da * .35, -3.2, 3.2);
+    clinkT += Math.abs(da); if (clinkT > 2.6) { clinkT = 0; clink(); ripple(spoonAt.x, spoonAt.z); }
+    if (was < 1 && my.mix === 1) { yay(); const b = $('next'); if (b) b.disabled = false; hint(); }
+  }
+
+  /* ---------- 카메라 ---------- */
+  const VIEW = [[0, .28, 1, .82, 3.5], [0, .78, 1, 1.45, 4.4], [0, 1.65, 1, 1.25, 3.5], [0, 1.75, 1, 1.3, 3.3], [0, .72, 1, 1.1, 3.8]];      // 방향 x, y, z, 바라보는 높이, 화면에 담을 크기
+  const eye = new THREE.Vector3(0, 4, 12), look = new THREE.Vector3(0, 1, 0), eyeTo = new THREE.Vector3(), lookTo = new THREE.Vector3();
+  function size() {
+    const w = innerWidth, h = innerHeight, ph = $('panel').offsetHeight, top = 84, free = Math.max(120, h - ph - top);
+    renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.setViewOffset(w, h, 0, (h - top - free) / 2 - top / 2, w, h); camera.updateProjectionMatrix();
+    const v = VIEW[step], t = 2 * Math.tan(camera.fov * Math.PI / 360), d = Math.max(v[4] / (t * free / h), v[4] * 1.02 / (t * w / h)), l = Math.hypot(v[0], v[1], v[2]);
+    lookTo.set(0, v[3], 0); eyeTo.set(v[0] / l * d, v[3] + v[1] / l * d, v[2] / l * d);
+  }
+
+  /* ---------- 매 프레임 ---------- */
+  function frame(dt, T) {
+    const k = r => calm ? 1 : 1 - Math.exp(-dt * r);
+    if (noteT > 0 && (noteT -= dt) <= 0) hint();
+    turn += (turnTo - turn) * k(7); cup.rotation.y = turn; if (step === 4 && !drag && !calm) turnTo += dt * .25;
+    // 붓기
+    jugShow += ((step === 1 ? 1 : 0) - jugShow) * k(5); const go2 = step === 1 && hold && my.fill < 1; pouring += ((go2 ? 1 : 0) - pouring) * k(9);
+    const sx = .12, sy = cup.position.y + shape().H + .75; jug.position.set(sx + (1 - pouring) * .75 + (1 - jugShow) * 5, sy + (1 - pouring) * .1, 0); jug.rotation.z = pouring * 1.12; jug.visible = jugShow > .02;
+    const flow = pouring > .55 && step === 1, surfY = cup.position.y + (my.fill > 0 ? level() : BOT + .1); stream.visible = flow; if (flow) { stream.position.set(sx - .02, surfY - .03, 0); stream.scale.set(1 + Math.sin(T * 40) * .06, sy - surfY + .06, 1 + Math.cos(T * 33) * .06); }
+    if (flow && my.fill < 1) { const was = my.fill; my.fill = Math.min(1, my.fill + dt * .27); my.mix = Math.max(0, my.mix - dt * .1); U.uTwist.value += dt * .5; if (Math.random() < dt * 9) ripple(sx + rand(-.08, .08), rand(-.08, .08)); if (was < .6 && my.fill >= .6) { $('next').disabled = false; hint(); } if (my.fill === 1) { yay(); hint(); hold = false; } }
+    pourSound(flow && my.fill < 1, my.fill);
+    // 젓기
+    const sOn = step === 2; spoonAt.show += ((sOn ? 1 : 0) - spoonAt.show) * k(6); idle += dt;
+    if (sOn && !drag && (hold || (my.mix === 0 && idle > .6 && !calm))) { const da = dt * (hold ? 7.5 : 1.3), R = Rin(level()) * .55; spoonAt.a += da; spoonAt.x += (Math.cos(spoonAt.a) * R - spoonAt.x) * k(12); spoonAt.z += (Math.sin(spoonAt.a) * R - spoonAt.z) * k(12); if (hold) stir(da); else U.uTwist.value -= da * .3; }
+    spoon.visible = spoonAt.show > .02; spoon.position.set(spoonAt.x, level() - .22 + (1 - spoonAt.show) * 3.5, spoonAt.z); spoon.rotation.set(-.12 + spoonAt.z * .22, -spoonAt.a, 0); spoon.rotation.z = -spoonAt.x * .26 - .1;
+    if (sOn && $('mixBar')) { $('mixBar').style.width = my.mix * 100 + '%'; $('mixBar').parentNode.setAttribute('aria-valuenow', Math.round(my.mix * 100)); }
+    // 표면
+    const L = level(); liquid.visible = my.fill > .01; liquid.position.y = L; const R = Rin(L) + .015; liquid.scale.set(R, R, 1); U.uR.value = R; U.uMix.value = my.mix; U.uDip.value = Math.min(.16, Math.abs(whirl) * .05); U.uTwist.value -= whirl * dt * .5; for (const d of U.uDrops.value) d.z += dt; mound.visible = my.fill < .3;
+    moveItems(dt);
+    // 김, 눈, 전구
+    const hot = step >= 2 || my.fill > .5 ? clamp(.25 + my.mix, 0, 1) * (my.fill > 0 ? 1 : 0) : 0;
+    for (const s of steam) { const u = s.userData; u.t = (u.t + dt * .17) % 1; s.position.set(u.x + Math.sin(u.p + u.t * 5) * .22, cup.position.y + L + .25 + u.t * 2.3, u.z); s.scale.setScalar(.7 + u.t * 1.5); s.quaternion.copy(camera.quaternion); s.material.opacity = hot * .2 * Math.sin(u.t * Math.PI) * (step === 3 ? .5 : 1); }
+    if (!calm) { for (let i = 0; i < snowN; i++) { let y = snowP[i * 3 + 1] - dt * (.35 + (i % 5) * .09); if (y < 1.7) y = 6.5; snowP[i * 3 + 1] = y; snowP[i * 3] += Math.sin(T * .8 + i) * dt * .12; } snowG.attributes.position.needsUpdate = true; bulbs.forEach((b, i) => { b.material.opacity = .32 + .16 * Math.sin(T * 1.6 + i * 1.9); }); }
+    eye.lerp(eyeTo, k(4)); look.lerp(lookTo, k(4)); camera.position.copy(eye); camera.lookAt(look);
+    renderer.render(scene, camera);
+  }
+
+  /* ============================================================
+     7. 완성 카드
+     ============================================================ */
+  const count = () => { const c = {}; log.forEach(a => { c[a.id] = (c[a.id] || 0) + 1; }); return TOPS.filter(k => c[k.id]).map(k => [k, c[k.id]]); };
+  function suggest() { const c = count().sort((a, b) => b[1] - a[1]), f = FLAVORS[my.flavor].name; return c.length ? (c[0][1] > 2 ? c[0][0].name + ' 듬뿍 ' : c[0][0].name + ' 올린 ') + f : '담백한 ' + f; }
+  let cardCanvas = null;
+  async function makeCard() {
+    const text = my.name + suggest() + FLAVORS.map(f => f.name).join('') + TOPS.map(k => k.name).join('') + '0123456789개, ';
+    try { await Promise.race([document.fonts.load('96px Jua', text), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
+    if ($('card').open) return;
+    const W = 1080, HP = 900, HT = 390, cam = new THREE.PerspectiveCamera(30, W / HP, .1, 80); cam.position.set(0, 6, 5.5); cam.lookAt(0, 1.0, 0); cup.rotation.y = -.35;
+    const st = steam.map(s => s.quaternion.clone()); steam.forEach(s => s.quaternion.copy(cam.quaternion)); jug.visible = spoon.visible = stream.visible = false;
+    renderer.setPixelRatio(1); renderer.setSize(W, HP, false); renderer.render(scene, cam);
+    const name = my.name.trim() || suggest(), list = [FLAVORS[my.flavor].name, ...count().map(([k, n]) => k.name + (k.bits ? '' : ' ' + n + '개'))].join(', '), F = 'Jua,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+    cardCanvas = paint(W, HP + HT, (x, w, h) => {
+      x.drawImage(canvas, 0, 0); x.fillStyle = '#c3263f'; x.fillRect(0, HP, w, HT); x.fillStyle = '#fffaf3'; for (let i = 0; i < 18; i++) { x.beginPath(); x.arc(i * 63.5 + 1, HP, 32, 0, Math.PI); x.fill(); }      // 크림이 흘러내린 가장자리
+      x.textAlign = 'center'; let s = 96; do { x.font = s + 'px ' + F; s -= 4; } while (x.measureText(name).width > w - 120 && s > 40); x.fillText(name, w / 2, HP + 165);
+      x.font = '38px ' + F; x.fillStyle = '#ffdfe0'; const lines = []; let cur = ''; for (const t of list.split(', ')) { const q = cur ? cur + ', ' + t : t; if (x.measureText(q).width > w - 160 && cur) { lines.push(cur + ','); cur = t; } else cur = q; } lines.push(cur); lines.slice(0, 3).forEach((t, i) => x.fillText(t, w / 2, HP + 240 + i * 52));
+    });
+    steam.forEach((s, i) => s.quaternion.copy(st[i])); size(); renderer.render(scene, camera);
+    $('cardImg').src = cardCanvas.toDataURL('image/jpeg', .92); $('cardImg').alt = name + ' 카드. ' + list; $('card').showModal(); yay();
+  }
+  // 저장: claude.ai 안에서는 저장 기능을, 그냥 HTML 파일로 열면 브라우저 내려받기를 써요
+  let saver = null; const ready = ok => { $('save').hidden = !ok; $('cardSay').hidden = !!ok; };
+  if (window.claude && claude.use) { ready(false); claude.use('downloads').then(d => { saver = d; ready(d); }).catch(() => ready(false)); } else ready(true);
+  $('save').onclick = () => cardCanvas.toBlob(async b => { const filename = '나만의 코코아.jpg'; try { if (saver) await saver.save({filename, data: b}); else { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } } catch (e) { $('cardSay').hidden = false; } }, 'image/jpeg', .92);
+  $('more').onclick = () => { $('card').close(); go(3); };
+  $('again').onclick = () => { $('card').close(); while (log.length) undo(); Object.assign(my, {fill: 0, mix: 0, name: ''}); U.uTwist.value = 0; whirl = 0; go(0); };
+
+  flavor(); redoMug(); $('panel').hidden = false; go(0); eye.copy(eyeTo); look.copy(lookTo);
+  addEventListener('resize', size); if (document.fonts) document.fonts.load('40px Jua', '나만의 코코아').then(size).catch(() => {});
+  let last = 0; const loop = t => { const dt = Math.min(.05, Math.max(0, (t - last) / 1000)); last = t; frame(dt, t / 1000); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+}
+try { if (!window.THREE) throw new Error('three.js'); start(); } catch (e) { console.error(e); $('say').textContent = ''; $('panel').hidden = true; $('fail').hidden = false; $('fail').textContent = window.THREE ? '이 기기에서는 3D 화면을 열 수 없어요. 다른 브라우저로 열어 보세요.' : '3D 도구를 불러오지 못했어요. 새로고침해 보세요.'; }
+}
+<\/script>
+</body>
+</html>
+
 </script>
 <script type="text/template" id="coffeeSrc">
 <!DOCTYPE html>
@@ -1135,24 +1592,84 @@ function moveSantaFly(dt){   // 트리 둘레를 크게 돌며 날아요
   f.legs.forEach(function(l, i){ l.rotation.x = Math.sin(f.t * 6 + (i < 2 ? 0 : Math.PI)) * .6; });
 }
 
-// ---- 카페 커피 만들기 (커피타이밍 게임) ----
-var coffeeHits = [], cfUI = null;
-function openCoffee(){
-  if (cfUI || dkUI || !joined) return;
+// ---- 카페 음료 만들기 (커피 · 코코아) ----
+var drinkHits = [], coffeeHits = [], myDrink = null, makerUI = null, soundMute = false;
+function openMaker(srcId, title, prepare){
+  if (makerUI || !joined) return;
   uiOpen = true; keys = {};
-  cfUI = document.createElement('div'); cfUI.id = 'coffeeUI';
-  var f = document.createElement('iframe'); f.title = '커피 만들기';
-  f.srcdoc = document.getElementById('coffeeSrc').textContent.split('<\\/script').join('<\/script');
-  var x = document.createElement('button'); x.type = 'button'; x.textContent = '닫기'; x.onclick = closeCoffee;
-  cfUI.appendChild(f); cfUI.appendChild(x); document.body.appendChild(cfUI);
+  makerUI = document.createElement('div'); makerUI.id = 'makerUI';
+  var f = document.createElement('iframe'); f.title = title;
+  var src = document.getElementById(srcId).textContent.split('<\\/script').join('<\/script');
+  f.srcdoc = prepare ? prepare(src) : src;
+  var x = document.createElement('button'); x.type = 'button'; x.textContent = '닫기'; x.onclick = closeMaker;
+  makerUI.appendChild(f); makerUI.appendChild(x); document.body.appendChild(makerUI);
 }
-function closeCoffee(){ if (cfUI){ cfUI.remove(); cfUI = null; uiOpen = false; keys = {}; } }
+function openCoffee(){ openMaker('coffeeSrc', '커피 만들기'); }
+function openDrink(){   // 토핑을 다 올리면 바로 들고 가요
+  if (makerUI || !joined) return;
+  openMaker('cocoaSrc', '코코아 만들기', function(src){   // 완성한 컵을 읽어 오려고 3D 장면만 기억해 둬요
+    return src.replace('three.min.js"><\/script>', 'three.min.js"><\/script><script>(function(){ var f = THREE.Object3D.prototype.updateMatrixWorld; THREE.Object3D.prototype.updateMatrixWorld = function(x){ if (this.isScene && this.background) window.cafeScene = this; return f.call(this, x); }; })();<\/script>');
+  });
+  var frame = makerUI.querySelector('iframe');
+  frame.onload = function(){   // 소리 끄기 설정은 커피와 함께 써요
+    var m = frame.contentDocument.getElementById('mute'); if (!m) return;
+    if (soundMute) m.click();
+    m.addEventListener('click', function(){ soundMute = m.getAttribute('aria-pressed') === 'true'; });
+  };
+}
+function takeCocoa(frame){
+  if (!makerUI || !frame.isConnected) return;   // 그사이 닫았으면 그만
+  var w = frame.contentWindow, d = frame.contentDocument;
+  if (!w.cafeScene) return;
+  var T = w.THREE, cup = w.cafeScene.children.filter(function(o){ return o.isGroup && Math.abs(o.position.y - .08) < 1e-6; })[0];
+  if (!cup) return;
+  var parts = new Map();
+  cup.updateMatrixWorld(true);
+  var inv = new T.Matrix4().copy(cup.matrixWorld).invert();
+  (function walk(o){
+    if (!o.visible || o.children.some(function(q){ return q.scale.z === .09; })) return;   // 숟가락은 빼요
+    if (o.isMesh){
+      var m = o.material, g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(), p = parts.get(m);
+      g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+      if (!p){
+        var u = m.uniforms, col = u ? u.uMilk.value.clone().lerp(u.uMixed.value, .25 + u.uMix.value * .75) : m.color.clone();
+        p = {pos: [], nor: [], uv: [], color: col.convertLinearToSRGB().getHex(), side: u ? THREE.DoubleSide : m.side, map: m.map ? m.map.image.toDataURL() : null, repeat: m.map ? [m.map.repeat.x, m.map.repeat.y] : null};
+        parts.set(m, p);
+      }
+      [['pos', 'position', 3], ['nor', 'normal', 3], ['uv', 'uv', 2]].forEach(function(k){
+        var a = g.attributes[k[1]], n = g.attributes.position.count * k[2];
+        for (var i = 0; i < n; i++) p[k[0]].push(a ? a.array[i] : 0);
+      });
+      g.dispose();
+    }
+    o.children.forEach(walk);
+  })(cup);
+  holdDrink(cocoaModel({parts: Array.from(parts.values())}), '🍫 코코아 치우기');
+  closeMaker(); toast('의자에 앉으면 테이블에 올려놓아요 🍫', 4000);
+}
+function closeMaker(){ if (makerUI){ makerUI.remove(); makerUI = null; uiOpen = false; keys = {}; } }
 addEventListener('message', function(e){
-  if (!cfUI || e.source !== cfUI.querySelector('iframe').contentWindow || !e.data || !e.data.coffee) return;
+  if (!makerUI || e.source !== makerUI.querySelector('iframe').contentWindow || !e.data) return;
   var c = e.data.coffee;
-  holdDrink(coffeeModel(c), '☕ ' + c.name + ' ' + c.score + '점 · 치우기');
-  closeCoffee(); toast(c.name + ' ' + c.score + '점! 의자에 앉으면 테이블에 올려놓아요 ☕', 4000);
+  if (c){ holdDrink(coffeeModel(c), '☕ ' + c.name + ' ' + c.score + '점 · 치우기'); toast(c.name + ' ' + c.score + '점! 의자에 앉으면 테이블에 올려놓아요 ☕', 4000); }
+  else return;
+  closeMaker();
 });
+function cocoaModel(k){   // 코코아 화면에서 만든 컵을 그대로 옮겨 와요
+  var g = new THREE.Group(), inner = new THREE.Group(); inner.scale.setScalar(.22); g.add(inner);
+  k.parts.forEach(function(p){
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(p.nor, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2));
+    var mat = new THREE.MeshLambertMaterial({color: p.color, side: p.side});
+    if (p.map){
+      var t = new THREE.TextureLoader().load(p.map); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(p.repeat[0], p.repeat[1]); mat.map = t;
+    }
+    inner.add(new THREE.Mesh(geo, mat));
+  });
+  return g;
+}
 function coffeeModel(c){   // 메뉴 순서: 에스프레소, 아메리카노, 카페라떼, 카푸치노, 바닐라 라떼, 카페모카
   var g = new THREE.Group(), m = c.menu;
   function add(geo, col, x, y, z, o){ var q = new THREE.Mesh(geo, new THREE.MeshLambertMaterial(Object.assign({color: col}, o || {}))); q.position.set(x, y, z); g.add(q); return q; }
@@ -1185,191 +1702,10 @@ function holdDrink(g, label){   // 코코아·커피 공통: 손에 들고, 앉�
   document.body.appendChild(b); scene.add(g); myDrink = {g: g, btn: b};
 }
 
-// ---- 코코아 효과음 (커피 게임과 같은 방식) ----
-var dkAc = null, dkHiss = null, dkMute = false;
-function dkWake(){ if (dkMute) return; try { dkAc = dkAc || new (window.AudioContext || window.webkitAudioContext)(); if (dkAc.state === 'suspended') dkAc.resume(); } catch (e) { dkMute = true; } }
-function dkTone(f0, f1, len, vol, type, wait){
-  if (!dkAc || dkMute) return;
-  var t = dkAc.currentTime + (wait || 0), o = dkAc.createOscillator(), g = dkAc.createGain();
-  o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + len);
-  o.connect(g).connect(dkAc.destination); o.start(t); o.stop(t + len);
-}
-function dkNoise(vol, freq, q){   // 붓기·젓기 소리 (vol 0이면 멈춤)
-  if (!dkAc) return;
-  if (!dkHiss){
-    var b = dkAc.createBuffer(1, dkAc.sampleRate, dkAc.sampleRate), d = b.getChannelData(0);
-    for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    var src = dkAc.createBufferSource(), f = dkAc.createBiquadFilter(), g = dkAc.createGain();
-    f.type = 'bandpass'; g.gain.value = 0; src.buffer = b; src.loop = true; src.connect(f).connect(g).connect(dkAc.destination); src.start();
-    dkHiss = {f: f, g: g};
-  }
-  dkHiss.g.gain.setTargetAtTime(dkMute ? 0 : vol, dkAc.currentTime, .04);
-  if (vol){ dkHiss.f.frequency.setTargetAtTime(freq, dkAc.currentTime, .05); dkHiss.f.Q.value = q; }
-}
-function dkClick(){ dkWake(); dkTone(660, 880, .1, .07, 'triangle'); }
-function dkChime(){ [659, 880, 1175].forEach(function(f, i){ dkTone(f, f, .28, .1, 'triangle', i * .08); }); }
-
-// ---- 카페 코코아 만들기 ----
-var drinkHits = [], myDrink = null, dk = null, dkUI = null, dkView = null;
-var DK_CUPS = [['기본 머그', 1.8, function(t){ return 1; }], ['통통 머그', 1.6, function(t){ return .84 + .3 * Math.sin(Math.PI * (.1 + t * .82)); }], ['넓은 잔', 1.35, function(t){ return .66 + .56 * Math.pow(t, .75); }]];
-var DK_COLORS = [['#c22f45', '#ffe3dc'], ['#f8eee0', '#c22f45'], ['#2f7060', '#f5efdc'], ['#84bdd8', '#ffffff'], ['#ee9238', '#fff2d9'], ['#37406e', '#ffdc8c']];
-var DK_PATS = ['무지', '눈송이', '줄무늬', '하트', '물방울'];
-var DK_FLAVS = [['밀크 초코', '#a76a45'], ['다크 초코', '#5c3323'], ['화이트 초코', '#f6e2bd'], ['딸기', '#f09db0']];
-var DK_TOPS = ['마시멜로', '휘핑크림', '별 쿠키', '지팡이 사탕', '시나몬', '초코 가루', '스프링클'];
-function drinkModel(d){   // 고른 모양 그대로의 3D 컵 (미리보기·손·테이블이 같이 써요)
-  var g = new THREE.Group(), R = .22, cup = DK_CUPS[d.cup], H = cup[1] * R, col = DK_COLORS[d.color];
-  function mat(c, o){ return new THREE.MeshLambertMaterial(Object.assign({color: c}, o || {})); }
-  function add(geo, c, x, y, z){ var m = new THREE.Mesh(geo, mat(c)); m.position.set(x, y, z); g.add(m); return m; }
-  var cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
-  var x = cv.getContext('2d'); x.fillStyle = col[0]; x.fillRect(0, 0, 512, 128);
-  x.fillStyle = col[1]; x.font = '40px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  if (d.pat === 2) for (var i = 0; i < 3; i++) x.fillRect(0, 22 + i * 36, 512, 12);
-  else if (d.pat) for (i = 0; i < 16; i++) x.fillText({1: '❄', 3: '♥', 4: '●'}[d.pat], 32 + i % 8 * 64, i < 8 ? 40 : 92);
-  var pts = []; for (i = 0; i <= 10; i++) pts.push(new THREE.Vector2(R * cup[2](i / 10), H * i / 10));
-  var wall = new THREE.Mesh(new THREE.LatheGeometry(pts, 24), mat(0xffffff, {map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide})); g.add(wall);
-  add(new THREE.CircleGeometry(R * cup[2](0), 24), col[0], 0, .005, 0).rotation.x = -Math.PI / 2;
-  var h = add(new THREE.TorusGeometry(H * .26, .035, 8, 16, Math.PI), col[0], R * cup[2](.5), H * .52, 0); h.rotation.z = -Math.PI / 2;
-  if (d.fill <= 0) return g;
-  var t = .12 + d.fill * .78, y = H * t, lr = R * cup[2](t) * .97;
-  var milk = new THREE.Color('#fffaf3').lerp(new THREE.Color(DK_FLAVS[d.flav][1]), .25 + d.mix * .75);
-  add(new THREE.CircleGeometry(lr, 24), milk, 0, y, 0).rotation.x = -Math.PI / 2;
-  if (d.mix < 1){   // 덜 섞인 진한 줄기 (저을수록 옅어져요)
-    var sw = new THREE.Group(); sw.name = 'swirl'; sw.position.y = y + .004; g.add(sw);
-    [[.72, 0, 2.4], [.48, 2.2, 2.8], [.24, 4.4, 3.4]].forEach(function(q){
-      var a = new THREE.Mesh(new THREE.TorusGeometry(lr * q[0], .011, 4, 20, q[2]), mat(DK_FLAVS[d.flav][1], {transparent: true, opacity: 1 - d.mix}));
-      a.rotation.set(Math.PI / 2, 0, q[1]); sw.add(a);
-    });
-  }
-  function spot(i, f){ var a = i * 2.4, r = lr * f * Math.sqrt((i + .5) / 6 % 1); return [Math.cos(a) * r, Math.sin(a) * r]; }
-  var top = y;
-  if (d.tops[1]){ [[.8, .03], [.6, .09], [.4, .14], [.2, .19]].forEach(function(q){ add(new THREE.SphereGeometry(lr * q[0], 14, 8), '#fffdf8', 0, y + q[1], 0).scale.y = .6; }); top = y + .2; }
-  if (d.tops[0]) for (i = 0; i < 5; i++){ var p = spot(i, .75); add(new THREE.CylinderGeometry(.045, .045, .06, 10), i % 2 ? '#ffd9e2' : '#ffffff', p[0], y + .04 + (d.tops[1] ? .07 : 0), p[1]).rotation.set(i, 0, i * 2); }
-  if (d.tops[2]) add(new THREE.CylinderGeometry(.09, .09, .03, 5), '#e0a85c', 0, top + .03, .02).rotation.x = .35;
-  if (d.tops[3]){ var c = add(new THREE.CylinderGeometry(.022, .022, .4, 8), '#ffffff', lr * .5, y + .14, 0); c.rotation.z = -.3;
-    for (i = 0; i < 4; i++) add(new THREE.CylinderGeometry(.024, .024, .04, 8), '#d8343a', lr * .5 + (i - 1.5) * .025, y + .14 + (i - 1.5) * .085, 0).rotation.z = -.3;
-    add(new THREE.TorusGeometry(.055, .022, 8, 12, Math.PI), '#d8343a', lr * .5 + .11, y + .33, 0).rotation.z = -.3; }
-  if (d.tops[4]) add(new THREE.CylinderGeometry(.025, .025, .42, 8), '#8a4b22', -lr * .5, y + .13, 0).rotation.z = .35;
-  [5, 6].forEach(function(k){ if (d.tops[k]) for (var i = 0; i < 18; i++){ var p = spot(i, .8);
-    add(new THREE.BoxGeometry(.018, .012, k === 6 ? .045 : .018), k === 5 ? '#4b271b' : ['#d8343a', '#f2c230', '#3a6fd8', '#2f9d5f'][i % 4], p[0], (d.tops[1] ? y + .19 - Math.hypot(p[0], p[1]) * .5 : y + .012), p[1]).rotation.y = i; } });
-  return g;
-}
-function dkShow(){
-  if (dkView.model){
-    dkView.scene.remove(dkView.model);
-    dkView.model.traverse(function(o){ if (o.isMesh){ o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
-  }
-  dkView.model = drinkModel(dk); dkView.scene.add(dkView.model);
-}
-function dkTools(){   // 미리보기에만 나오는 우유 주전자 · 우유 줄기 · 숟가락
-  function mesh(p, geo, c, x, y, z){ var m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({color: c})); m.position.set(x, y, z); p.add(m); return m; }
-  var jug = new THREE.Group(), spoon = new THREE.Group();
-  mesh(jug, new THREE.CylinderGeometry(.09, .075, .18, 18), '#c22f45', 0, 0, 0);
-  mesh(jug, new THREE.CircleGeometry(.082, 18), '#fffaf3', 0, .092, 0).rotation.x = -Math.PI / 2;
-  mesh(jug, new THREE.TorusGeometry(.055, .018, 8, 14, Math.PI), '#c22f45', -.085, 0, 0).rotation.z = Math.PI / 2;
-  var stream = mesh(dkView.scene, new THREE.CylinderGeometry(.018, .024, 1, 8), '#fffaf3', -.12, 0, 0);
-  mesh(spoon, new THREE.CylinderGeometry(.014, .014, .44, 8), '#c9ced6', 0, .2, 0);
-  mesh(spoon, new THREE.SphereGeometry(.045, 10, 8), '#c9ced6', 0, -.02, 0).scale.set(1, 1.3, .45);
-  dkView.scene.add(jug); dkView.scene.add(spoon);
-  dkView.jug = jug; dkView.stream = stream; dkView.spoon = spoon; dkView.ang = 0;
-}
-function dkRoom(){   // 데모의 방: 분홍 벽, 눈 내리는 창문, 식탁
-  function box(w, h, d, c, x, y, z){ var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({color: c})); m.position.set(x, y, z); dkView.scene.add(m); return m; }
-  box(6, .1, 2.2, '#a8683f', 0, -.07, -.1);                                   // 식탁
-  var cloth = new THREE.Mesh(new THREE.CircleGeometry(.55, 40), new THREE.MeshLambertMaterial({color: '#fffaf3'}));
-  cloth.rotation.x = -Math.PI / 2; cloth.position.y = -.015; dkView.scene.add(cloth);
-  box(1.1, 1.1, .04, '#fffaf3', -.75, .95, -1.5); box(.98, .98, .02, '#37406e', -.75, .95, -1.47);   // 창문
-  box(.05, 1, .02, '#fffaf3', -.75, .95, -1.45); box(1, .05, .02, '#fffaf3', -.75, .95, -1.45);
-  dkView.snow = [];
-  for (var i = 0; i < 28; i++){ var f = box(.022, .022, .005, '#ffffff', -1.2 + (i * .37 % .9), .5 + (i * .23 % .9), -1.44); dkView.snow.push(f); }
-}
-function dkFit(){   // 화면 크기에 맞추고, 컵이 제목과 아래 칸 사이에 오게 해요
-  var w = dkUI.clientWidth, h = dkUI.clientHeight, top = dkUI.querySelector('header').offsetHeight, bottom = dkUI.querySelector('.panel').offsetHeight;
-  var v = dkView, size = v.r.getSize(new THREE.Vector2()), free = Math.max(120, h - top - bottom);
-  if (size.x !== w || size.y !== h) v.r.setSize(w, h);
-  var t = 2 * Math.tan(v.cam.fov * Math.PI / 360), dist = Math.max(1.05 / (t * free / h), .9 / (t * w / h));
-  v.cam.aspect = w / h; v.cam.position.set(0, .35 + dist * .42, dist * .91); v.cam.lookAt(0, .35, 0);
-  v.cam.setViewOffset(w, h, 0, (bottom - top) / 2, w, h);
-  v.snow.forEach(function(f){ f.position.y -= .0022; if (f.position.y < .48) f.position.y = 1.42; });
-}
-function dkAnimate(now){
-  var v = dkView, pour = v.act === 'fill' && dk.fill < 1, stir = v.act === 'mix';
-  var y = DK_CUPS[dk.cup][1] * .22 * (.12 + dk.fill * .78);
-  v.model.rotation.y = (dk.step === 1 || dk.step === 2) ? 0 : Math.sin(now / 1400) * .7;
-  v.jug.visible = dk.step === 1;
-  v.jug.position.set(-.26, .62, 0);
-  v.jug.rotation.z += ((pour ? -1.2 : -.15) - v.jug.rotation.z) * .15;
-  v.stream.visible = pour && v.jug.rotation.z < -.9;
-  v.stream.scale.set(1 + Math.sin(now / 45) * .18, .57 - y, 1); v.stream.position.y = (.57 + y) / 2;
-  v.spoon.visible = dk.step === 2;
-  if (stir) v.ang += .17;
-  v.spoon.position.set(Math.cos(v.ang) * .1, y, Math.sin(v.ang) * .07);
-  v.spoon.rotation.set(Math.sin(v.ang) * .18, 0, -.3 - Math.cos(v.ang) * .18);
-  var sw = v.model.getObjectByName('swirl'); if (sw) sw.rotation.y = -v.ang;
-}
-function openDrink(){
-  if (dkUI || !joined) return;
-  uiOpen = true; keys = {};
-  dk = {cup: 0, color: 0, pat: 1, flav: 0, fill: 0, mix: 0, tops: [], step: 0};
-  if (!dkView){
-    var r = new THREE.WebGLRenderer({antialias: true}); r.setPixelRatio(Math.min(devicePixelRatio, 2));
-    var sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 1.2, .1, 10); cam.position.set(0, .9, 1.45); cam.lookAt(0, .27, 0);
-    sc.background = new THREE.Color('#e58b98'); sc.add(new THREE.HemisphereLight(0xfff3ec, 0xa8604f, .75));
-    var sun = new THREE.DirectionalLight(0xfff0dc, .55); sun.position.set(-4, 8, 5); sc.add(sun);
-    dkView = {r: r, scene: sc, cam: cam};
-    dkTools(); dkRoom();
-  }
-  dkView.act = null;
-  dkUI = document.createElement('div'); dkUI.id = 'drinkUI';
-  dkUI.innerHTML = '<div class="dv"></div><header><h1>나만의 코코아</h1><p class="say" aria-live="polite"></p></header><button type="button" class="close">닫기</button><section class="panel"><ol></ol><div class="dbody"></div></section>';
-  dkUI.querySelector('.close').onclick = closeDrink;
-  var mb = document.createElement('button'); mb.type = 'button'; mb.className = 'mute';
-  function mbShow(){ mb.textContent = dkMute ? '소리 켜기' : '소리 끄기'; mb.setAttribute('aria-pressed', dkMute); }
-  mb.onclick = function(){ dkMute = !dkMute; if (dkMute) dkNoise(0); else dkClick(); mbShow(); }; mbShow(); dkUI.appendChild(mb);
-  dkWake();
-  dkUI.querySelector('.dv').appendChild(dkView.r.domElement);
-  document.body.appendChild(dkUI); dkShow(); dkStep();
-  (function spin(){ if (!dkUI) return; dkAnimate(performance.now()); dkFit(); dkView.r.render(dkView.scene, dkView.cam); requestAnimationFrame(spin); })();
-}
-function closeDrink(){ dkNoise(0); if (dkUI){ dkUI.remove(); dkUI = null; uiOpen = false; keys = {}; } }
-function dkStep(){
-  dkView.act = null;
-  var body = dkUI.querySelector('.dbody'); body.innerHTML = '';
-  dkUI.querySelector('.say').textContent = ['마음에 드는 컵을 골라요', '맛을 고르고 우유를 부어요', '동글동글 저어 주세요', '토핑을 올려 꾸며요'][dk.step];
-  dkUI.querySelector('ol').innerHTML = ['컵', '붓기', '젓기', '토핑', '완성'].map(function(n, i){ return '<li class="' + (i === dk.step ? 'now' : i < dk.step ? 'did' : '') + '">' + n + '</li>'; }).join('');
-  function row(){ var d = document.createElement('div'); d.className = 'drow'; body.appendChild(d); return d; }
-  function btn(p, text, fn, on){ var b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (on) b.className = 'on'; if (fn) b.onclick = function(){ dkClick(); fn(); }; p.appendChild(b); return b; }
-  function pick(list, key, label){ var p = row(); list.forEach(function(v, i){
-    var b = btn(p, label ? label(v) : '', function(){ dk[key] = i; dkShow(); dkStep(); }, dk[key] === i);
-    if (!label){ b.style.background = v[0]; b.classList.add('dot'); b.setAttribute('aria-label', '컵 색 ' + (i + 1)); } }); }
-  function hold(text, key, speed){   // 누르고 있는 동안 차올라요
-    var b = btn(row(), text), on = false, last = 0, clink = 0;
-    function tick(now){ if (!on || !dkUI) return; dk[key] = Math.min(1, dk[key] + (now - last) / speed); last = now;
-      if (dk[key] >= 1) dkNoise(0); else if (key === 'fill') dkNoise(.13, 650 + dk.fill * 900, 1.4); else { dkNoise(.05 + .03 * Math.sin(now / 70), 1800, 3); if (now - clink > 370){ clink = now; dkTone(2100, 1800, .09, .04, 'triangle'); } } dkShow(); next.disabled = dk[key] < .6; if (dk[key] < 1) requestAnimationFrame(tick); }
-    function start(e){ e.preventDefault(); if (on) return; on = true; dkWake(); dkView.act = key; last = performance.now(); requestAnimationFrame(tick); }
-    function stop(){ on = false; dkView.act = null; dkNoise(0); }
-    b.onpointerdown = start; b.onpointerup = b.onpointercancel = b.onpointerleave = stop;
-    b.onkeydown = function(e){ if (e.key === ' ' || e.key === 'Enter') start(e); }; b.onkeyup = b.onblur = stop;
-  }
-  if (dk.step === 0){ pick(DK_CUPS, 'cup', function(v){ return v[0]; }); pick(DK_COLORS, 'color'); pick(DK_PATS, 'pat', String); }
-  if (dk.step === 1){ pick(DK_FLAVS, 'flav', function(v){ return v[0]; }); hold('🥛 꾹 눌러서 붓기', 'fill', 1800); }
-  if (dk.step === 2) hold('🥄 꾹 눌러서 젓기', 'mix', 2200);
-  if (dk.step === 3){ var p = row(); DK_TOPS.forEach(function(n, i){ btn(p, n, function(){ dk.tops[i] = !dk.tops[i]; dkShow(); dkStep(); }, dk.tops[i]); }); }
-  var nav = row();
-  btn(nav, dk.step ? '이전' : '취소', function(){ if (!dk.step) return closeDrink(); dk.step--; dkStep(); });
-  var next = btn(nav, dk.step === 3 ? '완성! 들고 가기' : '다음', function(){ if (dk.step < 3){ dk.step++; dkStep(); } else finishDrink(); });
-  next.className = 'main';
-  next.disabled = (dk.step === 1 && dk.fill < .6) || (dk.step === 2 && dk.mix < .6);
-}
 function dropDrink(){
   if (!myDrink) return;
   if (myDrink.g.parent) myDrink.g.parent.remove(myDrink.g);
   myDrink.btn.remove(); myDrink = null; applyLook(player, look);   // 원래 소품을 다시 들어요
-}
-function finishDrink(){
-  dkChime();
-  holdDrink(drinkModel(dk), '🍫 코코아 치우기');
-  closeDrink(); toast('의자에 앉으면 테이블에 올려놓아요 ☕');
 }
 scene.onBeforeRender = function(){   // 서 있으면 두 손에, 카페 의자에 앉으면 앞 테이블에
   if (!myDrink) return;

@@ -1893,6 +1893,22 @@ function buildCircleFloor(){
 
 // ---- 로비 왼쪽을 도는 크리스마스 미니기차 ----
 var TOY = {x: -40, z: -35, r: 13, speed: 4.5, gap: 2.9}, toyCars = [], toySmoke = [];   // 선로 중심·반지름, 속도(칸/초), 칸 사이 간격
+function buildFanStand(){   // 팬아트 책자: 로비 책자 오른쪽 받침대. 누르면 책자가 열려요
+  var x = BOOK_POS.x + 3, z = BOOK_POS.z;
+  put(new THREE.BoxGeometry(1.5, BOOK_TOP, .9), cm(0xf4eee3), x, BOOK_TOP / 2, z);
+  put(new THREE.BoxGeometry(1.62, .08, 1.02), cm(0xa5402f), x, .04, z);
+  bx(1.36, 1.66, .1, 0xf6f3ec, x, BOOK_TOP + .83, z);
+  var cover = signPlane(1.26, 1.56, 256, 316, function(c){
+    c.fillStyle = '#a5402f'; c.fillRect(0, 0, 256, 316);
+    c.strokeStyle = '#f6f3ec'; c.lineWidth = 4; c.strokeRect(14, 14, 228, 288);
+    c.fillStyle = '#f6f3ec'; c.textAlign = 'center'; c.font = '700 40px Jua, sans-serif';
+    c.fillText('팬아트 책자', 128, 130); c.font = '80px sans-serif'; c.fillText('❄️', 128, 238);
+  });
+  cover.position.set(x, BOOK_TOP + .83, z + .056); world.add(cover);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.7, 3.1, 1.1), new THREE.MeshBasicMaterial({visible: false}));
+  hit.position.set(x, 1.55, z); hit.userData.keep = true; world.add(hit); fanHits = [hit];
+  rectCols.push({x0: x - .75, x1: x + .75, z0: z - .45, z1: z + .45});
+}
 function buildTrainFloor(){   // 기차 아래에도 트리 밑과 같은 바닥을 깔아요
   loadGlb({file: FLOOR_FILE, x: TOY.x, z: TOY.z, h: 1, solid: false, bulbs: false, onLoad: function(g){
     g.scale.setScalar(TREE_S);
@@ -1991,6 +2007,7 @@ function buildPlaza(leafM){
   buildCircleFloor();
   buildBooklet();
   buildPath();
+  buildFanStand();
   buildTrainFloor();
   buildToyTrain();
   buildSantaFly();
@@ -2968,18 +2985,6 @@ function buildCafe(){
       put(new THREE.TorusGeometry(.11, .035, 6, 12), cm(c), x + .25, y + .28, z);
     }
   });
-  // 팬아트 책자: 오른쪽 메뉴판 옆 받침대. 누르면 fanbook.html이 열려요
-  (function(){
-    var x = 12.6, z = -HZ + 1.3;
-    cyl(.75, .9, .15, 0x6b4528, x, .08, z); cyl(.18, .24, 1.3, 0x6b4528, x, .8, z); bx(1.7, .14, 1.2, 0xd9b98a, x, 1.52, z);
-    bx(1.3, .22, .9, 0xa5402f, x, 1.71, z); bx(1.22, .16, .92, 0xf6f3ec, x, 1.71, z + .02); bx(1.3, .04, .9, 0xa5402f, x, 1.83, z);
-    bx(.12, .03, .93, 0xfff3d6, x, 1.865, z);   // 리본
-    var tag = signPlane(2.6, .75, 256, 74, function(c){ c.fillStyle = '#a5402f'; c.fillRect(0, 0, 256, 74); c.fillStyle = '#f6f3ec'; c.font = '700 32px Jua, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('📖 팬아트 책자', 128, 39); });
-    tag.position.set(x - .6, 3.1, -HZ + .04); world.add(tag);
-    var hit = new THREE.Mesh(new THREE.BoxGeometry(2, 2.6, 1.6), new THREE.MeshBasicMaterial({visible: false}));
-    hit.position.set(x, 1.5, z); hit.userData.keep = true; world.add(hit); fanHits = [hit];
-    rectCols.push({x0: x - .9, x1: x + .9, z0: z - .7, z1: z + .7});
-  })();
   // 러그
   put(new THREE.CircleGeometry(9, 56), cm(0x8a2f2f), 0, .02, 0).rotation.x = -Math.PI / 2;
   put(new THREE.CircleGeometry(7.7, 56), cm(0xf0e2c8), 0, .04, 0).rotation.x = -Math.PI / 2;
@@ -4775,13 +4780,17 @@ function openMail(){   // 우체부 가까이에서만 편지를 쓸 수 있어�
 function interactSpec(){   // 가까이 가면 나타나는 버튼
   if (boothRun) return null;
   if (curId === 'cafe' && !seat){
-    var ms = [[drinkHits[0], '🍫 코코아 만들기', openDrink], [coffeeHits[0], '☕ 커피 만들기', openCoffee], [fanHits[0], '📖 팬아트 책자 보기', openFanbook]];
+    var ms = [[drinkHits[0], '🍫 코코아 만들기', openDrink], [coffeeHits[0], '☕ 커피 만들기', openCoffee]];
     for (var di = 0; di < ms.length; di++){ if (!ms[di][0]) continue; var dp = ms[di][0].position;
       if (Math.hypot(player.position.x - dp.x, player.position.z - dp.z) < 4.5) return {x: dp.x, z: dp.z, r: 4.5, label: ms[di][1], fn: ms[di][2]}; }
   }
   if (curId === 'plaza' && inBooth()) return {x: player.position.x, z: player.position.z, r: 1, label: '📸 다 같이 네컷 찍기', fn: openColorPicker};
   if (inHouse >= 0) return (houseExitPos && houseM && houseM.lv === 1) ? {x: houseExitPos.x, z: houseExitPos.z, r: 3.2, label: '🚪 밖으로 나가기', fn: leaveHouse} : null;
   if (curId === 'post' && mailGroup){ var hi = nearHouse(); if (hi >= 0){ var hd0 = houseDoor(hi); return {x: hd0.x, z: hd0.z, r: HOUSE_NEAR_R, label: '🏠 ' + houseName(hi) + ' 들어가기', fn: function(){ enterHouse(hi); }}; } }
+  if (curId === 'plaza' && fanHits[0]){   // 두 책자 중 팬아트 쪽에 더 가까우면 팬아트 책자 버튼
+    var fp = fanHits[0].position;
+    if (player.position.x > BOOK_POS.x + 1.5 && Math.hypot(player.position.x - fp.x, player.position.z - fp.z) < 6) return {x: fp.x, z: fp.z, r: 6, label: '📖 팬아트 책자 보기', fn: openFanbook};
+  }
   if (curId === 'plaza' && Math.hypot(player.position.x - BOOK_POS.x, player.position.z - BOOK_POS.z) < 7.6) return {x: BOOK_POS.x, z: BOOK_POS.z, r: 7.6, label: '📖 책자 펼쳐 보기', fn: openBooklet};
   if (curId === TREE_ROOM && giant) return {x: TREE_POS.x, z: TREE_POS.z, r: TREE_R + 5.4, label: '🎄 크리스마스 트리 보기', fn: openTreeModal};
   if (curId === 'post' && mailGroup) return {x: MAIL_POS.x, z: MAIL_POS.z, r: 11, label: '✉️ 편지 작성하기', fn: openMail};
@@ -5308,7 +5317,7 @@ canvas.addEventListener('pointerup', function(e){
   rc.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
   if (curId === 'cafe' && !seat && rc.intersectObjects(drinkHits).length){ openDrink(); return; }
   if (curId === 'cafe' && !seat && rc.intersectObjects(coffeeHits).length){ openCoffee(); return; }
-  if (curId === 'cafe' && !seat && rc.intersectObjects(fanHits).length){ openFanbook(); return; }
+  if (curId === 'plaza' && !boothRun && rc.intersectObjects(fanHits).length){ openFanbook(); return; }
   if (curId === 'plaza' && bk && !boothRun && rc.intersectObjects(bk.book.panels).length){ openBooklet(); return; }
   if (curId === 'plaza' && boothWall && !boothRun){   // 사진 벽의 사진을 눌렀는지 먼저 확인
     var ph = rc.intersectObjects(boothWall.children);

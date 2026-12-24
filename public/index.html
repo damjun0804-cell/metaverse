@@ -1639,13 +1639,23 @@ function buildFanStand(){   // 책자 받침대 네 개를 길 끝에 나란히 
     rectCols.push({rot: rot, cx: x, cz: z, hx: .75, hz: .45});
   });
 }
-// ---- 스폰 자리의 상패: 만연 컨텐츠와 만연 항해일지 받침대 사이 ----
-var AWARD_FILE = 'award_all.glb', AWARD_H = 3.5;   // 상패 키(칸). 크기를 바꾸려면 이 숫자만 고치세요
-function buildAward(){
-  var x = SPAWN.x, z = SPAWN.z + 5;   // 두 받침대(x = ±5)의 한가운데
-  loadGlb({file: AWARD_FILE, x: x, z: z, h: AWARD_H, rot: Math.atan2(SPAWN.x - x, SPAWN.z - z), env: true, bulbs: false, onLoad: function(g){
-    g.position.y = spawnTop; spawnProps.push(g);   // 돌바닥 위에 올려요 (바닥이 나중에 불러와져도 같이 올라가요)
-  }});
+// ---- 로비의 비석: 누르면 html이 열려요. 키(h)와 자리(x, z)는 여기서 고치세요 ----
+var STONES = [
+  {glb: 'award_all.glb', file: 'award_book.html', name: '만연 비석', x: 0, z: 5, h: 3.5},                 // 만연 컨텐츠 · 만연 항해일지 사이
+  {glb: 'welcome_stone.glb', file: 'welcome_book.html', name: '만연 인사말 비석', x: -5, z: 0, h: 3}     // 만연 판타지 · 만연 컨텐츠 사이
+];
+function buildStones(){
+  STONES.forEach(function(st){
+    var x = SPAWN.x + st.x, z = SPAWN.z + st.z, rot = Math.atan2(SPAWN.x - x, SPAWN.z - z);   // 앞면이 시작 위치를 봐요
+    loadGlb({file: st.glb, x: x, z: z, h: st.h, rot: rot, env: true, bulbs: false, onLoad: function(g, info){
+      g.position.y = spawnTop; spawnProps.push(g);   // 돌바닥 위에 올려요 (바닥이 나중에 불러와져도 같이 올라가요)
+      var w = info.size.x * info.s, d = info.size.z * info.s;   // 누르는 자리는 모델 크기에 맞춰요
+      var hit = new THREE.Mesh(new THREE.BoxGeometry(w, st.h, d), new THREE.MeshBasicMaterial({visible: false}));
+      hit.position.set(x, spawnTop + st.h / 2, z); hit.rotation.y = rot; hit.userData.keep = true;
+      hit.userData.book = st; hit.userData.at = {x: x, z: z};
+      world.add(hit); spawnProps.push(hit); fanHits.push(hit);   // 책자와 똑같이 누르거나 가까이 가면 열려요
+    }});
+  });
 }
 function buildTrainFloor(){   // 기차와 스폰 자리에도 트리 밑과 같은 바닥을 깔아요
   stoneFloor(TOY.x, TOY.z, TOY.r + 4, null, true);
@@ -1744,7 +1754,7 @@ function buildPlaza(leafM){
   buildCircleFloor();
   buildPath();
   buildFanStand();
-  buildAward();
+  buildStones();
   buildTrainFloor();
   buildToyTrain();
   buildSantaFly();

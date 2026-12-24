@@ -1791,6 +1791,11 @@ function setSkates(g, on){   // 얼음 위에서는 신발 대신 스케이트�
     pv.userData.ft.visible = !on;
   });
 }
+// ---- 로비의 산타 썰매: 자리(x, z) · 키(h) · 방향(rot)은 여기서 고치세요 ----
+var SLEIGH = {file: 'santa_sleigh.glb', x: -22, z: 20, h: 4, rot: 0};   // 시작 위치에서 왼쪽 앞 (스케이트장 반대쪽)
+function buildSleigh(){
+  loadGlb({file: SLEIGH.file, x: SLEIGH.x, z: SLEIGH.z, h: SLEIGH.h, rot: SLEIGH.rot, env: true, bulbs: false});
+}
 function buildPlaza(leafM){
   buildRink();
   buildGiantTree();
@@ -1802,6 +1807,7 @@ function buildPlaza(leafM){
   buildTrainFloor();
   buildToyTrain();
   buildSantaFly();
+  buildSleigh();
   for (var i = 0; i < 30; i++){ var a = i / 30 * Math.PI * 2 + .15; lamp(Math.cos(a) * 75, Math.sin(a) * 75); }
 }
 
@@ -2202,6 +2208,17 @@ function showLoading(text){
 }
 function hideLoading(){ loadLock = false; clearTimeout(loadTimer); $('loadOv').style.display = 'none'; }
 function glbKey(cfg){ return [cfg.file, cfg.env ? 1 : 0, cfg.bulbs === false ? 0 : 1, cfg.precise ? 1 : 0].join('|'); }
+function dequantize(geo){   // 정수(normalized) 좌표를 실수 좌표로 풀어요 (r128은 크기를 잴 때 정수 값을 그대로 써요)
+  var a = geo.attributes.position; if (!a || !a.normalized) return;
+  var src = a.isInterleavedBufferAttribute ? a.data.array : a.array;
+  var max = src instanceof Int16Array ? 32767 : src instanceof Uint16Array ? 65535 : src instanceof Int8Array ? 127 : 255;
+  var out = new Float32Array(a.count * 3);
+  for (var i = 0; i < a.count; i++){
+    out[i * 3] = Math.max(a.getX(i) / max, -1); out[i * 3 + 1] = Math.max(a.getY(i) / max, -1); out[i * 3 + 2] = Math.max(a.getZ(i) / max, -1);
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(out, 3));
+  geo.boundingBox = null; geo.boundingSphere = null;
+}
 function glbFetch(cfg, cb){   // 이미 불러와 둔 게 있으면 바로, 없으면 불러와서 가공한 뒤 돌려줘요
   var key = glbKey(cfg), e = glbCache[key];
   if (e){ if (e.ready) cb(e); else e.waiters.push(cb); return; }
@@ -2231,6 +2248,7 @@ function glbFetch(cfg, cb){   // 이미 불러와 둔 게 있으면 바로, 없�
         });
       }
     });
+    obj.traverse(function(o){ if (o.isMesh) dequantize(o.geometry); });   // 좌표가 정수로 압축된 모델도 크기를 바르게 재요
     var box = cfg.precise ? preciseBox(obj) : new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
     if (!(size.y > 0)){ console.error(cfg.file + ' 높이가 0이라 건너뛰어요'); delete glbCache[key]; var w0 = e.waiters; e.waiters = []; w0.forEach(function(f){ f(null); }); return; }
     console.info('[GLB] 로드됨:', cfg.file, '원본 크기', size.x.toFixed(2), size.y.toFixed(2), size.z.toFixed(2));

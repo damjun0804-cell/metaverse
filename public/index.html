@@ -3334,7 +3334,7 @@ canvas.addEventListener('pointermove', function(e){
   q.x = e.clientX; q.y = e.clientY;
   if (nPts() >= 2){ var d = pinchDist(); if (pinchD > 0 && d > 0) zoomBy(pinchD / d); pinchD = d; return; }
   if (e.pointerId !== lookId) return;
-  yaw -= (e.clientX-lx)*.006; pitch = Math.min(1.2, Math.max(minPitch(camD), pitch+(e.clientY-ly)*.005)); lx=e.clientX; ly=e.clientY;
+  yaw -= (e.clientX-lx)*.006; pitch = freeOn ? Math.max(-Math.PI/2, Math.min(Math.PI/2, pitch+(e.clientY-ly)*.005)) : Math.min(1.2, Math.max(minPitch(camD), pitch+(e.clientY-ly)*.005)); lx=e.clientX; ly=e.clientY;
 });
 function lookEnd(e){
   delete pts[e.pointerId]; pinchD = 0;
@@ -5161,7 +5161,16 @@ if (FREE){
   var lastTap = 0;
   canvas.addEventListener('pointerdown', function(){ var n = Date.now(); if (n - lastTap < 350) document.body.classList.remove('clean'); lastTap = n; });
 }
-function freeToggle(){ freeOn = !freeOn; freeUp = 0; if (freeOn) freePos.copy(camera.position); }
+function freeToggle(){ freeOn = !freeOn; freeUp = 0; if (freeOn) freePos.copy(camera.position); else pitch = Math.max(minPitch(camD), Math.min(1.2, pitch)); }
+function freeView(){   // 자유시점에서는 안개를 걷고 아주 먼 곳까지 그려요. 끄면 원래대로
+  var f = scene.fog;
+  if (f){
+    if (f.baseNear === undefined){ f.baseNear = f.near; f.baseFar = f.far; }
+    f.near = freeOn ? 1e5 : f.baseNear; f.far = freeOn ? 2e5 : f.baseFar;
+  }
+  var far = freeOn ? 1000 : 150;
+  if (camera.far !== far){ camera.far = far; camera.near = freeOn ? .3 : .1; camera.updateProjectionMatrix(); }
+}
 function freeSave(url, name){ var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
 function freeRecord(btn){   // 화면(3D)만 녹화해요. 버튼 글자는 영상에 안 들어가요
   if (freeRec){ freeRec.stop(); freeRec = null; btn.textContent = '⏺ 녹화'; return; }
@@ -5178,9 +5187,11 @@ function freeMove(dt){   // 바라보는 방향으로 날아다녀요
   var u = (keys.KeyE?1:0)-(keys.KeyQ?1:0)+freeUp, v = freeSpd * dt * (keys.ShiftLeft||keys.ShiftRight ? 2.5 : 1);
   if (uiOpen) x = f = u = 0;
   var cp = Math.cos(pitch), dx = -Math.sin(yaw)*cp, dy = -Math.sin(pitch), dz = -Math.cos(yaw)*cp;
-  freePos.x += (dx*f + Math.cos(yaw)*x)*v; freePos.z += (dz*f - Math.sin(yaw)*x)*v;
-  freePos.y = Math.max(.3, freePos.y + (dy*f + u)*v);
-  camera.position.copy(freePos); camera.lookAt(freePos.x + dx, freePos.y + dy, freePos.z + dz);
+  var steep = Math.abs(pitch) > 1.2;   // 거의 수직으로 볼 때는 앞뒤 키가 높이를 유지한 채 수평으로 움직여요
+  var mx = steep ? -Math.sin(yaw) : dx, my = steep ? 0 : dy, mz = steep ? -Math.cos(yaw) : dz;
+  freePos.x += (mx*f + Math.cos(yaw)*x)*v; freePos.z += (mz*f - Math.sin(yaw)*x)*v;
+  freePos.y = Math.max(.3, freePos.y + (my*f + u)*v);
+  camera.position.copy(freePos); camera.rotation.set(-pitch, yaw, 0, 'YXZ');   // lookAt은 정확히 수직일 때 흔들려서 각도를 직접 넣어요
 }
 function loop(){
   var dt = Math.min(clock.getDelta(), .05);
@@ -5247,7 +5258,7 @@ function loop(){
     o.jy += (o.ty - o.jy) * Math.min(1, dt*20);   // 다른 사람의 점프 높이를 부드럽게 따라가요
     g.position.y = o.by + o.jy + boothLift(g.position);
     var cdx = g.position.x - player.position.x, cdz = g.position.z - player.position.z;
-    g.visible = !o.ghost && (cdx*cdx + cdz*cdz) < cullD2;   // 아주 먼 캐릭터는 그리지 않아요
+    g.visible = !o.ghost && (freeOn || (cdx*cdx + cdz*cdz) < cullD2);   // 아주 먼 캐릭터는 그리지 않아요
     animSit(g, !!g.userData.sitTarget, g.userData.sitY, dt);
     animLimbs(g, t*10 + o.i*1.7, sp > .02 ? 1 : 0, (o.bR || 0) > 0, dt);
     stepBall(o.bs, g.position.x, g.position.z, g.rotation.y, o.ghost ? 0 : o.bR || 0, dt);
@@ -5275,7 +5286,7 @@ function loop(){
   camD += (zt - camD)*kc; if (Math.abs(zt - camD) < .004) camD = zt;
   var fpW = Math.max(0, Math.min(1, 1 - camD/3));   // 1인칭에 가까울수록 1
   camLook += ((dress ? .35 : 1.6 + .15*fpW) - camLook)*kc;
-  var mp = minPitch(camD); if (pitch < mp) pitch += (mp - pitch)*kc;
+  var mp = minPitch(camD); if (!freeOn && pitch < mp) pitch += (mp - pitch)*kc;
   var fp = camD < FP_D && !dress;   // 1인칭: 내 캐릭터는 숨기고 눈높이에서 봐요
   player.visible = !fp || freeOn;
   var tx = player.position.x, tz = player.position.z;
@@ -5294,6 +5305,7 @@ function loop(){
   } else if (camD >= .5) camera.lookAt(tx, camLook + .2 + eyeLift, tz);
   else camera.lookAt(camera.position.x - cdx3*.5, camera.position.y - cdy3*.5, camera.position.z - cdz3*.5);
   if (freeOn) freeMove(dt);
+  freeView();
   var p = sg.attributes.position.array;
   for (var i=0;i<N;i++){ p[i*3+1] -= dt*1.6; if (p[i*3+1]<0) p[i*3+1]=20; }
   sg.attributes.position.needsUpdate = true; snow.position.set(freeOn ? freePos.x : tx, 0, freeOn ? freePos.z : tz);

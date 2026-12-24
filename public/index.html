@@ -2486,15 +2486,10 @@ function buildCafe(){
     m.position.set(mx, 2.3, -HZ + 2.5); m.userData.keep = true; world.add(m); return m;
   }
   drinkHits = [machineHit(-3)]; coffeeHits = [machineHit(7)];   // 왼쪽 코코아, 오른쪽 커피
-  // 카운터 · 계산대 · 커피머신 · 선반 (뒷벽을 따라 길게)
+  // 카운터 · 코코아 기계 · 커피머신 (뒷벽을 따라 길게)
   var CZ = -HZ + 2.7, CX = 0;   // 뒷벽 배치: 메뉴판 · 작업대(카운터) · 메뉴판 순서로, 카운터를 가운데에 놓아요
   bx(22, 1.2, 1.6, 0x7a4a2a, CX, .6, CZ); bx(22.4, .12, 1.9, 0xd9b98a, CX, 1.26, CZ);
-  bx(.9, .55, .7, 0x333333, CX + 2.5, 1.6, CZ);
-  bx(.9, .55, .7, 0x333333, CX - 7, 1.6, CZ);
-  for (i = 0; i < 9; i++) cyl(.12, .1, .18, 0xffffff, CX - 9.2 + i * 2.3, 1.41, CZ + .3);
-  cyl(.25, .25, .5, 0xcfe8ff, CX - 1, 1.6, CZ - .2); cyl(.25, .25, .5, 0xcfe8ff, CX + 5.5, 1.6, CZ - .2); cyl(.25, .25, .5, 0xcfe8ff, CX - 9, 1.6, CZ - .2);
   rectCols.push({x0: CX - 11.2, x1: CX + 11.2, z0: CZ - 1.1, z1: CZ + 1.1});
-  bx(20, .12, .6, 0x5a3a22, CX, 3.1, -HZ + .35); bx(20, .12, .6, 0x5a3a22, CX, 4.4, -HZ + .35);
   function sign(text, bg, x){   // 기계 위 이름표
     var c = document.createElement('canvas'); c.width = 256; c.height = 80;
     var k = c.getContext('2d'); k.fillStyle = bg; k.fillRect(0, 0, 256, 80); k.strokeStyle = '#fff3d6'; k.lineWidth = 6; k.strokeRect(6, 6, 244, 68);
@@ -2517,8 +2512,6 @@ function buildCafe(){
   cyl(.2, .2, .2, 0xc9ced6, ex, 2.07, hz + .46); bx(.12, .1, .5, 0x1c1c1c, ex, 1.94, hz + .75);
   cyl(.035, .035, .7, 0xe8edf2, ex + .7, 1.9, hz + .5); cyl(.14, .12, .24, 0xffffff, ex, 1.6, hz + .48);
   sign('☕ 커피', '#1f4d42', ex);
-  var JC = [0xd8343a, 0x2f7d4f, 0xf2c230, 0x3a6fd8, 0x9b4ae2, 0xff8fb1];
-  for (i = 0; i < 22; i++){ cyl(.14, .14, .5, JC[i % 6], CX - 9.45 + i * .9, 3.42, -HZ + .35); bx(.4, .4, .4, JC[(i + 2) % 6], CX - 9.45 + i * .9, 4.7, -HZ + .35); }
   var menuTex = new THREE.TextureLoader().load('2.png?v=' + IMG_VER, undefined, undefined, function(){ console.warn('메뉴판 그림(2.png)을 불러오지 못했어요'); });
   menuTex.anisotropy = renderer.capabilities.getMaxAnisotropy();   // 비스듬히 봐도 글씨가 덜 뭉개지게
   var menuMat = new THREE.MeshBasicMaterial({map: menuTex});

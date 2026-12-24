@@ -1550,43 +1550,90 @@ function buildCircleFloor(){
   }});
 }
 
-// ---- 로비 왼쪽을 원으로 도는 KTX ----
-var KTX = {x: -44, z: -8, r: 17, speed: 9, cars: 5, len: 6, gap: .5}, ktxCars = [];   // 선로 중심·반지름, 속도(칸/초), 객차 수
-function buildKtx(){
+// ---- 로비 왼쪽을 도는 크리스마스 미니기차 ----
+var TOY = {x: -44, z: -8, r: 13, speed: 4.5, gap: 2.9}, toyCars = [], toySmoke = [];   // 선로 중심·반지름, 속도(칸/초), 칸 사이 간격
+function buildToyTrain(){
   var i, PI = Math.PI;
-  var bed = put(new THREE.RingGeometry(KTX.r - 1.7, KTX.r + 1.7, 128), cm(0x8f8a84), KTX.x, .02, KTX.z); bed.rotation.x = -PI / 2;   // 자갈 바닥
-  var n = Math.round(PI * 2 * KTX.r / 1.3);
-  for (i = 0; i < n; i++){ var a = i / n * PI * 2; bx(.45, .1, 2.5, 0x6b4528, KTX.x + Math.sin(a) * KTX.r, .08, KTX.z + Math.cos(a) * KTX.r).rotation.y = a + PI / 2; }   // 침목
-  [-.8, .8].forEach(function(d){ put(new THREE.TorusGeometry(KTX.r + d, .09, 6, 160), cm(0x555a63), KTX.x, .2, KTX.z).rotation.x = PI / 2; });   // 레일
-  var WHITE = 0xf4f6fa, NAVY = 0x1d3a7a, BLUE = 0x2f6fd0, GLASS = 0x1c2633, DARK = 0x33363d;
-  ktxCars = [];
-  for (i = 0; i < KTX.cars; i++){
-    var g = new THREE.Group(), L = KTX.len, head = i === 0, tail = i === KTX.cars - 1; g.userData.keep = true; world.add(g);
-    bx(2.4, 1.7, L, WHITE, 0, 1.65, 0, g);
-    var roof = cyl(1.2, 1.2, L, WHITE, 0, 2.5, 0, g); roof.rotation.x = PI / 2; roof.scale.z = .45;   // 둥근 지붕
-    bx(2.44, .5, L - .9, GLASS, 0, 2.05, 0, g);     // 창문 띠
-    for (var w = -2; w <= 2; w++) bx(2.46, .52, .12, WHITE, 0, 2.05, w * 1.02, g);   // 창틀
-    bx(2.45, .22, L, BLUE, 0, 1.52, 0, g);          // 파란 줄
-    bx(2.42, .4, L, NAVY, 0, .98, 0, g);            // 아래 남색
-    [-L * .32, L * .32].forEach(function(z){ bx(2.0, .45, 1.4, DARK, 0, .55, z, g); });   // 바퀴 부분
-    [head ? 1 : 0, tail ? -1 : 0].forEach(function(dir){   // 맨 앞·맨 뒤는 뾰족한 머리
-      if (!dir) return;
-      sph(1.2, WHITE, 0, 1.65, dir * L / 2, g).scale.set(1, .88, 2.5);
-      sph(1.21, NAVY, 0, 1.2, dir * L / 2, g).scale.set(1, .45, 2.45);
-      var win = sph(.62, GLASS, 0, 2.28, dir * (L / 2 + 1.2), g); win.scale.set(1.2, .6, 1.7); win.rotation.x = dir * .32;   // 운전석 창
-      [-.55, .55].forEach(function(x){ sph(.13, head ? 0xfff0b0 : 0xff4a4a, x, 1.6, dir * (L / 2 + 2.75), g, true); });   // 전조등 / 후미등
-    });
-    mergeKids(g); ktxCars.push(g);
+  var RED = 0xc8202c, GREEN = 0x2f7d4f, GOLD = 0xf2c14e, WHITE = 0xffffff, WOOD = 0x8a5a3a, BLACK = 0x2b2f3a;
+  function ring(a, d){ return [TOY.x + Math.sin(a) * (TOY.r + d), TOY.z + Math.cos(a) * (TOY.r + d)]; }
+  function cone(r, h, c, x, y, z, g){ return put(new THREE.ConeGeometry(r, h, 10), cm(c), x, y, z, g); }
+  function xmasTree(x, z, k, g){
+    cyl(.15 * k, .2 * k, .4 * k, WOOD, x, .2 * k, z, g);
+    [0, 1, 2].forEach(function(j){ cone((.9 - j * .22) * k, .9 * k, GREEN, x, (.75 + j * .48) * k, z, g); });
+    sph(.16 * k, GOLD, x, 2.25 * k, z, g, true);
   }
-  ktxStep();
+  function gift(x, y, z, size, c, ribbon, g){
+    bx(size, size, size, c, x, y, z, g); bx(size + .03, size + .03, size * .18, ribbon, x, y, z, g); bx(size * .18, size + .03, size + .03, ribbon, x, y, z, g);
+    [-1, 1].forEach(function(d){ sph(size * .13, ribbon, x + d * size * .12, y + size * .56, z, g); });
+  }
+  function cane(x, y, z, k, g){   // 지팡이 사탕
+    for (var j = 0; j < 6; j++) cyl(.09 * k, .09 * k, .22 * k, j % 2 ? RED : WHITE, x, y + (.11 + j * .22) * k, z, g);
+    var hook = put(new THREE.TorusGeometry(.2 * k, .09 * k, 6, 10, PI), cm(RED), x + .2 * k, y + 1.32 * k, z, g); hook.rotation.z = 0;
+  }
+  // 선로: 눈 둔덕 + 나무 침목 + 금색 레일 + 알전구
+  var bed = put(new THREE.RingGeometry(TOY.r - 1.4, TOY.r + 1.4, 96), cm(0xdde6f2), TOY.x, .02, TOY.z); bed.rotation.x = -PI / 2;
+  var n = Math.round(PI * 2 * TOY.r / 1.1);
+  for (i = 0; i < n; i++){ var a = i / n * PI * 2, q = ring(a, 0); bx(.35, .1, 1.7, WOOD, q[0], .09, q[1]).rotation.y = a + PI / 2; }
+  [-.55, .55].forEach(function(d){ put(new THREE.TorusGeometry(TOY.r + d, .07, 6, 128), cm(GOLD), TOY.x, .2, TOY.z).rotation.x = PI / 2; });
+  var LC = [0xff4a4a, 0xffd84a, 0x6fd0ff, 0x7aff9a];
+  for (i = 0; i < 64; i++){ var q2 = ring(i / 64 * PI * 2, 1.5); sph(.14, LC[i % 4], q2[0], .18, q2[1], undefined, true); }
+  for (i = 0; i < 8; i++){ var q3 = ring(i / 8 * PI * 2, 2.3); cane(q3[0], 0, q3[1], 1.3); }
+  // 선로 가운데 장식: 큰 나무 하나, 작은 나무들, 선물 상자
+  xmasTree(TOY.x, TOY.z, 2.6);
+  [[-6, -3, 1.2], [5, -5, 1], [6, 4, 1.3], [-4, 6, .9]].forEach(function(t){ xmasTree(TOY.x + t[0], TOY.z + t[1], t[2]); });
+  [[2.6, 2.2, 1.1, RED, GOLD], [-2.8, 1.6, .85, GREEN, WHITE], [.6, 3.4, .7, GOLD, RED]].forEach(function(t){ gift(TOY.x + t[0], t[2] / 2, TOY.z + t[1], t[2], t[3], t[4]); });
+  // 기차 (앞쪽이 +z)
+  toyCars = []; toySmoke = [];
+  function car(){
+    var g = new THREE.Group(); g.userData.keep = true; world.add(g); toyCars.push(g);
+    [-.72, .72].forEach(function(x){ [-.75, .75].forEach(function(z){
+      cyl(.34, .34, .18, BLACK, x, .55, z, g).rotation.z = PI / 2; cyl(.12, .12, .22, GOLD, x, .55, z, g).rotation.z = PI / 2;
+    }); });
+    bx(1.6, .25, 2.4, BLACK, 0, .75, 0, g);
+    bx(.15, .12, .7, BLACK, 0, .75, -1.4, g);   // 연결 고리
+    return g;
+  }
+  var loco = car();
+  cyl(.62, .62, 1.6, RED, 0, 1.5, .35, loco).rotation.x = PI / 2;   // 보일러
+  [-.1, .75].forEach(function(z){ put(new THREE.TorusGeometry(.63, .07, 6, 18), cm(GOLD), 0, 1.5, z, loco); });
+  sph(.2, 0xfff0b0, 0, 1.5, 1.2, loco, true);
+  cyl(.3, .18, .7, BLACK, 0, 2.35, .75, loco); cyl(.34, .34, .1, GOLD, 0, 2.72, .75, loco);   // 굴뚝
+  bx(1.55, 1.4, 1.0, GREEN, 0, 1.55, -.7, loco); bx(1.8, .18, 1.3, RED, 0, 2.34, -.7, loco); bx(1.6, .12, 1.05, WHITE, 0, 2.48, -.7, loco);   // 운전실 + 눈 덮인 지붕
+  [-.79, .79].forEach(function(x){ bx(.03, .55, .55, 0xfff0b0, x, 1.8, -.7, loco); });
+  var cow = cone(.8, .6, GOLD, 0, .6, 1.45, loco); cow.rotation.x = PI / 2; cow.scale.z = .6;
+  put(new THREE.TorusGeometry(.32, .1, 8, 14), cm(GREEN), 0, 1.5, 1.18, loco);   // 앞 리스
+  var smoke = new THREE.Group(); smoke.position.set(0, 2.8, .75); loco.add(smoke);
+  for (i = 0; i < 5; i++) toySmoke.push(sph(.28, WHITE, 0, 0, 0, smoke, true));
+  function wagon(color){   // 짐칸
+    var g = car();
+    bx(1.6, .12, 2.2, color, 0, .93, 0, g);
+    [-.78, .78].forEach(function(x){ bx(.12, .55, 2.2, color, x, 1.25, 0, g); bx(.16, .08, 2.24, GOLD, x, 1.55, 0, g); });
+    [-1.06, 1.06].forEach(function(z){ bx(1.6, .55, .12, color, 0, 1.25, z, g); });
+    return g;
+  }
+  var g1 = wagon(GREEN);   // 선물 칸
+  gift(-.2, 1.45, .5, .9, RED, GOLD, g1); gift(.3, 1.35, -.45, .7, 0x3a6fd8, WHITE, g1); gift(-.3, 1.25, -.6, .5, GOLD, RED, g1);
+  var g2 = wagon(RED);     // 나무 칸
+  xmasTree(0, 0, .85, g2); g2.children.slice(-5).forEach(function(o){ o.position.y += .95; });
+  var g3 = wagon(GREEN);   // 눈사람 칸
+  sph(.55, WHITE, 0, 1.45, 0, g3); sph(.38, WHITE, 0, 2.2, 0, g3); cyl(.28, .28, .4, BLACK, 0, 2.72, 0, g3); cyl(.42, .42, .07, BLACK, 0, 2.52, 0, g3);
+  put(new THREE.TorusGeometry(.3, .09, 6, 16), cm(RED), 0, 1.9, 0, g3).rotation.x = PI / 2;
+  [-.13, .13].forEach(function(x){ sph(.05, BLACK, x, 2.3, .35, g3); });
+  cone(.07, .3, 0xf28c28, 0, 2.18, .47, g3).rotation.x = PI / 2;
+  var g4 = wagon(RED);     // 사탕 칸
+  cane(-.4, .95, .5, 1, g4); cane(.2, .95, 0, 1.15, g4); cane(-.3, .95, -.55, .9, g4);
+  [[.4, .6], [.35, -.6], [-.45, 0]].forEach(function(q, k){ sph(.22, k % 2 ? GREEN : WHITE, q[0], 1.2, q[1], g4); });
+  toyCars.forEach(mergeKids);
+  toyStep();
 }
-function ktxStep(){   // 시계 기준이라 누구 화면에서나 거의 같은 자리를 달려요
-  if (!ktxCars.length || !ktxCars[0].parent) return;
-  var turn = Math.PI * 2 * KTX.r, head = (Date.now() / 1000 * KTX.speed % turn) / KTX.r;
-  ktxCars.forEach(function(g, i){
-    var a = head - i * (KTX.len + KTX.gap) / KTX.r;
-    g.position.set(KTX.x + Math.sin(a) * KTX.r, 0, KTX.z + Math.cos(a) * KTX.r); g.rotation.y = a + Math.PI / 2;
+function toyStep(){   // 시계 기준이라 누구 화면에서나 거의 같은 자리를 달려요
+  if (!toyCars.length || !toyCars[0].parent) return;
+  var t = Date.now() / 1000, head = (t * TOY.speed % (Math.PI * 2 * TOY.r)) / TOY.r;
+  toyCars.forEach(function(g, i){
+    var a = head - i * TOY.gap / TOY.r;
+    g.position.set(TOY.x + Math.sin(a) * TOY.r, 0, TOY.z + Math.cos(a) * TOY.r); g.rotation.y = a + Math.PI / 2;
   });
+  toySmoke.forEach(function(m, i){ var u = (t * .7 + i / toySmoke.length) % 1; m.position.set(0, u * 1.8, -u * 1.4); m.scale.setScalar((.4 + u) * (1 - u * u * u)); });
 }
 
 // ---------- 1. 로비 ----------
@@ -1596,7 +1643,7 @@ function buildPlaza(leafM){
   buildCircleFloor();
   buildBooklet();
   buildPath();
-  buildKtx();
+  buildToyTrain();
   buildSantaFly();
   for (var i = 0; i < 30; i++){ var a = i / 30 * Math.PI * 2 + .15; lamp(Math.cos(a) * 75, Math.sin(a) * 75); }
 }
@@ -4995,7 +5042,7 @@ function loop(){
   sg.attributes.position.needsUpdate = true; snow.position.set(tx,0,tz);
   if (treeMixer && curId === TREE_ROOM) treeMixer.update(dt);
   bookStep(dt);
-  ktxStep();
+  toyStep();
   if (boothRun) boothRender(); else { renderer.render(scene, camera); bookOverlayRender(); }
   requestAnimationFrame(loop);
 }

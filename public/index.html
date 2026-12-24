@@ -606,7 +606,7 @@ function start(art) {
     if (step === 0) { const p = mugPic(); $('body').innerHTML = `<div class="row">${MUGS.map((m, i) => `<button class="pick" ${press('mug', i, my.mug)}><img src="${p[i]}" alt="">${m.name}</button>`).join('')}</div><div class="row sws">${COLORS.map((k, i) => `<button class="sw" ${press('color', i, my.color)} aria-label="${k[0]} 컵" style="background:${k[1]}"></button>`).join('')}</div><div class="row">${PATTERNS.map((k, i) => `<button class="pick pt" ${press('pattern', i, my.pattern)}><i style="background-image:url(${pattern(k[1], c[1], c[2]).toDataURL('image/jpeg', .85)})"></i>${k[0]}</button>`).join('')}</div>${next('이 컵으로 할래요')}`; size(); }
     if (step === 1) $('body').innerHTML = `<div class="row">${FLAVORS.map((k, i) => `<button class="pick" ${press('flavor', i, my.flavor)} style="padding:8px 0"><i style="display:block;width:26px;height:26px;border-radius:50%;margin:0 auto 5px;background:${k.powder}"></i>${k.name}</button>`).join('')}</div><button id="hold" class="hold main">꾹 눌러 우유 붓기</button><div style="height:10px"></div>${next('다 부었어요', my.fill < .6)}`;
     if (step === 2) $('body').innerHTML = `<div class="bar" role="progressbar" aria-label="섞인 정도" aria-valuemin="0" aria-valuemax="100"><i id="mixBar"></i></div><button id="hold" class="hold">꾹 눌러 자동으로 젓기</button><div style="height:10px"></div>${next('토핑 올리러 가기', my.mix < 1)}`;
-    if (step === 3) $('body').innerHTML = `<div id="tops" role="group" aria-label="토핑. 고른 토핑을 한 번 더 누르면 아무 데나 떨어져요">${TOPS.map((k, i) => `<button class="pick" ${press('top', i, my.top)}><img src="${topPic[k.id]}" alt="">${k.name}</button>`).join('')}<button id="undo">하나 빼기</button></div><div class="row" id="kinds" role="group" aria-label="진저브레드 종류">${GINGER.names.map((t, i) => `<button class="pick" ${press('ginger', i, my.ginger)}><img src="${gingerPic[i]}" alt="">${t}</button>`).join('')}</div>${next('들고 가기')}`;
+    if (step === 3) $('body').innerHTML = `<div id="tops" role="group" aria-label="토핑. 고른 토핑을 한 번 더 누르면 아무 데나 떨어져요">${TOPS.map((k, i) => `<button class="pick" ${press('top', i, my.top)}><img src="${topPic[k.id]}" alt="">${k.name}</button>`).join('')}<button id="undo">하나 빼기</button></div><div class="row" id="kinds" role="group" aria-label="진저브레드 종류">${GINGER.names.map((t, i) => `<button class="pick" ${press('ginger', i, my.ginger)}><img src="${gingerPic[i]}" alt="">${t}</button>`).join('')}</div>${next('완성')}`;
     if (step === 4) $('body').innerHTML = `<label for="nm">코코아 이름</label><input id="nm" maxlength="16" autocomplete="off" placeholder="${suggest()}">${next('카드 만들기')}`;
     if (step === 4) { $('nm').value = my.name; $('nm').oninput = e => { my.name = e.target.value; }; $('nm').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) makeCard(); }; }
     kinds(); redoCount(); hint(); size();
@@ -1098,7 +1098,7 @@ function start() {
     if (screen === 'intro') { say('커피머신을 눌러 시작해요'); P.innerHTML = '<div class="row"><button id="open" class="main" style="min-height:60px;font-size:21px">시작하기</button></div>'; }
     if (screen === 'menu') { say('만들 커피를 골라요'); P.innerHTML = `<div class="row seg"><button data-ice="0" aria-pressed="${!wantIce}">따뜻하게</button><button data-ice="1" class="ice" aria-pressed="${wantIce}">아이스</button></div><div class="grid">${MENU.map((m, i) => `<button data-menu="${i}" ${wantIce && !m.ice ? 'disabled' : ''}><img src="${pics[i + (wantIce && m.ice ? 'i' : 'h')]}" alt="">${m.name}</button>`).join('')}</div>`; }
     if (screen === 'play') { say(S.say); const z = S.zone, c = (z[0] + z[1]) / 2, h = (z[1] - z[0]) * .21; P.innerHTML = `${chips()}<div id="gauge"><i id="fill" style="transform:scaleX(${S.d.kind === 'keep' ? S.prog / KEEP : S.v})" ${S.d.kind === 'swing' ? 'hidden' : ''}></i><i id="zone" style="left:${z[0] * 100}%;width:${(z[1] - z[0]) * 100}%"></i><i id="core" style="left:${(c - h) * 100}%;width:${h * 200}%"></i><i id="mark" style="transform:translateX(${S.v * 100}%)"></i></div><button id="go" class="main" ${S.done ? 'disabled' : ''}>${S.on ? S.d.btn2 : S.d.btn}</button>`; focus = !S.done; }
-    if (screen === 'result') { say(full(rec, ice) + ' 완성!'); const word = score >= 95 ? '완벽한 한 잔이에요!' : score >= 80 ? '맛있게 됐어요' : score >= 60 ? '나쁘지 않아요. 마실 만해요' : '음… 다시 한번 해볼까요?'; P.innerHTML = `<p class="score">${stars(score)}${score}점</p><p class="note">${word}<br><span>${ice ? rec.iceTip : rec.tip}</span></p>${chips()}<div class="row"><button id="quit">메뉴로</button><button id="take" class="main">들고 가기</button><button id="retry">다시 만들기</button></div>`; focus = 1; }
+    if (screen === 'result') { say(full(rec, ice) + ' 완성!'); const word = score >= 95 ? '완벽한 한 잔이에요!' : score >= 80 ? '맛있게 됐어요' : score >= 60 ? '나쁘지 않아요. 마실 만해요' : '음… 다시 한번 해볼까요?'; P.innerHTML = `<p class="score">${stars(score)}${score}점</p><p class="note">${word}<br><span>${ice ? rec.iceTip : rec.tip}</span></p>${chips()}<div class="row"><button id="quit">메뉴로</button><button id="take" class="main">완성</button><button id="retry">다시 만들기</button></div>`; focus = 1; }
   }
   const menu = () => { screen = 'menu'; view = 'intro'; S = null; after = null; if (cup) cup.to = SPOT.away; draw(); };
   $('panel').addEventListener('click', e => { if (e.target.closest('#take')) parent.postMessage({coffee: {menu: MENU.indexOf(rec), name: full(rec, ice), ice: ice, score: score}}, '*'); });
@@ -1114,9 +1114,7 @@ function start() {
   $('panel').addEventListener('contextmenu', e => e.preventDefault());
   const typing = e => (e.key === ' ' || e.key === 'Enter') && screen === 'play';
   addEventListener('keydown', e => { if (typing(e) && e.target.id !== 'mute') { e.preventDefault(); if (!e.repeat) press(); } }); addEventListener('keyup', e => { if (typing(e)) release(); }); addEventListener('blur', release);
-  const showMute = () => { $('mute').textContent = mute ? '소리 켜기' : '소리 끄기'; $('mute').setAttribute('aria-pressed', mute); };
-  try { mute = !!parent.dkMute; } catch (e) {} showMute();   // 코코아와 같은 소리 설정
-  $('mute').onclick = () => { mute = !mute; try { parent.dkMute = mute; } catch (e) {} showMute(); wake(); };
+  $('mute').onclick = () => { mute = !mute; $('mute').textContent = mute ? '소리 켜기' : '소리 끄기'; $('mute').setAttribute('aria-pressed', mute); wake(); };
   // 커피머신을 누르면 시작, 게임 중에는 화면 아무 데나 눌러도 버튼과 같음
   const ray = new THREE.Raycaster(), hitMachine = e => { ray.setFromCamera({x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2}, camera); const o = ray.ray.origin, d = ray.ray.direction, t = (.4 - o.z) / d.z, x = o.x + d.x * t, y = o.y + d.y * t; return Math.abs(x) < 2.1 && y > 0 && y < 4.5; };
   canvas.addEventListener('pointerdown', e => { wake(); if (screen === 'intro') { if (hitMachine(e)) menu(); } else if (screen === 'play') { canvas.setPointerCapture(e.pointerId); press(); } });
@@ -1192,7 +1190,6 @@ try { if (!window.THREE) throw new Error('three.js'); start(); } catch (e) { con
 <\/script>
 </body>
 </html>
-
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -1635,14 +1632,17 @@ function openMaker(srcId, title, prepare){
   var x = document.createElement('button'); x.type = 'button'; x.textContent = '닫기'; x.onclick = closeMaker;
   makerUI.appendChild(f); makerUI.appendChild(x); document.body.appendChild(makerUI);
 }
-function openCoffee(){ openMaker('coffeeSrc', '커피 만들기'); }
+function openCoffee(){ if (makerUI || !joined) return; openMaker('coffeeSrc', '커피 만들기'); shareMute(); }
 function openDrink(){   // 토핑을 다 올리면 바로 들고 가요
   if (makerUI || !joined) return;
   openMaker('cocoaSrc', '코코아 만들기', function(src){   // 완성한 컵을 읽어 오려고 3D 장면만 기억해 둬요
     return src.replace('three.min.js"><\/script>', 'three.min.js"><\/script><script>(function(){ var f = THREE.Object3D.prototype.updateMatrixWorld; THREE.Object3D.prototype.updateMatrixWorld = function(x){ if (this.isScene && this.background) window.cafeScene = this; return f.call(this, x); }; })();<\/script>');
   });
+  shareMute();
+}
+function shareMute(){   // 소리 끄기 설정은 코코아·커피가 함께 써요
   var frame = makerUI.querySelector('iframe');
-  frame.onload = function(){   // 소리 끄기 설정은 커피와 함께 써요
+  frame.onload = function(){
     var m = frame.contentDocument.getElementById('mute'); if (!m) return;
     if (soundMute) m.click();
     m.addEventListener('click', function(){ soundMute = m.getAttribute('aria-pressed') === 'true'; });

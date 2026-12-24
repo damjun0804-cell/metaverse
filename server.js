@@ -204,7 +204,11 @@ function cleanDrink(m, p) {
 const BOOTH = { x: 40, z: -35 }, BOOTH_MAX = 20;
 const BOOTH_REMOVER = "스비컴"; // 벽의 사진을 내릴 수 있는 닉네임
 let boothPhotos = []; // 최신 사진 경로가 앞
-const inBooth = (p) => Math.abs(p.x - BOOTH.x) < 4 && Math.abs(p.z - BOOTH.z) < 7;
+const BOOTH_ROT = Math.atan2(23, 40); // 화면의 BOOTH_ROT와 같아야 해요
+const inBooth = (p) => {
+  const c = Math.cos(BOOTH_ROT), s = Math.sin(BOOTH_ROT), dx = p.x - BOOTH.x, dz = p.z - BOOTH.z;
+  return Math.abs(dx * c - dz * s) < 4 && Math.abs(dx * s + dz * c) < 7;
+};
 async function loadBooth() {
   if (!db) return;
   try {

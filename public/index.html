@@ -843,7 +843,12 @@ scene.onBeforeRender = function(){   // 서 있으면 두 손에, 카페 의자�
   if (seat){
     if (g.parent !== scene){ scene.add(g); limbs.aL.rotation.z = limbs.aR.rotation.z = 0; }
     g.scale.setScalar(1);
-    g.position.set(seat.x + Math.sin(seat.th) * 1.05, 1.43, seat.z + Math.cos(seat.th) * 1.05); g.rotation.set(0, seat.th, 0);
+    var fwd = 1.05, top = 1.38, sn = Math.sin(seat.th), cs = Math.cos(seat.th);   // 자리마다 테이블 거리와 높이가 달라요
+    var sofaSeat = seat.out === 1.5, wallSeat = cs > .9 && seat.z > 14, barSeat = cs < -.9 && seat.z < -12;
+    if (sofaSeat){ fwd = 1.9; top = .87; }                 // 소파 앞 낮은 테이블
+    if (wallSeat){ fwd = 16.3 - seat.z; top = 1.52; }      // 입구 벽 1인석 선반
+    if (barSeat){ fwd = .85; top = 1.32; }                 // 카운터 앞 스툴
+    g.position.set(seat.x + sn * fwd, top, seat.z + cs * fwd); g.rotation.set(0, seat.th, 0);
   } else {
     if (g.parent !== rig) rig.add(g);
     g.scale.setScalar(1); g.position.set(0, .88, .64); g.rotation.set(0, -Math.PI / 2, 0);   // 손잡이는 앞쪽

@@ -256,7 +256,7 @@ class GameRoom extends Room {
       if (!p || (p.ready && !p.resync)) return;
       const first = !p.ready, re = !!p.resync; // re: 끊겼다가 돌아온 연결
       p.ready = true; p.resync = false;
-      const others = [...this.players.values()].filter((q) => q.ready && q.id !== p.id).map(pub);
+      const others = [...this.players.values()].filter((q) => q.ready && q.id !== p.id).map((q) => ({ ...pub(q), ghost: !!q.ghost }));
       client.send("init", { id: p.id, tok: p.tok, me: pub(p), re: re ? 1 : 0, room: this.roomName, players: others, booth: this.roomName === "plaza" ? boothPhotos : undefined, rank: this.roomName === "hill" ? this.top() : undefined, snow: this.roomName === "hill" ? this.allSnow(p) : undefined, chat: (chatCache[this.roomName] || []).filter((c) => Date.now() - c[2] < CHAT_SHOW_MS), now: Date.now() });
       if (first) this.broadcast("join", pub(p), { except: client }); // 재접속은 다른 사람에게 다시 알리지 않아요
       if (re && p.rolling) p.dirtyBall = true; // 굴리던 눈덩이 크기를 다시 보내요
@@ -289,6 +289,13 @@ class GameRoom extends Room {
       } catch (e) { console.error("로그인 확인 실패:", e.message || e); }
     });
 
+    // 자유시점 촬영 중인 사람은 다른 화면에서 숨겨요
+    this.onMessage("ghost", (client, m) => {
+      const p = this.players.get(client.sessionId);
+      if (!p || !p.ready || !!p.ghost === !!m) return;
+      p.ghost = !!m;
+      this.broadcast("ghost", { i: p.i, on: p.ghost }, { except: client });
+    });
     this.onMessage("move", (client, m) => {
       const p = this.players.get(client.sessionId);
       if (!p || !p.ready || !m) return;
@@ -419,7 +426,7 @@ class GameRoom extends Room {
       if (now < (this.boothUntil || 0)) { client.send("boothno", "촬영 중이에요. 잠시만 기다려 주세요"); return; }
       this.boothUntil = now + 18000;
       const ids = [p.i];
-      this.players.forEach((q) => { if (q !== p && q.ready && !q.hold && inBooth(q) && ids.length < BOOTH_MAX) ids.push(q.i); });
+      this.players.forEach((q) => { if (q !== p && q.ready && !q.hold && !q.ghost && inBooth(q) && ids.length < BOOTH_MAX) ids.push(q.i); });
       this.boothBy = { id: p.id, until: now + 240000 }; // 제목 입력 시간까지 넉넉히
       const color = m && /^#[0-9a-f]{6}$/i.test(String(m.color)) ? String(m.color) : "#3f4fa8";
       const floor = m && /^#[0-9a-f]{6}$/i.test(String(m.floor)) ? String(m.floor) : "#b3202a";   // 부스 바닥색

@@ -4459,7 +4459,7 @@ function refreshSnowCols(){
   snowCols = []; for (var id in snowmen){ var d = snowmen[id].d; snowCols.push({x: d.x, z: d.z, r: d.b[0] / 100}); }
 }
 function removeSnowObj(sm){
-  sm.g.children.filter(function(c){ return c.userData.isLabel; }).forEach(killSprite);
+  sm.g.children.forEach(function(c){ var t = c.userData.sign; if (t){ t.material.map.dispose(); t.material.dispose(); } });
   snowGroup.remove(sm.g);
 }
 function removeSnow(id){ var sm = snowmen[id]; if (!sm) return; removeSnowObj(sm); delete snowmen[id]; refreshSnowCols(); }
@@ -4483,10 +4483,7 @@ function upsertSnow(d){
     snowDeco(g, kk, r, ys);
   }
   if (d.n){
-    var lb = textSprite(['⛄ ' + d.n], 30, 'rgba(0,0,0,.55)'); lb.userData.isLabel = true; g.add(lb);
-    lb.material.depthTest = true; lb.material.depthWrite = false;   // 앞에 있는 것에 가려져요
-    var ls = Math.max(1, Math.min(6, r[0] / 2.5)); lb.scale.multiplyScalar(ls); lb.userData.h *= ls;   // 큰 눈덩이에는 글씨도 크게
-    g.userData.label = lb; g.userData.baseR = r[0]; lb.position.set(0, r[0], r[0] * 1.08);
+    snowSign(g, d.n, r[0]);
   }
   g.position.set(d.x, 0, d.z); g.rotation.y = d.a; g.userData.snowId = d.id; snowGroup.add(g);
   snowmen[d.id] = {d: d, g: g};
@@ -4502,21 +4499,45 @@ function stackTarget(){
   }
   return best;
 }
-// 눈사람 이름은 맨 아래 눈덩이의 카메라 쪽 겉면에 붙여요
-var lbDir = new THREE.Vector3();
-function placeSnowLabels(){
-  for (var id in snowmen){
-    var g = snowmen[id].g, lb = g.userData.label, R = g.userData.baseR; if (!lb) continue;
-    g.updateMatrixWorld(); g.worldToLocal(lbDir.copy(camera.position)); lbDir.y -= R;
-    var flat = Math.hypot(lbDir.x, lbDir.z) || .001; lbDir.y = Math.max(0, Math.min(lbDir.y, flat * .7));   // 너무 위로 올라가지 않게
-    lbDir.setLength(R * 1.08 + .05); lbDir.y = Math.max(lbDir.y + R, lb.userData.h / 2 + .05); lb.position.copy(lbDir);
-  }
+// 눈사람 이름 팻말: 발치에 세워요. 글씨는 앞면에만 있어서 뒤에서는 나무판만 보여요
+var signGeo = new THREE.PlaneGeometry(1, 1);
+function snowSign(g, name, R){
+  var cv = document.createElement('canvas'), cx = cv.getContext('2d'), font = '700 44px system-ui,sans-serif';
+  cx.font = font; cv.width = Math.min(512, Math.max(160, Math.ceil(cx.measureText(name).width) + 48)); cv.height = 88;
+  cx.font = font; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillStyle = '#3b2414'; cx.fillText(name, cv.width / 2, 46, cv.width - 32);
+  var s = Math.max(1, Math.min(6, R / 2.5)), h = .62, w = h * cv.width / cv.height, sign = new THREE.Group();
+  function box(c, sx, sy, sz, y, z){ var m = new THREE.Mesh(boxU, cm(c)); m.scale.set(sx, sy, sz); m.position.set(0, y, z); sign.add(m); }
+  box(0x6d4c41, .14, .8, .1, .4, -.06);          // 말뚝
+  box(0x8d5a2b, w + .16, h + .14, .08, .9, 0);   // 테두리
+  box(0xd7a86e, w, h, .1, .9, 0);                // 나무판
+  box(0xfafafa, w + .2, .09, .14, 1.31, 0);      // 위에 쌓인 눈
+  var txt = new THREE.Mesh(signGeo, new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false}));
+  txt.scale.set(w, h, 1); txt.position.set(0, .9, .056); sign.add(txt);
+  var top = Math.min(R, 1.36 * s);   // 팻말이 눈덩이에 파묻히지 않을 만큼 앞으로
+  sign.scale.setScalar(s); sign.position.z = Math.sqrt(Math.max(0, R * R - (R - top) * (R - top))) + .2 * s;
+  sign.userData.sign = txt; g.add(sign);
 }
-// 지금 내려놓으면 다른 눈사람과 겹치는지 (내 눈사람에 쌓는 경우는 그 눈사람이 넓어지는 만큼만 봐요)
+// 눈사람이 차지하는 자리: 맨 아래 눈덩이 + 그 앞의 팻말 (이름이 아직 없어도 팻말 자리를 비워 둬요)
+function snowSpace(x, z, a, R, name){
+  var s = Math.max(1, Math.min(6, R / 2.5)), top = Math.min(R, 1.36 * s), f = Math.sqrt(Math.max(0, R * R - (R - top) * (R - top))) + .2 * s;
+  var w = .62 * Math.min(512, Math.max(160, (name ? name.length : 5) * 44 + 48)) / 88 * s, out = [[x, z, R]];
+  [-w / 3, 0, w / 3].forEach(function(u){ out.push([x + u * Math.cos(a) + f * Math.sin(a), z - u * Math.sin(a) + f * Math.cos(a), w / 6 + .05]); });
+  return out;
+}
+// 지금 내려놓으면 다른 눈사람이나 팻말과 겹치는지
 function snowBlocked(){
-  var t = stackTarget(), R = myR, x = player.position.x + Math.sin(facing) * (myR + .8), z = player.position.z + Math.cos(facing) * (myR + .8);
-  if (t){ var base = t.b[0] / 100; if (myR <= base) return false; x = t.x; z = t.z; }
-  for (var id in snowmen){ var d = snowmen[id].d; if (t && d.id === t.id) continue; if (Math.hypot(x - d.x, z - d.z) < R + d.b[0] / 100 + .3) return true; }
+  var t = stackTarget(), mine;
+  if (t){   // 쌓기: 팻말이 새로 생기거나 바닥이 넓어질 때만 확인해요
+    var base = t.b[0] / 100; if (t.b.length > 1 && myR <= base) return false;
+    mine = snowSpace(t.x, t.z, t.a, Math.max(base, myR), t.n);
+  } else {   // 새 눈덩이: 캐릭터 앞에 놓이고 캐릭터 쪽을 바라봐요
+    mine = snowSpace(player.position.x + Math.sin(facing) * (myR + .8), player.position.z + Math.cos(facing) * (myR + .8), facing + Math.PI, myR);
+  }
+  for (var id in snowmen){
+    var d = snowmen[id].d; if (t && d.id === t.id) continue;
+    var other = snowSpace(d.x, d.z, d.a, d.b[0] / 100, d.n);
+    if (mine.some(function(p){ return other.some(function(q){ return Math.hypot(p[0] - q[0], p[1] - q[1]) < p[2] + q[2] + .1; }); })) return true;
+  }
   return false;
 }
 // 이름을 지을 수 있는(내 것, 눈덩이 2개 이상) 가장 가까운 눈사람
@@ -5179,7 +5200,7 @@ function resetRoomState(){
 }
 $('rollBtn').addEventListener('click', function(){
   if (!room || curId !== 'hill') return;
-  if (rolling){ if (snowBlocked()){ toast('⛄ 다른 눈사람과 겹쳐요! 조금 더 떨어진 곳에 내려놓아 주세요', 3000); return; } room.send('drop'); return; }   // 내려놓기: 서버가 그 자리에 놓거나 내 눈사람 위에 쌓아요 (끝나면 'roll' 메시지로 굴리기가 꺼져요)
+  if (rolling){ if (snowBlocked()){ toast('⛄ 다른 눈사람이나 팻말과 겹쳐요! 조금 더 떨어진 곳에 내려놓아 주세요', 3000); return; } room.send('drop'); return; }   // 내려놓기: 서버가 그 자리에 놓거나 내 눈사람 위에 쌓아요 (끝나면 'roll' 메시지로 굴리기가 꺼져요)
   rolling = true; room.send('roll', {on: true}); roomUI();
   toast('걸어 다니면 눈덩이가 점점 커져요! 내려놓기를 누르면 그 자리에 놓여요 ⛄', 4000);
 });
@@ -5444,7 +5465,7 @@ function loop(){
   if (treeMixer && curId === TREE_ROOM) treeMixer.update(dt);
   bookStep(dt);
   toyStep();
-  if (boothRun) boothRender(); else { placeSnowLabels(); renderer.render(scene, camera); bookOverlayRender(); }
+  if (boothRun) boothRender(); else { renderer.render(scene, camera); bookOverlayRender(); }
   if (freeShot){ freeShot = false; freeSave(canvas.toDataURL('image/png'), 'manyeon-' + Date.now() + '.png'); }
   requestAnimationFrame(loop);
 }

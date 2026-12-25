@@ -4483,7 +4483,10 @@ function upsertSnow(d){
     snowDeco(g, kk, r, ys);
   }
   if (d.n){
-    var lb = textSprite(['⛄ ' + d.n], 30, 'rgba(0,0,0,.55)'); lb.position.y = H + .6 + lb.userData.h / 2; lb.userData.isLabel = true; g.add(lb);
+    var lb = textSprite(['⛄ ' + d.n], 30, 'rgba(0,0,0,.55)'); lb.userData.isLabel = true; g.add(lb);
+    lb.material.depthTest = true; lb.material.depthWrite = false;   // 앞에 있는 것에 가려져요
+    var ls = Math.max(1, Math.min(6, r[0] / 2.5)); lb.scale.multiplyScalar(ls); lb.userData.h *= ls;   // 큰 눈덩이에는 글씨도 크게
+    g.userData.label = lb; g.userData.baseR = r[0]; lb.position.set(0, r[0], r[0] * 1.08);
   }
   g.position.set(d.x, 0, d.z); g.rotation.y = d.a; g.userData.snowId = d.id; snowGroup.add(g);
   snowmen[d.id] = {d: d, g: g};
@@ -4498,6 +4501,16 @@ function stackTarget(){
     if (dd < d.b[0] / 100 + R + 2 && dd < bd){ bd = dd; best = d; }
   }
   return best;
+}
+// 눈사람 이름은 맨 아래 눈덩이의 카메라 쪽 겉면에 붙여요
+var lbDir = new THREE.Vector3();
+function placeSnowLabels(){
+  for (var id in snowmen){
+    var g = snowmen[id].g, lb = g.userData.label, R = g.userData.baseR; if (!lb) continue;
+    g.updateMatrixWorld(); g.worldToLocal(lbDir.copy(camera.position)); lbDir.y -= R;
+    var flat = Math.hypot(lbDir.x, lbDir.z) || .001; lbDir.y = Math.max(0, Math.min(lbDir.y, flat * .7));   // 너무 위로 올라가지 않게
+    lbDir.setLength(R * 1.08 + .05); lbDir.y = Math.max(lbDir.y + R, lb.userData.h / 2 + .05); lb.position.copy(lbDir);
+  }
 }
 // 지금 내려놓으면 다른 눈사람과 겹치는지 (내 눈사람에 쌓는 경우는 그 눈사람이 넓어지는 만큼만 봐요)
 function snowBlocked(){
@@ -5431,7 +5444,7 @@ function loop(){
   if (treeMixer && curId === TREE_ROOM) treeMixer.update(dt);
   bookStep(dt);
   toyStep();
-  if (boothRun) boothRender(); else { renderer.render(scene, camera); bookOverlayRender(); }
+  if (boothRun) boothRender(); else { placeSnowLabels(); renderer.render(scene, camera); bookOverlayRender(); }
   if (freeShot){ freeShot = false; freeSave(canvas.toDataURL('image/png'), 'manyeon-' + Date.now() + '.png'); }
   requestAnimationFrame(loop);
 }

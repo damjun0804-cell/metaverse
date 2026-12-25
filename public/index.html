@@ -1432,7 +1432,7 @@ var canvas = $('c');
 var renderer = new THREE.WebGLRenderer({canvas:canvas, antialias:!touch});
 renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 2));
 var scene = new THREE.Scene();
-var camera = new THREE.PerspectiveCamera(60, 1, 0.1, 150);
+var camera = new THREE.PerspectiveCamera(60, 1, 0.3, 1000);   // 맵 끝까지 보이는 거리
 var hemi = new THREE.HemisphereLight(0xffffff, 0x8899bb, .9); scene.add(hemi);
 var sun = new THREE.DirectionalLight(0xffffff, .6); sun.position.set(10,20,8); scene.add(sun);
 var world = new THREE.Group(); scene.add(world);
@@ -1591,7 +1591,7 @@ function buildRoom(id){
   houseInfo = {}; houseGroups = []; houseG = null; houseM = null; houseLift = 0; houseExitPos = null;
   roomBounds = {c: 87};
   scene.background = new THREE.Color(th.sky);
-  scene.fog = (th.indoor && !th.fog) ? null : new THREE.Fog(th.sky, 35, 115);
+  scene.fog = th.fog ? new THREE.Fog(th.sky, 35, 115) : null;   // 바깥은 안개 없이 또렷하게 (fog:true인 방만 안개)
   hemi.color.setHex(th.hc || 0xffffff); hemi.groundColor.setHex(th.hg || 0x8899bb); hemi.intensity = th.light; sun.intensity = th.sun === undefined ? .6 : th.sun; sun.color.setHex(th.sunc || 0xffffff); sun.position.fromArray(th.sunp || [10, 20, 8]);   // 햇빛 세기는 방마다 (집 안은 약하게)
   snow.visible = !th.indoor;
   if (id === 'cafe') buildCafe();
@@ -4347,7 +4347,7 @@ function writePane(){
     var nb = h('div', 'comp');
     nb.appendChild(h('div', 'hint', '✉️ 편지는 \"만연 마을\" 가운데에 있는 우체부에게서만 쓸 수 있어요'));
     if (curId !== 'post'){
-      var gob = h('button', 'go2', '📮 만연 마을로 가기'); gob.addEventListener('click', function(){ closeModals(); enter('post'); });
+      var gob = h('button', 'go2', '📮 만연 마을로 가기'); gob.addEventListener('click', function(){ closeModals(); if (curId === 'secret') askExitQuiz(function(){ enter('post'); }); else enter('post'); });   // ???방에서는 문제를 맞혀야 나가요
       nb.appendChild(gob);
     } else nb.appendChild(h('div', 'hint', '우체부 가까이 가서 \"✉️ 편지 작성하기\"를 눌러 주세요'));
     body.appendChild(nb); return;
@@ -4630,6 +4630,7 @@ function interactSpec(){   // 가까이 가면 나타나는 버튼
   if (curId === 'plaza' && inBooth()) return {x: player.position.x, z: player.position.z, r: 1, label: '📸 다 같이 네컷 찍기', fn: openColorPicker};
   if (inHouse >= 0) return (houseExitPos && houseM && houseM.lv === 1) ? {x: houseExitPos.x, z: houseExitPos.z, r: 3.2, label: '🚪 밖으로 나가기', fn: leaveHouse} : null;
   if (curId === 'post' && mailGroup){ var hi = nearHouse(); if (hi >= 0){ var hd0 = houseDoor(hi); return {x: hd0.x, z: hd0.z, r: HOUSE_NEAR_R, label: '🏠 ' + houseName(hi) + ' 들어가기', fn: function(){ enterHouse(hi); }}; } }
+  if (curId === 'secret') return {x: 0, z: 7.6, r: 2.6, label: '🚪 탈출 시도', fn: function(){ askExitQuiz(function(){ enter('plaza'); }); }};   // ???방 출입문: 맞히면 트리 광장으로
   if (curId === 'plaza'){   // 가장 가까운 책자의 버튼
     var near = null, best = 3.5;
     fanHits.forEach(function(o){ var d = Math.hypot(player.position.x - o.userData.at.x, player.position.z - o.userData.at.z); if (d < best){ best = d; near = o; } });
@@ -5215,7 +5216,7 @@ canvas.addEventListener('pointerup', function(e){
 buildRoom('plaza');
 
 // ---- 메인 루프 ----
-var qLevel = 0, fpsAcc = 0, fpsN = 0, cullD2 = 1444;
+var qLevel = 0, fpsAcc = 0, fpsN = 0, cullD2 = 1e9;
 function applyQuality(l){   // 화면이 버벅이면 화질을 한 단계씩 낮춰요 (1: 해상도↓ 2: 눈 절반 3: 눈 끄기)
   qLevel = l;
   var pr = Math.min(devicePixelRatio, touch ? 1.5 : 2);
@@ -5223,7 +5224,7 @@ function applyQuality(l){   // 화면이 버벅이면 화질을 한 단계씩 �
   if (l >= 2) pr = 1;
   renderer.setPixelRatio(pr); resize();
   sg.setDrawRange(0, l >= 3 ? 0 : (l >= 2 ? Math.floor(N / 2) : N));
-  cullD2 = l >= 3 ? 484 : (l >= 2 ? 900 : 1444);
+  cullD2 = l >= 3 ? 900 : (l >= 2 ? 2500 : 1e9);   // 버벅일 때만 먼 캐릭터를 숨겨요
 }
 var clock = new THREE.Clock(), facing = 0, walk = 0, SPEED = 6, sendT = 0, lastSent = '';
 player.position.set(SPAWN.x, 0, SPAWN.z); facing = player.rotation.y = Math.PI;   // 이름 짓는 첫 화면도 스폰 장소에서 트리를 보고 서요
@@ -5266,8 +5267,8 @@ function freeView(){   // 자유시점에서는 안개를 걷고 아주 먼 곳�
     if (f.baseNear === undefined){ f.baseNear = f.near; f.baseFar = f.far; }
     f.near = freeOn ? 1e5 : f.baseNear; f.far = freeOn ? 2e5 : f.baseFar;
   }
-  var far = freeOn ? 1000 : 150;
-  if (camera.far !== far){ camera.far = far; camera.near = freeOn ? .3 : .1; camera.updateProjectionMatrix(); }
+  var far = 1000;
+  if (camera.far !== far){ camera.far = far; camera.near = .3; camera.updateProjectionMatrix(); }
 }
 function freeSave(url, name){ var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
 function freeRecord(btn){   // 화면(3D)만 녹화해요. 버튼 글자는 영상에 안 들어가요

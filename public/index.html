@@ -1589,7 +1589,7 @@ function buildRoom(id){
   giant = null; papers = []; giftCols = []; rectCols = []; chairs = []; chairGroup = null; mailGroup = null; bagGroup = null; bagFig = null; jailAnim = null;
   bobY = 0;
   houseInfo = {}; houseGroups = []; houseG = null; houseM = null; houseLift = 0; houseExitPos = null;
-  roomBounds = {c: 87};
+  roomBounds = {c: id === 'hill' ? 150 : 87};   // 눈사람 마을은 넓이를 약 3배로
   scene.background = new THREE.Color(th.sky);
   scene.fog = th.fog ? new THREE.Fog(th.sky, 35, 115) : null;   // 바깥은 안개 없이 또렷하게 (fog:true인 방만 안개)
   hemi.color.setHex(th.hc || 0xffffff); hemi.groundColor.setHex(th.hg || 0x8899bb); hemi.intensity = th.light; sun.intensity = th.sun === undefined ? .6 : th.sun; sun.color.setHex(th.sunc || 0xffffff); sun.position.fromArray(th.sunp || [10, 20, 8]);   // 햇빛 세기는 방마다 (집 안은 약하게)
@@ -1598,7 +1598,7 @@ function buildRoom(id){
   else if (id === 'secret') buildSecret();
   else if (id.indexOf('house') === 0) buildHouse(inHouse);
   else {
-    var ground = put(new THREE.CircleGeometry(96, 96), cm(th.ground), 0, 0, 0); ground.rotation.x = -Math.PI / 2;
+    var ground = put(new THREE.CircleGeometry(id === 'hill' ? 166 : 96, 96), cm(th.ground), 0, 0, 0); ground.rotation.x = -Math.PI / 2;
     var leafM = mat(th.leaf);
     if (id === 'post') buildPost(leafM); else if (id !== 'hill') buildPlaza(leafM);   // hill은 하얀 땅만 있어서 따로 만들 게 없어요
   }
@@ -4499,6 +4499,13 @@ function stackTarget(){
   }
   return best;
 }
+// 지금 내려놓으면 다른 눈사람과 겹치는지 (내 눈사람에 쌓는 경우는 그 눈사람이 넓어지는 만큼만 봐요)
+function snowBlocked(){
+  var t = stackTarget(), R = myR, x = player.position.x + Math.sin(facing) * (myR + .8), z = player.position.z + Math.cos(facing) * (myR + .8);
+  if (t){ var base = t.b[0] / 100; if (myR <= base) return false; x = t.x; z = t.z; }
+  for (var id in snowmen){ var d = snowmen[id].d; if (t && d.id === t.id) continue; if (Math.hypot(x - d.x, z - d.z) < R + d.b[0] / 100 + .3) return true; }
+  return false;
+}
 // 이름을 지을 수 있는(내 것, 눈덩이 2개 이상) 가장 가까운 눈사람
 function nameCandidate(){
   var best = null, bd = 1e9;
@@ -4592,10 +4599,6 @@ function collide(pos){
   giftCols.forEach(function(gc){
     var gx = pos.x - gc.x, gz = pos.z - gc.z, gd = Math.hypot(gx, gz);
     if (gd < gc.r){ var gk = gc.r / (gd || 1); pos.x = gc.x + gx * gk; pos.z = gc.z + gz * gk; }
-  });
-  snowCols.forEach(function(sc){
-    var sx = pos.x - sc.x, sz = pos.z - sc.z, sd = Math.hypot(sx, sz), sr = sc.r + .4;
-    if (sd < sr){ var sk = sr / (sd || 1); if (sd < .001){ pos.x = sc.x + sr; } else { pos.x = sc.x + sx * sk; pos.z = sc.z + sz * sk; } }
   });
   rectCols.forEach(function(rc){
     var m = rc.m === undefined ? .45 : rc.m;
@@ -5163,7 +5166,7 @@ function resetRoomState(){
 }
 $('rollBtn').addEventListener('click', function(){
   if (!room || curId !== 'hill') return;
-  if (rolling){ room.send('drop'); return; }   // 내려놓기: 서버가 그 자리에 놓거나 내 눈사람 위에 쌓아요 (끝나면 'roll' 메시지로 굴리기가 꺼져요)
+  if (rolling){ if (snowBlocked()){ toast('⛄ 다른 눈사람과 겹쳐요! 조금 더 떨어진 곳에 내려놓아 주세요', 3000); return; } room.send('drop'); return; }   // 내려놓기: 서버가 그 자리에 놓거나 내 눈사람 위에 쌓아요 (끝나면 'roll' 메시지로 굴리기가 꺼져요)
   rolling = true; room.send('roll', {on: true}); roomUI();
   toast('걸어 다니면 눈덩이가 점점 커져요! 내려놓기를 누르면 그 자리에 놓여요 ⛄', 4000);
 });

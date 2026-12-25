@@ -3,6 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 카카오톡 미리보기 -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Manyeon Metaverse Party">
+<meta property="og:description" content="만연 멤버들이 꾸민 섬으로 놀러오세요">
+<meta property="og:image" content="https://raw.githubusercontent.com/damjun0804-cell/metaverse/main/public/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <link rel="icon" href="data:,">
 <title>만연트리</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Brush+Script&display=swap">
@@ -30,6 +37,17 @@ button.pill{cursor:pointer;font:inherit;font-size:13px}
 #chatbar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:var(--panel);display:none;gap:8px}
 #chatbar input{flex:1;font-size:16px;padding:10px;border-radius:10px;border:1px solid rgba(128,128,128,.4);background:transparent;color:var(--fg)}
 #chatbar button{font-size:15px;padding:10px 16px;border:0;border-radius:10px;background:var(--accent);color:#fff}
+/* PC(마우스)에서만 채팅창을 크게. 모바일은 위 설정 그대로 */
+@media (hover:hover) and (pointer:fine){
+  #log{width:min(460px,40vw);gap:6px}
+  #log div{font-size:17px;padding:7px 14px;border-radius:12px}
+  #log .sys{font-size:15px}
+  #chatHist{width:min(720px,94vw);max-height:55vh;bottom:calc(86px + env(safe-area-inset-bottom,0px));font-size:17px;padding:14px 18px}
+  #chatbar{padding:14px max(12px,calc(50% - 360px)) calc(14px + env(safe-area-inset-bottom,0px))}
+  #chatbar input{font-size:19px;padding:14px}
+  #chatbar button{font-size:18px;padding:14px 24px}
+  body:has(#chatbar[style*='flex']) #log{visibility:hidden}   /* 채팅창을 연 동안은 겹치는 말풍선을 숨겨요 */
+}
 #joy{position:fixed;left:calc(24px + env(safe-area-inset-left,0px));bottom:calc(32px + env(safe-area-inset-bottom,0px));width:130px;height:130px;border-radius:50%;background:var(--joy);border:3px solid rgba(24,58,112,.8);box-shadow:0 0 0 2px rgba(255,255,255,.85),0 3px 10px rgba(0,0,0,.25);touch-action:none;display:none}
 #knob{position:absolute;left:32px;top:32px;width:60px;height:60px;border-radius:50%;background:var(--knob);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 @media (pointer:coarse){#joy{display:block}}

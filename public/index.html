@@ -1589,7 +1589,7 @@ function buildRoom(id){
   giant = null; papers = []; giftCols = []; rectCols = []; chairs = []; chairGroup = null; mailGroup = null; bagGroup = null; bagFig = null; jailAnim = null;
   bobY = 0;
   houseInfo = {}; houseGroups = []; houseG = null; houseM = null; houseLift = 0; houseExitPos = null;
-  roomBounds = {c: id === 'hill' ? 150 : 87};   // 눈사람 마을은 넓이를 약 3배로
+  roomBounds = {c: id === 'hill' ? 474 : 87};   // 눈사람 마을은 넓이를 10배로 (반지름 150 → 474)
   scene.background = new THREE.Color(th.sky);
   scene.fog = th.fog ? new THREE.Fog(th.sky, 35, 115) : null;   // 바깥은 안개 없이 또렷하게 (fog:true인 방만 안개)
   hemi.color.setHex(th.hc || 0xffffff); hemi.groundColor.setHex(th.hg || 0x8899bb); hemi.intensity = th.light; sun.intensity = th.sun === undefined ? .6 : th.sun; sun.color.setHex(th.sunc || 0xffffff); sun.position.fromArray(th.sunp || [10, 20, 8]);   // 햇빛 세기는 방마다 (집 안은 약하게)
@@ -1598,7 +1598,7 @@ function buildRoom(id){
   else if (id === 'secret') buildSecret();
   else if (id.indexOf('house') === 0) buildHouse(inHouse);
   else {
-    var ground = put(new THREE.CircleGeometry(id === 'hill' ? 166 : 96, 96), cm(th.ground), 0, 0, 0); ground.rotation.x = -Math.PI / 2;
+    var ground = put(new THREE.CircleGeometry(id === 'hill' ? 490 : 96, 96), cm(th.ground), 0, 0, 0); ground.rotation.x = -Math.PI / 2;
     var leafM = mat(th.leaf);
     if (id === 'post') buildPost(leafM); else if (id !== 'hill') buildPlaza(leafM);   // hill은 하얀 땅만 있어서 따로 만들 게 없어요
   }

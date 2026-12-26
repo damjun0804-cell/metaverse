@@ -3389,10 +3389,10 @@ var snow = new THREE.Points(sg, new THREE.PointsMaterial({color:0xffffff,size:.1
 
 // ---- 입력 ----
 var keys = {};
-// 점프/달리기는 '스비컴 #9524' 계정만 쓸 수 있어요 (닉네임 + 계정 ID 앞 4자리)
+// 점프/달리기는 닉네임이 '스비컴'이면 쓸 수 있어요
 var canMove = false, runOn = false, jy = 0, jv = 0, jumpBtn = null, runBtn = null;
 function setMover(){
-  canMove = !!uid && uid.slice(0, 4) === '9524' && myName === '스비컴';
+  canMove = myName === '스비컴';
   if (!canMove){ runOn = false; }
   if (canMove && touch && !jumpBtn){
     jumpBtn = h('button', 'pill', '⤴ 점프'); runBtn = h('button', 'pill', '🏃 달리기');
@@ -3628,7 +3628,7 @@ function bindRoom(r){
   r.onMessage('init', function(d){
     if (room !== r) return;
     if (curId === 'plaza'){ boothList = d.booth || []; drawBoothWall(); }
-    myName = d.me.n; look = cleanLook(d.me.l); saveLook(); applyLook(player, look);
+    myName = d.me.n; look = cleanLook(d.me.l); saveLook(); applyLook(player, look); setMover();
     setLabel(player, myName);
     if (!d.re) cloud().then(function(){ setMover(); startPoll(); return sb.auth.getSession(); }).then(function(res){   // 재접속이면 로그인·편지 다시 불러오지 않아요 (서버가 내 정보를 기억해요)
       var ss = res && res.data && res.data.session;

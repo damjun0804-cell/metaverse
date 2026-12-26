@@ -526,7 +526,7 @@ function start() {
         (d.hands ? `<div class="row hand" style="margin-top:10px"><button id="h0" class="main" ${S.over ? 'disabled' : ''}>왼쪽</button><button id="h1" class="main" ${S.over ? 'disabled' : ''}>오른쪽</button></div>` : d.btn ? `<button id="go" class="main big" style="margin-top:10px" ${S.over ? 'disabled' : ''}>${S.on || S.over && d.btn2 ? d.btn2 : d.btn}</button>` : ''); gaugeAt(); focus = !S.over;
     }
     if (screen === 'result') { const s = Math.round(marks.reduce((a, b) => a + b, 0) / marks.length), top = s > best[L.key]; if (top) { best[L.key] = s; try { localStorage.setItem('cake-' + L.key, s); } catch (e) {} } say(rec.name + ' 완성!'); const names = {}; seq.forEach((q, i) => { (names[q.d.name] = names[q.d.name] || []).push(marks[i]); });
-      P.innerHTML = `<p class="score">${stars(s)}${s}점</p><p class="note">${s >= 95 ? '밭에서 접시까지 완벽해요!' : s >= 85 ? '가게에 내놔도 되겠어요.' : s >= 70 ? '맛있게 만들었어요.' : s >= 50 ? '모양은 달라도 맛은 좋아요.' : '다음엔 더 잘될 거예요.'}${top ? ' 새 최고 기록!' : ''}<br><span>${rec.tip}</span></p><ul id="list">${Object.entries(names).map(([k, v]) => { const a = v.reduce((x, y) => x + y, 0) / v.length; return `<li class="${grade(a)}">${k} ${Math.round(a)}</li>`; }).join('')}</ul><div class="row"><button id="home">난이도 고르기</button><button id="retry">같은 케이크</button><button id="again" class="main">다른 케이크</button></div>`; focus = 1; }
+      P.innerHTML = `<p class="score">${stars(s)}${s}점</p><p class="note">${s >= 95 ? '밭에서 접시까지 완벽해요!' : s >= 85 ? '가게에 내놔도 되겠어요.' : s >= 70 ? '맛있게 만들었어요.' : s >= 50 ? '모양은 달라도 맛은 좋아요.' : '다음엔 더 잘될 거예요.'}${top ? ' 새 최고 기록!' : ''}<br><span>${rec.tip}</span></p><ul id="list">${Object.entries(names).map(([k, v]) => { const a = v.reduce((x, y) => x + y, 0) / v.length; return `<li class="${grade(a)}">${k} ${Math.round(a)}</li>`; }).join('')}</ul><div class="row"><button id="home">난이도 고르기</button><button id="retry">같은 케이크</button><button id="again" class="main">다른 케이크</button></div>` + (canTake() ? '<button id="take" class="main big" style="margin-top:10px">🍰 케이크 가져가기</button>' : ''); focus = 1; }
     size(); if (focus && matchMedia('(pointer:fine)').matches) { const b = P.querySelector('.main:not([disabled])'); if (b) b.focus({preventScroll: true}); }
   }
   function gaugeAt() { const m = $('mark'), f = $('fill'); if (m) m.style.transform = `translateX(${clamp(S.v, 0, 1) * 100}%)`; if (f) f.style.transform = `scaleX(${S.d.gauge ? clamp(S.v, 0, 1) : clamp(1 - S.time / S.lim, 0, 1)})`; const c = $('cnt'); if (c && S.d.count) { const t = S.d.count(); if (c.textContent !== t) c.textContent = t; } }
@@ -548,13 +548,50 @@ function start() {
   const paperB = new Batch(sheet(1, 1, (u, v) => [(u - .5) * .1, (v - .5) * .15, 0]), 90, new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.DoubleSide}), false); scene.add(paperB.mesh); let papers = [];
   function party() { const c = ['#d8343f', '#eeb63c', '#3c8f4e', '#7cc4ff', '#ffffff'].map(L3); papers = Array.from({length: 90}, (_, i) => ({x: HX + rand(-2.6, 2.6), y: rand(4.2, 7.5), z: DZ + rand(-1.5, 2.4), s: 1, c: c[i % 5], v: rand(.8, 1.7), p: rand(0, 6), rx: 0, ry: 0})); paperB.fill(papers); }
 
+  /* ---------- 게임으로 가져가기: 접시에 담은 조각을 색·무늬별로 묶어 넘겨요 ---------- */
+  const canTake = () => { try { return window.parent !== window && !!window.parent.takeCake; } catch (e) { return false; } };
+  function takeParts() {
+    plate.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(plate.matrixWorld).invert(), tris = [], v = new THREE.Vector3(), nm = new THREE.Matrix3(), col = new THREE.Color();
+    plate.traverseVisible(o => {
+      if (!o.isMesh || o.material.transparent && o.material.opacity < .9) return;
+      const g = o.geometry, m = o.material, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, C = m.vertexColors ? g.attributes.color : null, ix = g.index;
+      const M = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(M);
+      const map = !C && m.map ? m.map : null, total = ix ? ix.count : P.count, end = Math.min(total, g.drawRange.start + g.drawRange.count);
+      for (let i = g.drawRange.start; i + 2 < end; i += 3) {
+        const t = {pos: [], nor: [], uv: [], side: m.side, map, rgb: [0, 0, 0]};
+        for (let k = 0; k < 3; k++) {
+          const j = ix ? ix.getX(i + k) : i + k;
+          v.fromBufferAttribute(P, j).applyMatrix4(M); t.pos.push(v.x, v.y, v.z);
+          v.fromBufferAttribute(N, j).applyMatrix3(nm).normalize(); t.nor.push(v.x, v.y, v.z);
+          t.uv.push(map && U ? U.getX(j) : 0, map && U ? U.getY(j) : 0);
+          t.rgb[0] += (C ? C.getX(j) : 1) / 3; t.rgb[1] += (C ? C.getY(j) : 1) / 3; t.rgb[2] += (C ? C.getZ(j) : 1) / 3;
+        }
+        col.setRGB(t.rgb[0] * m.color.r, t.rgb[1] * m.color.g, t.rgb[2] * m.color.b).convertLinearToSRGB(); t.rgb = [col.r, col.g, col.b];
+        tris.push(t);
+      }
+    });
+    let parts, step = 16;                        // 묶음이 너무 많으면 비슷한 색끼리 더 크게 묶어요 (서버는 80개까지)
+    do {
+      parts = new Map();
+      for (const t of tris) {
+        const c = t.rgb.map(x => Math.min(255, Math.round(x * 255 / step) * step)), hex = c[0] * 65536 + c[1] * 256 + c[2], key = hex + '|' + t.side + '|' + (t.map ? t.map.uuid : '');
+        let p = parts.get(key);
+        if (!p) parts.set(key, p = {pos: [], nor: [], uv: [], color: hex, side: t.side, map: null, image: t.map ? t.map.image : null, repeat: t.map ? [t.map.repeat.x, t.map.repeat.y] : null});
+        p.pos.push(...t.pos); p.nor.push(...t.nor); p.uv.push(...t.uv);
+      }
+      step *= 1.5;
+    } while (parts.size > 70);
+    return [...parts.values()];
+  }
+
   /* ---------- 입력 ---------- */
   const live = () => screen === 'play' && S && !S.over, touch = () => { if (S && !S.touched) { S.touched = true; hint(''); } };
   const pressGo = () => { if (!live()) return; touch(); if (S.d.hold) S.held = true; else if (S.d.press) S.d.press(); }, letGo = () => { if (S && S.d.hold && S.held && !S.over) S.d.up(); };
   const handGo = i => { if (live() && S.d.hands) { touch(); S.d.hand(i); draw(); } };
   $('panel').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.id === 'go' || /^h\d$/.test(b.id)) return; wake(); tone(660, 880, .1, .07, 'triangle');
-    if (b.dataset.lv) deal(b.dataset.lv); else if (b.id === 'again') deal(L.key); else if (b.id === 'retry') deal(L.key, true); else if (b.id === 'make') make(); else if (b.id === 'home') intro();
+    if (b.dataset.lv) deal(b.dataset.lv); else if (b.id === 'again') deal(L.key); else if (b.id === 'retry') deal(L.key, true); else if (b.id === 'make') make(); else if (b.id === 'home') intro(); else if (b.id === 'take') window.parent.takeCake(takeParts());
   });
   $('panel').addEventListener('pointerdown', e => { if (e.target.id === 'go') { wake(); if (S && S.d.hold) e.target.setPointerCapture(e.pointerId); pressGo(); } else if (e.target.id === 'h0' || e.target.id === 'h1') { wake(); handGo(+e.target.id[1]); } });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) $('panel').addEventListener(t, letGo);

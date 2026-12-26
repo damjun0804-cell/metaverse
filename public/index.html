@@ -1921,6 +1921,11 @@ function shareMute(){   // 소리 끄기 설정은 코코아·커피가 함께 �
     m.addEventListener('click', function(){ soundMute = m.getAttribute('aria-pressed') === 'true'; });
   };
 }
+window.takeCake = function(parts){   // 케이크 화면(iframe)에서 부를 수 있게 내보내요
+  if (!makerUI || !parts.length) return;
+  holdDrink(cocoaModel({parts: parts}), '🍰 케이크 치우기', {k: 'cocoa', id: ''}, parts);
+  closeMaker(); toast('의자에 앉으면 테이블에 올려놓아요 🍰', 4000);
+};
 window.takeCocoa = takeCocoa;   // 코코아 화면(iframe)에서 부를 수 있게 내보내요
 function takeCocoa(frame){
   if (!makerUI || !frame.isConnected) return;   // 그사이 닫았으면 그만

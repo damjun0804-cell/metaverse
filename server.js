@@ -20,6 +20,7 @@ const db = createClient && SB_URL && SB_KEY ? createClient(SB_URL, SB_KEY, { aut
 console.log(db ? "저장소 연결됨: 눈덩이 기록과 채팅을 저장해요" : "저장소 없음: 눈덩이 기록과 채팅이 서버를 다시 켜면 초기화돼요 (SUPABASE_URL, SUPABASE_SECRET_KEY 설정 필요)");
 
 const LIMIT = 90; // 이동 가능한 최대 반지름(방별 세부 경계는 화면에서 처리)
+const HILL_LIMIT = 474; // 눈사람 마을만 10배 넓이 (index.html의 roomBounds와 같은 값)
 const MAX = 40; // 방 하나당 최대 인원
 const RECONNECT_SEC = 20; // 연결이 끊겨도 이 시간 안에 돌아오면 같은 자리에서 이어서 해요
 const NCH = 128; // 카페 의자 개수 상한 (화면의 카페 의자 66개 이상을 담을 수 있어야 해요)
@@ -306,7 +307,8 @@ class GameRoom extends Room {
       if (![x, z, r].every(Number.isFinite)) return;
       const y = Number.isFinite(m.y) ? Math.max(0, Math.min(this.roomName.startsWith("house") ? 30 : 4, m.y)) : 0; // 점프 높이 (다른 사람 화면에도 보이게 같이 전달)
       const d = Math.hypot(x, z);
-      if (d > LIMIT) { x = (x / d) * LIMIT; z = (z / d) * LIMIT; }
+      const max = this.roomName === "hill" ? HILL_LIMIT : LIMIT;
+      if (d > max) { x = (x / d) * max; z = (z / d) * max; }
       if (p.rolling) { // 눈덩이는 "굴린 거리"만큼 커져요 (한 번에 너무 멀리 간 이동은 계산하지 않아요)
         const dd = Math.hypot(x - p.x, z - p.z);
         if (dd < 2) { p.dist += dd; p.dirtyBall = true; }
@@ -363,7 +365,7 @@ class GameRoom extends Room {
       const R = +ballR(p.dist).toFixed(2), key = this.keyOf(p);
       // 굴리던 눈덩이가 있던 자리(캐릭터 앞)
       let dx = p.x + Math.sin(p.r) * (R + 0.8), dz = p.z + Math.cos(p.r) * (R + 0.8);
-      const lim = Math.max(0, 94 - R), dd = Math.hypot(dx, dz); // 땅 밖으로 나가지 않게
+      const lim = Math.max(0, HILL_LIMIT - R), dd = Math.hypot(dx, dz); // 땅 밖으로 나가지 않게
       if (dd > lim && dd > 0) { dx *= lim / dd; dz *= lim / dd; }
       // 가까이 있는 "내" 눈사람에 쌓기
       let tgt = null, best = Infinity;

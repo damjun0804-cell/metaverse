@@ -5018,8 +5018,18 @@ function openPhoto(path){   // 벽의 사진을 누르면 크게 보고 저장�
     if (r.error) throw r.error;
     var url = URL.createObjectURL(r.data), img = document.createElement('img'), save = h('button', 'pill', '⬇️ 저장하기');
     img.src = url; img.style.cssText = 'display:block;max-width:100%;max-height:70vh;margin:14px auto';
-    save.onclick = function(){ var a = document.createElement('a'); a.href = url; a.download = 'manyeon-4cut-' + Date.now() + '.jpg'; document.body.appendChild(a); a.click(); a.remove(); };
-    msg.textContent = ''; ov.appendChild(img); ov.appendChild(save);
+    var file = null, tip = h('div', '', '');
+    try { file = new File([r.data], 'manyeon-4cut-' + Date.now() + '.jpg', {type: 'image/jpeg'}); } catch(e){}
+    tip.style.cssText = 'margin:12px auto;font-size:14px;line-height:1.6';
+    var phone = matchMedia('(pointer: coarse)').matches;
+    if (phone) tip.textContent = '저장이 안 되면 사진을 길게 눌러 저장해 주세요. 카카오톡 등 앱 안에서 열었다면 Safari나 Chrome으로 열어 주세요.';
+    function down(){ freeSave(url, 'manyeon-4cut-' + Date.now() + '.jpg'); }
+    save.onclick = function(){   // 휴대폰은 공유창의 '이미지 저장'을 쓰고, PC는 바로 내려받아요
+      if (phone && file && navigator.canShare && navigator.canShare({files: [file]})){
+        navigator.share({files: [file]}).catch(function(e){ if (e.name !== 'AbortError') down(); });
+      } else down();
+    };
+    msg.textContent = ''; ov.appendChild(img); ov.appendChild(save); ov.appendChild(tip);
     var taps = 0, tapAt = 0;
     img.style.touchAction = 'manipulation';   // 휴대폰에서 연달아 눌러도 확대되지 않게
     img.onclick = function(){

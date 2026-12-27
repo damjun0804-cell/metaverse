@@ -4481,6 +4481,7 @@ function removeSnowObj(sm){
 }
 function removeSnow(id){ var sm = snowmen[id]; if (!sm) return; removeSnowObj(sm); delete snowmen[id]; refreshSnowCols(); }
 function clearSnow(){ for (var id in snowmen) removeSnowObj(snowmen[id]); snowmen = {}; snowCols = []; }
+function snowLabel(d){ return d.n || (d.o && d.b.length >= 2 ? d.o + '의 눈사람' : ''); }
 function upsertSnow(d){
   if (curId !== 'hill') return;
   var old = snowmen[d.id]; if (old) removeSnowObj(old);
@@ -4499,9 +4500,7 @@ function upsertSnow(d){
     nose.position.set(0, ys[top] - rt * .02, rt * .92 + rt * .27); g.add(nose);
     snowDeco(g, kk, r, ys);
   }
-  if (d.n){
-    snowSign(g, d.n, r[0]);
-  }
+  if (snowLabel(d)) snowSign(g, snowLabel(d), r[0]);   // 이름이 없으면 '닉네임의 눈사람' 팻말
   g.position.set(d.x, 0, d.z); g.rotation.y = d.a; g.userData.snowId = d.id; snowGroup.add(g);
   snowmen[d.id] = {d: d, g: g};
   refreshSnowCols();
@@ -4546,13 +4545,13 @@ function snowBlocked(){
   var t = stackTarget(), mine;
   if (t){   // 쌓기: 팻말이 새로 생기거나 바닥이 넓어질 때만 확인해요
     var base = t.b[0] / 100; if (t.b.length > 1 && myR <= base) return false;
-    mine = snowSpace(t.x, t.z, t.a, Math.max(base, myR), t.n);
+    mine = snowSpace(t.x, t.z, t.a, Math.max(base, myR), t.n || (t.o || '') + '의 눈사람');
   } else {   // 새 눈덩이: 캐릭터 앞에 놓이고 캐릭터 쪽을 바라봐요
     mine = snowSpace(player.position.x + Math.sin(facing) * (myR + .8), player.position.z + Math.cos(facing) * (myR + .8), facing + Math.PI, myR);
   }
   for (var id in snowmen){
     var d = snowmen[id].d; if (t && d.id === t.id) continue;
-    var other = snowSpace(d.x, d.z, d.a, d.b[0] / 100, d.n);
+    var other = snowSpace(d.x, d.z, d.a, d.b[0] / 100, snowLabel(d));
     if (mine.some(function(p){ return other.some(function(q){ return Math.hypot(p[0] - q[0], p[1] - q[1]) < p[2] + q[2] + .1; }); })) return true;
   }
   return false;

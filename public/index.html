@@ -102,6 +102,8 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 #rank .rl{line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #rank .me{color:var(--accent);font-weight:700}
 #rank .sep{border-top:1px solid rgba(128,128,128,.45);margin:6px 0 5px}
+#rank button{display:block;width:100%;margin-top:4px;padding:6px 0;font:inherit;color:var(--fg);background:transparent;border:1px solid rgba(128,128,128,.45);border-radius:8px;cursor:pointer;pointer-events:auto}
+#rank .more{max-height:22vh;overflow-y:auto;pointer-events:auto;margin-top:4px}
 #panel{z-index:5}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:20;padding:12px}
 .mbox{background:var(--panel);color:var(--fg);width:min(440px,100%);max-height:92vh;overflow-y:auto;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
@@ -4479,8 +4481,8 @@ function removeSnowObj(sm){
   sm.g.children.forEach(function(c){ var t = c.userData.sign; if (t){ t.material.map.dispose(); t.material.dispose(); } });
   snowGroup.remove(sm.g);
 }
-function removeSnow(id){ var sm = snowmen[id]; if (!sm) return; removeSnowObj(sm); delete snowmen[id]; refreshSnowCols(); }
-function clearSnow(){ for (var id in snowmen) removeSnowObj(snowmen[id]); snowmen = {}; snowCols = []; }
+function removeSnow(id){ var sm = snowmen[id]; if (!sm) return; removeSnowObj(sm); delete snowmen[id]; refreshSnowCols(); renderMine(); }
+function clearSnow(){ for (var id in snowmen) removeSnowObj(snowmen[id]); snowmen = {}; snowCols = []; renderMine(); }
 function snowLabel(d){ return d.n || (d.o && d.b.length >= 2 ? d.o + '의 눈사람' : ''); }
 function upsertSnow(d){
   if (curId !== 'hill') return;
@@ -4504,6 +4506,7 @@ function upsertSnow(d){
   g.position.set(d.x, 0, d.z); g.rotation.y = d.a; g.userData.snowId = d.id; snowGroup.add(g);
   snowmen[d.id] = {d: d, g: g};
   refreshSnowCols();
+  renderMine();
 }
 // 내가 굴리는 눈덩이를 내려놓을 자리(캐릭터 앞)가 내 눈사람 근처인지 (서버와 같은 기준)
 function stackTarget(){
@@ -5198,9 +5201,32 @@ function standUp(){
 }
 
 // ---- 눈사람 랭킹 (눈사람 각 층 눈덩이 크기의 합) ----
-function mySnowBest(){   // 내 눈사람 중 가장 큰 것 (m)
-  var best = 0; for (var id in snowmen){ var d = snowmen[id].d; if (!d.m) continue; var sum = 0; d.b.forEach(function(v){ sum += v; }); if (sum > best) best = sum; }
-  return best / 50;
+var mineOpen = false;   // '다른 눈사람' 펼침 상태 (랭킹이 새로 그려져도 유지돼요)
+function mySnowSizes(){   // 내 눈사람(눈덩이 2개 이상)의 크기(m), 큰 것부터
+  var list = [];
+  for (var id in snowmen){
+    var d = snowmen[id].d; if (!d.m || d.b.length < 2) continue;
+    var sum = 0; d.b.forEach(function(v){ sum += v; });
+    list.push({name: d.n || '이름 없는 눈사람', size: sum / 50});
+  }
+  return list.sort(function(x, y){ return y.size - x.size; });
+}
+function renderMine(){   // 가장 큰 눈사람 하나만 보이고, 나머지는 펼쳐서 봐요
+  var box = $('rankMine'); if (!box) return;
+  var list = mySnowSizes(), old = box.querySelector('.more'), top = old ? old.scrollTop : 0;
+  box.innerHTML = '';
+  if (!list.length){ box.appendChild(h('div', 'rl', '내 눈사람 없음')); return; }
+  var line = function(e){ return h('div', 'rl', e.name + '  ' + e.size.toFixed(1) + 'm'); };
+  box.appendChild(h('div', 'rt', '내 눈사람'));
+  box.appendChild(line(list[0]));
+  if (list.length < 2) return;
+  var btn = h('button', '', mineOpen ? '접기 ▲' : '펼치기 ▼ (' + (list.length - 1) + '개 더)');
+  btn.type = 'button'; btn.setAttribute('aria-expanded', mineOpen);
+  btn.onclick = function(){ mineOpen = !mineOpen; btn.blur(); renderMine(); };
+  box.appendChild(btn);
+  if (!mineOpen) return;
+  var more = h('div', 'more'); list.slice(1).forEach(function(e){ more.appendChild(line(e)); });
+  box.appendChild(more); more.scrollTop = top;
 }
 function updateRank(list){
   var el = $('rank'); el.innerHTML = '';
@@ -5208,8 +5234,8 @@ function updateRank(list){
   if (!list || !list.length) el.appendChild(h('div', 'rl', '아직 눈사람이 없어요'));
   else list.forEach(function(e, i){ el.appendChild(h('div', 'rl' + (e[2] && e[2] === myName ? ' me' : ''), (i + 1) + '. ' + e[0] + '  ' + (e[1] / 50).toFixed(1) + 'm')); });
   el.appendChild(h('div', 'sep'));   // 랭킹과 내 기록을 나누는 줄
-  var best = mySnowBest(); if (best > 0) el.appendChild(h('div', 'rl', '내 최고 눈사람 ' + best.toFixed(1) + 'm'));
   var me = h('div', 'rl', '내 눈덩이 ' + (myR * 2).toFixed(1) + 'm'); me.id = 'rankMe'; el.appendChild(me);
+  var mine = h('div'); mine.id = 'rankMine'; el.appendChild(mine); renderMine();
 }
 function roomUI(){
   var hill = curId === 'hill' && joined;
@@ -5226,7 +5252,7 @@ function resetRoomState(){
 }
 $('rollBtn').addEventListener('click', function(){
   if (!room || curId !== 'hill') return;
-  if (rolling){ if (snowBlocked()){ toast('⛄ 다른 눈사람이나 팻말과 겹쳐요! 조금 더 떨어진 곳에 내려놓아 주세요', 3000); return; } room.send('drop'); return; }   // 내려놓기: 서버가 그 자리에 놓거나 내 눈사람 위에 쌓아요 (끝나면 'roll' 메시지로 굴리기가 꺼져요)
+  if (rolling){ room.send('drop'); return; }   // 내려놓기: 서버가 그 자리에 놓거나 내 눈사람 위에 쌓아요 (끝나면 'roll' 메시지로 굴리기가 꺼져요)
   rolling = true; room.send('roll', {on: true}); roomUI();
   toast('걸어 다니면 눈덩이가 점점 커져요! 내려놓기를 누르면 그 자리에 놓여요 ⛄', 4000);
 });

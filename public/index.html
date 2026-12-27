@@ -102,8 +102,15 @@ body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress
 #rank .rl{line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #rank .me{color:var(--accent);font-weight:700}
 #rank .sep{border-top:1px solid rgba(128,128,128,.45);margin:6px 0 5px}
-#rank button{display:block;width:100%;margin-top:4px;padding:6px 0;font:inherit;color:var(--fg);background:transparent;border:1px solid rgba(128,128,128,.45);border-radius:8px;cursor:pointer;pointer-events:auto}
-#rank .more{max-height:22vh;overflow-y:auto;pointer-events:auto;margin-top:4px}
+#rankMine .mr{display:flex;justify-content:space-between;gap:10px;line-height:1.7}
+#rankMine .mr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rankMine .mr b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#rank button{display:flex;align-items:center;justify-content:center;gap:7px;margin:4px auto 0;padding:4px 12px;font:inherit;font-size:11px;font-weight:600;color:var(--fg);background:rgba(90,140,200,.16);border:0;border-radius:999px;cursor:pointer;pointer-events:auto}
+#rank button:hover{background:rgba(90,140,200,.3)}
+#rank button i{width:5px;height:5px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg);transition:transform .2s}
+#rank button[aria-expanded="true"] i{transform:translateY(2px) rotate(225deg)}
+#rank .more{max-height:22vh;overflow-y:auto;pointer-events:auto;margin-top:6px;padding:3px 9px;background:rgba(90,140,200,.1);border-radius:10px;scrollbar-width:thin}
+@media (prefers-reduced-motion:reduce){#rank button i{transition:none}}
 #panel{z-index:5}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:20;padding:12px}
 .mbox{background:var(--panel);color:var(--fg);width:min(440px,100%);max-height:92vh;overflow-y:auto;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
@@ -5216,11 +5223,11 @@ function renderMine(){   // 가장 큰 눈사람 하나만 보이고, 나머지�
   var list = mySnowSizes(), old = box.querySelector('.more'), top = old ? old.scrollTop : 0;
   box.innerHTML = '';
   if (!list.length){ box.appendChild(h('div', 'rl', '내 눈사람 없음')); return; }
-  var line = function(e){ return h('div', 'rl', e.name + '  ' + e.size.toFixed(1) + 'm'); };
+  var line = function(e){ var r = h('div', 'mr'); r.appendChild(h('span', '', e.name)); r.appendChild(h('b', '', e.size.toFixed(1) + 'm')); return r; };
   box.appendChild(h('div', 'rt', '내 눈사람'));
   box.appendChild(line(list[0]));
   if (list.length < 2) return;
-  var btn = h('button', '', mineOpen ? '접기 ▲' : '펼치기 ▼ (' + (list.length - 1) + '개 더)');
+  var btn = h('button', '', mineOpen ? '접기' : '눈사람 ' + (list.length - 1) + '개 더 보기'); btn.appendChild(h('i'));
   btn.type = 'button'; btn.setAttribute('aria-expanded', mineOpen);
   btn.onclick = function(){ mineOpen = !mineOpen; btn.blur(); renderMine(); };
   box.appendChild(btn);

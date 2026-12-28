@@ -69,7 +69,7 @@ button.pill{cursor:pointer;font:inherit;font-size:13px}
 .sw{width:40px;height:40px;border-radius:50%;border:3px solid transparent;cursor:pointer;box-shadow:0 0 0 1px rgba(128,128,128,.5) inset}
 .sw.on{border-color:var(--accent)}
 #done{font:inherit;font-size:15px;padding:10px;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer}
-body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress #letterBtn,body.dress #treeNear,body.dress #rollBtn,body.dress #nameBtn,body.dress #rank,body.dress #fireBtn{display:none !important}
+body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress #letterBtn,body.dress #treeNear,body.dress #rollBtn,body.dress #nameBtn,body.dress #rank,body.dress #fireBtn,body.dress #snowUndoBtn{display:none !important}
 #letterBtn{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 94px)}
 #lbadge{background:var(--accent);color:#fff;border-radius:999px;padding:0 6px;margin-left:6px;font-size:11px;display:none}
 #loadOv{position:fixed;inset:0;z-index:55;background:var(--bg);color:var(--fg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-size:16px;font-weight:600;text-align:center;padding:24px}
@@ -3429,9 +3429,9 @@ var myFire = false, fireBtn = null, isAdmin = false;   // isAdmin: 서버가 계
 var sbOk = false, sbPw = '', sbBtn = null;   // '스비컴' 기능은 서버가 비밀번호를 확인해야 켜져요
 function canFire(){ return isAdmin || sbOk; }
 function sbLockUI(){
-  var need = myName === '스비컴' && !sbOk;
+  var need = (myName === '스비컴' || myName === '하 도 담⊶⸋°') && !sbOk;
   if (need && !sbBtn){
-    sbBtn = h('button', 'pill', '🔒 스비컴 잠금 해제');
+    sbBtn = h('button', 'pill', '🔒 초능력 잠금 해제');
     sbBtn.style.cssText = 'position:fixed;right:14px;bottom:calc(318px + env(safe-area-inset-bottom,0px));z-index:6';
     sbBtn.addEventListener('click', function(){ sbBtn.blur(); openSbPw(); });
     document.body.appendChild(sbBtn);
@@ -3465,6 +3465,14 @@ function setAdmin(on){
     document.body.appendChild(fireBtn);
   }
   if (fireBtn) fireBtn.style.display = canFire() ? '' : 'none';
+  var ub = $('snowUndoBtn');
+  if (canFire() && !ub){
+    ub = h('button', 'pill', '♻️ 눈사람 복구'); ub.id = 'snowUndoBtn';
+    ub.style.cssText = 'position:fixed;right:14px;bottom:calc(374px + env(safe-area-inset-bottom,0px));z-index:6';
+    ub.addEventListener('click', function(){ ub.blur(); if (curId !== 'hill' || !room){ toast('눈사람 언덕에서 눌러 주세요', 2000); return; } room.send('snowtrash'); });
+    document.body.appendChild(ub);
+  }
+  if (ub) ub.style.display = canFire() ? '' : 'none';
 }
 function setFire(on){
   myFire = player.userData.fire = !!on;
@@ -3708,7 +3716,7 @@ function bindRoom(r){
   r.onMessage('init', function(d){
     if (room !== r) return;
     if (curId === 'plaza'){ boothList = d.booth || []; drawBoothWall(); }
-    myName = d.me.n; if (!d.re){ sbOk = false; setAdmin(false); setFire(false); if (myName === '스비컴' && sbPw) r.send('sbpw', {pw: sbPw}); } look = cleanLook(d.me.l); saveLook(); applyLook(player, look); setMover(); sbLockUI();
+    myName = d.me.n; if (!d.re){ sbOk = false; setAdmin(false); setFire(false); if ((myName === '스비컴' || myName === '하 도 담⊶⸋°') && sbPw) r.send('sbpw', {pw: sbPw}); } look = cleanLook(d.me.l); saveLook(); applyLook(player, look); setMover(); sbLockUI();
     setLabel(player, myName);
     if (!d.re) cloud().then(function(){ setMover(); startPoll(); return sb.auth.getSession(); }).then(function(res){   // 재접속이면 로그인·편지 다시 불러오지 않아요 (서버가 내 정보를 기억해요)
       var ss = res && res.data && res.data.session;
@@ -3741,6 +3749,8 @@ function bindRoom(r){
   });
   r.onMessage('snow', function(m){ if (room!==r) return; var prev = snowmen[m.id], n0 = prev ? prev.d.b.length : 0; upsertSnow(m); if (m.m && n0 < 2 && m.b.length >= 2) toast('눈사람이 완성됐어요! ⛄ 가까이 가면 이름을 짓고 꾸밀 수 있어요', 4000); });
   r.onMessage('snowall', function(a){ if (room!==r) return; clearSnow(); (a || []).forEach(upsertSnow); });
+    r.onMessage('snowtrash', function(a){ if (room===r) openSnowTrash(a); });
+    r.onMessage('snowundone', function(d){ toast(d.msg, 2000); });
   r.onMessage('snowdel', function(m){ if (room!==r) return; removeSnow(m.id); });
   r.onMessage('balls', function(a){
     if (room!==r) return;
@@ -5360,6 +5370,15 @@ function openHelpPoster(){   // ???방 벽보를 크게 보기
   img.src = 'help.png?v=' + IMG_VER; img.alt = '눈사람 감금죄 현행범 벽보';
   img.style.cssText = 'display:block;max-width:100%;max-height:82vh;margin:14px auto';
   ov.appendChild(img);
+}
+function openSnowTrash(list){   // 녹인 눈사람 목록에서 골라 복구해요
+  var ov = boothOverlay();
+  ov.appendChild(h('div', '', list.length ? '복구할 눈사람을 골라 주세요' : '복구할 눈사람이 없어요'));
+  list.forEach(function(t){
+    var b = h('button', 'pill', '☃️ ' + t.n + ' (크기 ' + t.size + ')'); b.style.cssText = 'display:block;margin:10px auto';
+    b.onclick = function(){ if (room) room.send('snowundo', {id: t.id}); document.body.removeChild(ov); uiOpen = false; keys = {}; };
+    ov.appendChild(b);
+  });
 }
 var tapS = null;
 canvas.addEventListener('pointerdown', function(e){ if (e.pointerType === 'mouse' && e.button !== 0) return; tapS = {x: e.clientX, y: e.clientY, t: performance.now()}; });

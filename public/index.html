@@ -3422,23 +3422,53 @@ var keys = {};
 // 점프/달리기는 닉네임이 '스비컴'이면 쓸 수 있어요
 var canMove = false, runOn = false, jy = 0, jv = 0, jumpBtn = null, runBtn = null;
 var myFire = false, fireBtn = null, isAdmin = false;   // isAdmin: 서버가 계정 고유값을 확인해서 알려줘요
+var sbOk = false, sbPw = '', sbBtn = null;   // '스비컴' 기능은 서버가 비밀번호를 확인해야 켜져요
+function canFire(){ return isAdmin || sbOk; }
+function sbLockUI(){
+  var need = myName === '스비컴' && !sbOk;
+  if (need && !sbBtn){
+    sbBtn = h('button', 'pill', '🔒 스비컴 잠금 해제');
+    sbBtn.style.cssText = 'position:fixed;right:14px;bottom:calc(318px + env(safe-area-inset-bottom,0px));z-index:6';
+    sbBtn.addEventListener('click', function(){ sbBtn.blur(); openSbPw(); });
+    document.body.appendChild(sbBtn);
+  }
+  if (sbBtn) sbBtn.style.display = need ? '' : 'none';
+}
+function openSbPw(){
+  keys = {}; uiOpen = true;
+  var ov = h('div'), box = h('div'), inp = document.createElement('input'), ok = h('button', 'pill', '확인'), no = h('button', 'pill', '닫기');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center';
+  box.style.cssText = 'background:var(--panel);color:var(--fg);padding:16px;border-radius:16px;width:min(300px,90vw);display:flex;flex-direction:column;gap:10px;text-align:center';
+  inp.type = 'password'; inp.inputMode = 'numeric'; inp.maxLength = 20; inp.placeholder = '비밀번호'; inp.autocomplete = 'off';
+  inp.style.cssText = 'font-size:16px;padding:10px;border-radius:10px;border:1px solid rgba(128,128,128,.5);background:transparent;color:var(--fg);text-align:center';
+  function close(){ document.body.removeChild(ov); uiOpen = false; keys = {}; }
+  function send(){ sbPw = inp.value; if (room) room.send('sbpw', {pw: sbPw}); close(); }
+  ok.addEventListener('click', send); no.addEventListener('click', close);
+  inp.addEventListener('keydown', function(e){ e.stopPropagation(); if (e.key === 'Enter') send(); else if (e.key === 'Escape') close(); });
+  [inp, ok, no].forEach(function(e){ box.appendChild(e); }); ov.appendChild(box); document.body.appendChild(ov); inp.focus();
+}
+function onSbPw(m){
+  sbOk = !!m.ok;
+  if (!sbOk){ sbPw = ''; toast(m.locked ? '여러 번 틀려서 잠겼어요. 10분 뒤에 다시 해 주세요' : '비밀번호가 달라요', 3000); }
+  setMover(); setAdmin(isAdmin); sbLockUI();
+}
 function setAdmin(on){
   isAdmin = !!on;
-  if (isAdmin && !fireBtn){
+  if (canFire() && !fireBtn){
     fireBtn = h('button', 'pill', '🔥 불 초능력'); fireBtn.id = 'fireBtn';
     fireBtn.style.cssText = 'position:fixed;right:14px;bottom:calc(262px + env(safe-area-inset-bottom,0px));z-index:6';
     fireBtn.addEventListener('click', function(){ setFire(!myFire); fireBtn.blur(); });
     document.body.appendChild(fireBtn);
   }
-  if (fireBtn) fireBtn.style.display = isAdmin ? '' : 'none';
+  if (fireBtn) fireBtn.style.display = canFire() ? '' : 'none';
 }
 function setFire(on){
   myFire = player.userData.fire = !!on;
   if (fireBtn){ fireBtn.textContent = myFire ? '🔥 불 끄기' : '🔥 불 초능력'; fireBtn.setAttribute('aria-pressed', myFire); }
-  if (room && isAdmin) room.send('fire', {on: myFire});
+  if (room && canFire()) room.send('fire', {on: myFire});
 }
 function setMover(){
-  canMove = myName === '스비컴';
+  canMove = myName === '스비컴' && sbOk;
   if (!canMove){ runOn = false; }
   if (canMove && touch && !jumpBtn){
     jumpBtn = h('button', 'pill', '⤴ 점프'); runBtn = h('button', 'pill', '🏃 달리기');
@@ -3674,7 +3704,7 @@ function bindRoom(r){
   r.onMessage('init', function(d){
     if (room !== r) return;
     if (curId === 'plaza'){ boothList = d.booth || []; drawBoothWall(); }
-    myName = d.me.n; if (!d.re){ setAdmin(false); setFire(false); } look = cleanLook(d.me.l); saveLook(); applyLook(player, look); setMover();
+    myName = d.me.n; if (!d.re){ sbOk = false; setAdmin(false); setFire(false); if (myName === '스비컴' && sbPw) r.send('sbpw', {pw: sbPw}); } look = cleanLook(d.me.l); saveLook(); applyLook(player, look); setMover(); sbLockUI();
     setLabel(player, myName);
     if (!d.re) cloud().then(function(){ setMover(); startPoll(); return sb.auth.getSession(); }).then(function(res){   // 재접속이면 로그인·편지 다시 불러오지 않아요 (서버가 내 정보를 기억해요)
       var ss = res && res.data && res.data.session;
@@ -3716,6 +3746,7 @@ function bindRoom(r){
       else { var o = others[idMap[a[j]]]; if (o) o.bR = R; }
     }
   });
+  r.onMessage('sbpw', function(m){ if (room===r) onSbPw(m); });
   r.onMessage('admin', function(){ if (room===r) setAdmin(true); });
   r.onMessage('fire', function(m){ if (room!==r) return; var o = others[idMap[m.i]]; if (o) o.g.userData.fire = m.on; });
   r.onMessage('rank', function(l){ if (room!==r) return; updateRank(l); });
@@ -4631,8 +4662,8 @@ function openSnowName(id){
   if (d.b.length < 2){ toast('눈덩이를 하나 더 쌓으면 눈사람이 돼요! 이름도 짓고 꾸밀 수 있어요 ⛄', 3500); return; }
   keys = {}; uiOpen = true;
   var work = {c: 0, h: 0, s: 0, u: 0, a: 0, g: 0}, kx; for (kx in work) if (d.k && d.k[kx]) work[kx] = d.k[kx];
-  var saved = false;
-  function preview(){ upsertSnow(Object.assign({}, d, {k: Object.assign({}, work)})); }   // 고르는 즉시 눈사람에 보여줘요
+  var saved = false, ang = d.a;   // ang: 눈사람이 바라보는 방향
+  function preview(){ upsertSnow(Object.assign({}, d, {a: ang, k: Object.assign({}, work)})); }   // 고르는 즉시 눈사람에 보여줘요
   var ov = document.createElement('div');
   ov.style.cssText = 'position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;padding:8px';
   var box = document.createElement('div');
@@ -4660,6 +4691,12 @@ function openSnowName(id){
   function swatch(col){ var e = document.createElement('button'); e.style.cssText = 'width:30px;height:30px;border-radius:50%;cursor:pointer;padding:0;background:' + (col === 0 ? 'transparent' : hex(col)); if (col === 0) e.textContent = '🚫'; return e; }
   function tag(txt){ var e = h('button', '', txt); e.style.cssText = 'font:inherit;font-size:14px;padding:6px 10px;border-radius:10px;background:transparent;color:var(--fg);cursor:pointer'; return e; }
   box.appendChild(t); box.appendChild(inp);
+  row('방향 돌리기', function(r){
+    [['◀ 왼쪽', -1], ['오른쪽 ▶', 1]].forEach(function(it){
+      var el = tag(it[0]); el.style.border = line;
+      el.addEventListener('click', function(){ ang += it[1] * Math.PI / 8; preview(); }); r.appendChild(el);
+    });
+  });
   row('몸 색', function(r){ choices(r, 'c', BODY_COLS, function(c){ return swatch(c); }); });
   row('모자', function(r){ choices(r, 'h', HAT_NAMES, function(n){ return tag(n); }); });
   row('목도리', function(r){ choices(r, 's', SCARF_COLS, function(c){ return swatch(c); }); });
@@ -4675,7 +4712,7 @@ function openSnowName(id){
   function close(){ document.body.removeChild(ov); uiOpen = false; keys = {}; if (!saved && snowmen[id]) upsertSnow(d); }   // 저장 안 하고 닫으면 원래 모습으로
   function save(){
     saved = true;
-    if (room){ if (inp.value.trim() !== (d.n || '')) room.send('snowname', {id: id, n: inp.value}); room.send('snowdeco', {id: id, k: work}); }
+    if (room){ if (inp.value.trim() !== (d.n || '')) room.send('snowname', {id: id, n: inp.value}); room.send('snowdeco', {id: id, k: work, a: ang}); }
     close(); toast('저장했어요 ⛄', 2000);
   }
   var armed = false;
@@ -5090,7 +5127,7 @@ function openPhoto(path){   // 벽의 사진을 누르면 크게 보고 저장�
     var taps = 0, tapAt = 0;
     img.style.touchAction = 'manipulation';   // 휴대폰에서 연달아 눌러도 확대되지 않게
     img.onclick = function(){
-      if (myName !== BOOTH_REMOVER) return;
+      if (myName !== BOOTH_REMOVER || !sbOk) return;
       var now = Date.now(); taps = now - tapAt < 1500 ? taps + 1 : 1; tapAt = now;   // 1.5초 안에 이어서 눌러야 세요
       if (taps >= 5 && room){ taps = 0; photoView = {path: path, ov: ov}; room.send('boothdel', {path: path}); }
     };

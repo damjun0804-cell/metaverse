@@ -52,6 +52,22 @@ const SNOW_NAME_MAX = 12;
 const snowmen = new Map(); // id -> { id, owner, oname, x, z, a, b:[반지름 큰 순], name, t, dirty }
 const snowGone = new Set(); // 저장소에서 지울 id
 let snowDbOn = true;
+const snowTrash = []; // 불 초능력으로 녹인 눈사람 보관함 (최근 것이 뒤, 최대 50개)
+const TRASH_MAX = 50;
+async function loadTrash() {
+  if (!db) return;
+  try {
+    const r = await db.from("snowmen_trash").select("data").order("deleted_at", { ascending: false }).limit(TRASH_MAX);
+    if (r.error) throw r.error;
+    snowTrash.unshift(...r.data.map((e) => e.data).reverse());
+  } catch (e) { console.warn("snowmen_trash 테이블이 없어서, 녹인 눈사람은 서버가 켜져 있는 동안만 보관해요:", e.message || e); }
+}
+async function trashSnow(s) {
+  snowTrash.push(s); if (snowTrash.length > TRASH_MAX) snowTrash.shift();
+  if (!db) return;
+  try { const r = await db.from("snowmen_trash").upsert({ id: s.id, data: s, deleted_at: new Date().toISOString() }); if (r.error) throw r.error; }
+  catch (e) { console.warn("눈사람 보관 실패:", e.message || e); }
+}
 // 눈사람 꾸미기: 각 항목은 "몇 번째 모양/색인지"만 숫자로 저장해요 (화면에서 그림으로 바꿔요)
 //  c 몸 색(8가지, 0=기본 흰색) / h 모자(0없음·1신사모자·2털모자) / s 목도리(0없음·1~6 색) / u 단추 / a 나뭇가지 팔 / g (안 씀)
 const DECO = { c: 8, h: 3, s: 7, u: 2, a: 2, g: 1 };
@@ -209,6 +225,9 @@ const BOOTH_REMOVER = "스비컴"; // 벽의 사진을 내릴 수 있는 닉네�
 const SBICOM_PW = process.env.SBICOM_PW || "2312";
 let pwFails = 0, pwLockUntil = 0; // 10번 틀리면 10분 동안 잠가요 (숫자를 계속 넣어보지 못하게)
 const isSbicom = (p) => p.n === BOOTH_REMOVER && p.sbOk === true;
+// 하도담: 불 초능력·눈사람 복구만 써요 (환경변수 HADODAM_PW가 있으면 그 값을 써요)
+const HD_NAME = "하 도 담⊶⸋°", HD_PW = process.env.HADODAM_PW || "6659";
+const canUseFire = (p) => isSbicom(p) || (p.n === HD_NAME && p.sbOk === true);
 let boothPhotos = []; // 최신 사진 경로가 앞
 const BOOTH_ROT = Math.atan2(23, 40); // 화면의 BOOTH_ROT와 같아야 해요
 const inBooth = (p) => {
@@ -271,10 +290,10 @@ class GameRoom extends Room {
     // 연결 상태 확인용: 화면이 주기적으로 ping을 보내면 바로 pong으로 답해요 (끊긴 연결을 빨리 알아채요)
     this.onMessage("sbpw", (client, m) => {
       const p = this.players.get(client.sessionId);
-      if (!p || !p.ready || p.n !== BOOTH_REMOVER || !m) return;
+      if (!p || !p.ready || (p.n !== BOOTH_REMOVER && p.n !== HD_NAME) || !m) return;
       const now = Date.now();
       if (now < pwLockUntil) { client.send("sbpw", { ok: false, locked: true }); return; }
-      p.sbOk = String(m.pw) === SBICOM_PW;
+      p.sbOk = String(m.pw) === (p.n === HD_NAME ? HD_PW : SBICOM_PW);
       if (p.sbOk) pwFails = 0;
       else if (++pwFails >= 10) { pwFails = 0; pwLockUntil = now + 600000; }
       client.send("sbpw", { ok: p.sbOk });
@@ -432,15 +451,34 @@ class GameRoom extends Room {
     // 불 초능력 소품: 로그인 확인된 관리자 계정과 닉네임 '스비컴'만 들 수 있어요
     this.onMessage("fire", (client, m) => {
       const p = this.players.get(client.sessionId);
-      if (!p || !p.ready || (p.uid !== ADMIN_UID && !isSbicom(p))) return;
+      if (!p || !p.ready || (p.uid !== ADMIN_UID && !canUseFire(p))) return;
       p.fire = !!(m && m.on);
       this.broadcast("fire", { i: p.i, on: p.fire }, { except: client });
+    });
+    // 녹인 눈사람 목록 보기 · 골라서 복구 (관리자 계정·'스비컴'만)
+    this.onMessage("snowtrash", (client) => {
+      const p = this.players.get(client.sessionId);
+      if (!p || !p.ready || this.roomName !== "hill" || (p.uid !== ADMIN_UID && !canUseFire(p))) return;
+      client.send("snowtrash", snowTrash.map((s) => ({ id: s.id, n: s.name || (s.oname || "누군가") + "의 눈사람", size: Math.round(snowSum(s) * 100) })).reverse());
+    });
+    this.onMessage("snowundo", (client, m) => {
+      const p = this.players.get(client.sessionId);
+      if (!p || !p.ready || this.roomName !== "hill" || (p.uid !== ADMIN_UID && !canUseFire(p))) return;
+      if (snowmen.size >= SNOW_MAX) return client.send("snowundone", { msg: "눈사람이 가득 차서 복구할 수 없어요" });
+      const i = snowTrash.findIndex((t) => t.id === String(m && m.id));
+      const s = i < 0 ? null : snowTrash.splice(i, 1)[0];
+      if (!s) return client.send("snowundone", { msg: "이미 복구됐거나 보관함에 없어요" });
+      s.dirty = true; snowGone.delete(s.id); snowmen.set(s.id, s);
+      this.sendSnow("snow", s);
+      if (db) db.from("snowmen_trash").delete().eq("id", s.id).then((r) => { if (r.error) console.warn("보관함 정리 실패:", r.error.message); });
+      client.send("snowundone", { msg: "☃️ 눈사람을 복구했어요" });
     });
     this.onMessage("snowrm", (client, m) => {
       const p = this.players.get(client.sessionId);
       if (!p || !p.ready || this.roomName !== "hill" || !m) return;
       const s = snowmen.get(String(m.id));
-      if (!s || (s.owner !== this.keyOf(p) && !(p.fire && (p.uid === ADMIN_UID || isSbicom(p))))) return; // 주인, 또는 불 초능력 상태의 관리자 계정·'스비컴'
+      if (!s || (s.owner !== this.keyOf(p) && !(p.fire && (p.uid === ADMIN_UID || canUseFire(p))))) return; // 주인, 또는 불 초능력 상태의 관리자 계정·'스비컴'
+      if (p.fire && (p.uid === ADMIN_UID || canUseFire(p))) trashSnow(s); // 불로 녹인 건 보관해 둬요
       snowmen.delete(s.id); snowGone.add(s.id);
       this.broadcast("snowdel", { id: s.id });
     });
@@ -666,7 +704,7 @@ gameServer.listen(PORT).then(async () => {
   setInterval(guard(flushChat), 5000);
   // 저장소 불러오기는 접속을 막지 않게 뒤에서 해요 (Supabase가 느려도 방은 바로 열려요)
   loadBooth();
-  loadPersisted().then(loadSnow).catch((e) => console.error("저장소 불러오기 실패:", e));
+  loadPersisted().then(loadSnow).then(loadTrash).catch((e) => console.error("저장소 불러오기 실패:", e));
 });
 
 // 서버가 꺼지기 직전(재배포 등)에 아직 저장 안 된 기록을 마저 저장해요

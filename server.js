@@ -205,6 +205,10 @@ function cleanDrink(m, p) {
 const BOOTH = { x: 40, z: -35 }, BOOTH_MAX = 20;
 const ADMIN_UID = "fdf6d7a4-fdb1-4c58-ba77-ebde5489b3df"; // 불 초능력을 쓸 수 있는 계정 (닉네임과 무관)
 const BOOTH_REMOVER = "스비컴"; // 벽의 사진을 내릴 수 있는 닉네임
+// '스비컴' 기능 비밀번호 (환경변수 SBICOM_PW가 있으면 그 값을 써요)
+const SBICOM_PW = process.env.SBICOM_PW || "2312";
+let pwFails = 0, pwLockUntil = 0; // 10번 틀리면 10분 동안 잠가요 (숫자를 계속 넣어보지 못하게)
+const isSbicom = (p) => p.n === BOOTH_REMOVER && p.sbOk === true;
 let boothPhotos = []; // 최신 사진 경로가 앞
 const BOOTH_ROT = Math.atan2(23, 40); // 화면의 BOOTH_ROT와 같아야 해요
 const inBooth = (p) => {
@@ -265,6 +269,17 @@ class GameRoom extends Room {
     });
 
     // 연결 상태 확인용: 화면이 주기적으로 ping을 보내면 바로 pong으로 답해요 (끊긴 연결을 빨리 알아채요)
+    this.onMessage("sbpw", (client, m) => {
+      const p = this.players.get(client.sessionId);
+      if (!p || !p.ready || p.n !== BOOTH_REMOVER || !m) return;
+      const now = Date.now();
+      if (now < pwLockUntil) { client.send("sbpw", { ok: false, locked: true }); return; }
+      p.sbOk = String(m.pw) === SBICOM_PW;
+      if (p.sbOk) pwFails = 0;
+      else if (++pwFails >= 10) { pwFails = 0; pwLockUntil = now + 600000; }
+      client.send("sbpw", { ok: p.sbOk });
+    });
+
     this.onMessage("ping", (client, t) => { client.send("pong", typeof t === "number" ? t : 0); });
 
     // 화면이 보내주는 로그인 정보를 서버가 직접 확인해서 "누구의 기록인지" 정해요 (남의 기록을 건드릴 수 없게)
@@ -410,13 +425,14 @@ class GameRoom extends Room {
       const s = snowmen.get(String(m.id));
       if (!s || s.owner !== this.keyOf(p) || s.b.length < 2) return;
       s.k = cleanDeco(m.k); s.dirty = true;
+      if (Number.isFinite(m.a)) s.a = Math.atan2(Math.sin(m.a), Math.cos(m.a)); // 좌우로 돌린 방향
       this.sendSnow("snow", s);
     });
     // 내 눈사람 치우기
-    // 불 초능력 소품: 로그인 확인된 관리자 계정만 들 수 있어요
+    // 불 초능력 소품: 로그인 확인된 관리자 계정과 닉네임 '스비컴'만 들 수 있어요
     this.onMessage("fire", (client, m) => {
       const p = this.players.get(client.sessionId);
-      if (!p || !p.ready || p.uid !== ADMIN_UID) return;
+      if (!p || !p.ready || (p.uid !== ADMIN_UID && !isSbicom(p))) return;
       p.fire = !!(m && m.on);
       this.broadcast("fire", { i: p.i, on: p.fire }, { except: client });
     });
@@ -424,7 +440,7 @@ class GameRoom extends Room {
       const p = this.players.get(client.sessionId);
       if (!p || !p.ready || this.roomName !== "hill" || !m) return;
       const s = snowmen.get(String(m.id));
-      if (!s || (s.owner !== this.keyOf(p) && !(p.fire && p.uid === ADMIN_UID))) return; // 주인, 또는 불 초능력 상태의 관리자 계정
+      if (!s || (s.owner !== this.keyOf(p) && !(p.fire && (p.uid === ADMIN_UID || isSbicom(p))))) return; // 주인, 또는 불 초능력 상태의 관리자 계정·'스비컴'
       snowmen.delete(s.id); snowGone.add(s.id);
       this.broadcast("snowdel", { id: s.id });
     });
@@ -461,7 +477,7 @@ class GameRoom extends Room {
     // 네컷 사진 내리기: 닉네임이 '스비컴'인 사람만. 벽 목록에서만 빼고 저장소의 사진 파일은 남겨요
     this.onMessage("boothdel", async (client, m) => {
       const p = this.players.get(client.sessionId);
-      if (!p || !p.ready || this.roomName !== "plaza" || p.n !== BOOTH_REMOVER || !m || typeof m.path !== "string") return;
+      if (!p || !p.ready || this.roomName !== "plaza" || !isSbicom(p) || !m || typeof m.path !== "string") return;
       if (!boothPhotos.includes(m.path)) return;
       if (db) {
         try { const r = await db.from("booth_photos").delete().eq("path", m.path); if (r.error) throw r.error; }

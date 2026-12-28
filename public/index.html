@@ -3114,6 +3114,10 @@ function buildSecret(){   // ???: 철창 감방에 갇힌 개발자·화가, 복
     c.fillStyle = '#2a2d33'; c.textAlign = 'center'; c.font = '900 34px ' + FONT_KO; c.fillText('사 칙', w / 2, 50);
     c.textAlign = 'left'; c.font = '700 22px ' + FONT_KO; ['1. 탈옥 금지', '2. 보안 유지', '3. 강제 노동'].forEach(function(t, i){ c.fillText(t, 20, 96 + i * 40); });
   });
+  // --- 앞쪽 벽의 큰 수배 벽보(help.png) · 누르면 크게 보기 ---
+  var helpTex = new THREE.TextureLoader().load('help.png?v=' + IMG_VER, undefined, undefined, function(){ console.warn('벽보 그림(help.png)을 불러오지 못했어요'); });
+  helpTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  helpWall = surf(2.7, 3.6, 2.95, 2.25, H - .04, 0, PI, new THREE.MeshBasicMaterial({map: helpTex}));
   // --- 출입구(앞쪽 벽) · 바닥 안전선 ---
   bx(2.5, 3.9, .22, 0x3a3e45, 0, 1.95, H - .12); bx(2.9, .3, .3, 0x25272c, 0, 4.0, H - .14); bx(.3, 4.0, .3, 0x25272c, -1.35, 2.0, H - .14); bx(.3, 4.0, .3, 0x25272c, 1.35, 2.0, H - .14);
   bx(1.0, .35, .24, 0x0d0e11, 0, 3.0, H - .13); for (var wi = 0; wi < 4; wi++) bx(.04, .4, .06, 0x6b6f78, -.33 + wi * .22, 3.0, H - .26);
@@ -5350,6 +5354,13 @@ $('rollBtn').addEventListener('click', function(){
 });
 
 // 3D 물체를 직접 눌러도 열려요 (짧게 톡 누를 때만. 드래그는 시점 회전)
+var helpWall = null;
+function openHelpPoster(){   // ???방 벽보를 크게 보기
+  var ov = boothOverlay(), img = document.createElement('img');
+  img.src = 'help.png?v=' + IMG_VER; img.alt = '눈사람 감금죄 현행범 벽보';
+  img.style.cssText = 'display:block;max-width:100%;max-height:82vh;margin:14px auto';
+  ov.appendChild(img);
+}
 var tapS = null;
 canvas.addEventListener('pointerdown', function(e){ if (e.pointerType === 'mouse' && e.button !== 0) return; tapS = {x: e.clientX, y: e.clientY, t: performance.now()}; });
 canvas.addEventListener('pointerup', function(e){
@@ -5390,6 +5401,7 @@ canvas.addEventListener('pointerup', function(e){
     if (sh.length){ var so = sh[0].object; while (so && so.userData.snowId === undefined) so = so.parent; if (so){ if (myFire) fireTap(so.userData.snowId); else openSnowName(so.userData.snowId); } }
   } else if (bagGroup && curId === 'secret'){
     if (ruleSheet && rc.intersectObject(ruleSheet).length){ tapRules(); return; }
+    if (helpWall && rc.intersectObject(helpWall).length){ openHelpPoster(); return; }
     var bh = rc.intersectObject(bagGroup, true);
     if (bh.length) bagHit(bh[0].point, rc.ray.direction.x, rc.ray.direction.z);
   }

@@ -69,7 +69,7 @@ button.pill{cursor:pointer;font:inherit;font-size:13px}
 .sw{width:40px;height:40px;border-radius:50%;border:3px solid transparent;cursor:pointer;box-shadow:0 0 0 1px rgba(128,128,128,.5) inset}
 .sw.on{border-color:var(--accent)}
 #done{font:inherit;font-size:15px;padding:10px;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer}
-body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress #letterBtn,body.dress #treeNear,body.dress #rollBtn,body.dress #nameBtn,body.dress #rank{display:none !important}
+body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress #letterBtn,body.dress #treeNear,body.dress #rollBtn,body.dress #nameBtn,body.dress #rank,body.dress #fireBtn{display:none !important}
 #letterBtn{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 94px)}
 #lbadge{background:var(--accent);color:#fff;border-radius:999px;padding:0 6px;margin-left:6px;font-size:11px;display:none}
 #loadOv{position:fixed;inset:0;z-index:55;background:var(--bg);color:var(--fg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-size:16px;font-weight:600;text-align:center;padding:24px}
@@ -3340,12 +3340,31 @@ function setLabel(g, name){
   var lb = textSprite([name], 30, 'rgba(0,0,0,.5)'); lb.position.y = 3.9; lb.userData.isLabel = true; g.add(lb);
 }
 
+// ---- 불 초능력 소품: 양손 위에서 타오르는 불꽃 ----
+var flameGeo = new THREE.ConeGeometry(1, 1, 10), flameBall = new THREE.SphereGeometry(1, 12, 8);
+var flameMats = [0xff3d00, 0xff9100, 0xffee58].map(function(c, i){ return new THREE.MeshBasicMaterial({color: c, transparent: true, opacity: [.7, .85, .95][i], depthWrite: false}); });
+function makeFlame(){
+  var f = new THREE.Group();
+  [[.26, .75], [.18, .55], [.1, .34]].forEach(function(s, i){
+    var b = new THREE.Mesh(flameBall, flameMats[i]); b.scale.setScalar(s[0]); b.renderOrder = i; f.add(b);
+    var c = new THREE.Mesh(flameGeo, flameMats[i]); c.scale.set(s[0] * .95, s[1], s[0] * .95); c.position.y = s[1] / 2 + s[0] * .25; c.renderOrder = i; f.add(c);
+  });
+  return f;
+}
+function animFire(g, arm){
+  var f = arm.userData.flame;
+  if (!g.userData.fire){ if (f) f.visible = false; return; }
+  if (!f){ f = arm.userData.flame = makeFlame(); f.position.y = -.72; arm.add(f); }
+  var t = performance.now() / 1000 + arm.position.x * 7;
+  f.visible = true; f.rotation.x = -arm.rotation.x; f.rotation.z = Math.sin(t * 9) * .12;   // 불꽃은 항상 위로
+  f.scale.set(1 + Math.sin(t * 17) * .08, 1 + Math.sin(t * 13) * .2, 1 + Math.cos(t * 15) * .08);
+}
 // 걷기/앉기/눈 굴리기에 맞춰 팔다리를 움직여요. phase: 걸음 위상, move: 0~1, pose: 팔을 앞으로 뻗기
 function animLimbs(g, phase, move, pose, dt){
   var u = g.userData, L = u.limbs; if (!L) return;
   var kk = Math.min(1, dt*10);
   u.amp = (u.amp||0) + (move - (u.amp||0))*kk;
-  u.ap = (u.ap||0) + (((pose || u.hold) ? 1 : 0) - (u.ap||0))*kk;
+  u.ap = (u.ap||0) + (((pose || u.hold || u.fire) ? 1 : 0) - (u.ap||0))*kk;
   var sit = u.sitS || 0, sw = Math.sin(phase)*u.amp*(1-sit), ap = u.ap;
   var cane = u.cane; u.cp = (u.cp||0) + ((cane ? 1 : 0) - (u.cp||0))*kk; var cpw = u.cp*(1-ap);   // 사탕 들기 자세 비율
   L.lL.rotation.x = sw*.75 - 1.45*sit; L.lR.rotation.x = -sw*.75 - 1.45*sit;
@@ -3356,6 +3375,7 @@ function animLimbs(g, phase, move, pose, dt){
   L.aL.rotation.x = -sw*.8*(1-ap) - 1.2*ap - .45*sit*(1-ap);
   L.aR.rotation.x = (sw*.8*(1-ap) - 1.2*ap - .45*sit*(1-ap))*(1-cpw) + (-1.0 + sw*.12)*cpw;   // 사탕을 들면 오른팔을 앞으로
   if (cane){ var ca = L.aR.rotation.x; cane.position.set(.58, 1.3 - .7*Math.cos(ca), -.7*Math.sin(ca)); }   // 손 끝에 사탕을 세워 둬요
+  animFire(g, L.aL); animFire(g, L.aR);
 }
 function makeAvatar(look, name){
   var g = new THREE.Group(), rig = new THREE.Group(); g.add(rig); g.userData.rig = rig;
@@ -3384,6 +3404,7 @@ function addOther(p){
   if (others[p.id]) return;
   var g = makeAvatar(p.l, p.n); g.position.set(p.x,0,p.z); g.rotation.y = p.r;
   others[p.id] = {id:p.id, g:g, look:p.l, seat:p.s, drink:null, dkey:'', n:p.n, i:p.i, tx:p.x, tz:p.z, tr:p.r, ty:p.y || 0, jy:p.y || 0, by:0, bs:{m:null, r:.5}, bR:p.b || 0, ghost:!!p.ghost}; idMap[p.i] = p.id;
+  g.userData.fire = !!p.fr;
   if (p.s >= 0){ g.userData.sitTarget = 1; g.userData.sitS = 1; g.userData.sitY = chairs[p.s] ? chairs[p.s].sy : .47; }
   if (p.d) setOtherDrink(others[p.id], p.d);
 }
@@ -3400,6 +3421,22 @@ var snow = new THREE.Points(sg, new THREE.PointsMaterial({color:0xffffff,size:.1
 var keys = {};
 // 점프/달리기는 닉네임이 '스비컴'이면 쓸 수 있어요
 var canMove = false, runOn = false, jy = 0, jv = 0, jumpBtn = null, runBtn = null;
+var myFire = false, fireBtn = null, isAdmin = false;   // isAdmin: 서버가 계정 고유값을 확인해서 알려줘요
+function setAdmin(on){
+  isAdmin = !!on;
+  if (isAdmin && !fireBtn){
+    fireBtn = h('button', 'pill', '🔥 불 초능력'); fireBtn.id = 'fireBtn';
+    fireBtn.style.cssText = 'position:fixed;right:14px;bottom:calc(262px + env(safe-area-inset-bottom,0px));z-index:6';
+    fireBtn.addEventListener('click', function(){ setFire(!myFire); fireBtn.blur(); });
+    document.body.appendChild(fireBtn);
+  }
+  if (fireBtn) fireBtn.style.display = isAdmin ? '' : 'none';
+}
+function setFire(on){
+  myFire = player.userData.fire = !!on;
+  if (fireBtn){ fireBtn.textContent = myFire ? '🔥 불 끄기' : '🔥 불 초능력'; fireBtn.setAttribute('aria-pressed', myFire); }
+  if (room && isAdmin) room.send('fire', {on: myFire});
+}
 function setMover(){
   canMove = myName === '스비컴';
   if (!canMove){ runOn = false; }
@@ -3637,7 +3674,7 @@ function bindRoom(r){
   r.onMessage('init', function(d){
     if (room !== r) return;
     if (curId === 'plaza'){ boothList = d.booth || []; drawBoothWall(); }
-    myName = d.me.n; look = cleanLook(d.me.l); saveLook(); applyLook(player, look); setMover();
+    myName = d.me.n; if (!d.re){ setAdmin(false); setFire(false); } look = cleanLook(d.me.l); saveLook(); applyLook(player, look); setMover();
     setLabel(player, myName);
     if (!d.re) cloud().then(function(){ setMover(); startPoll(); return sb.auth.getSession(); }).then(function(res){   // 재접속이면 로그인·편지 다시 불러오지 않아요 (서버가 내 정보를 기억해요)
       var ss = res && res.data && res.data.session;
@@ -3679,6 +3716,8 @@ function bindRoom(r){
       else { var o = others[idMap[a[j]]]; if (o) o.bR = R; }
     }
   });
+  r.onMessage('admin', function(){ if (room===r) setAdmin(true); });
+  r.onMessage('fire', function(m){ if (room!==r) return; var o = others[idMap[m.i]]; if (o) o.g.userData.fire = m.on; });
   r.onMessage('rank', function(l){ if (room!==r) return; updateRank(l); });
   r.onMessage('look', function(m){ if (room!==r) return; var o = others[m.id]; if (o){ o.look = m.l; dressOther(o); } });
   r.onMessage('drink', function(m){ if (room!==r) return; var o = others[idMap[m.i]]; if (o) setOtherDrink(o, m.d); });
@@ -4576,6 +4615,15 @@ function nameCandidate(){
   }
   return best;
 }
+var adminTap = {id: null, n: 0, t: 0};   // 관리자 전용: 불 초능력 상태로 눈사람을 5번 연속 누르면 치워요
+function fireTap(id){
+  if (!snowmen[id] || !room) return;
+  var now = performance.now();
+  adminTap.n = adminTap.id === id && now - adminTap.t < 1500 ? adminTap.n + 1 : 1;
+  adminTap.id = id; adminTap.t = now;
+  if (adminTap.n < 5){ toast('🔥 ' + (5 - adminTap.n) + '번 더 누르면 녹여요', 1500); return; }
+  adminTap.n = 0; room.send('snowrm', {id: id}); toast('🔥 눈사람을 녹였어요', 2000);
+}
 function openSnowName(id){
   var sm = snowmen[id]; if (!sm || !room) return;
   var d = sm.d;
@@ -5302,7 +5350,7 @@ canvas.addEventListener('pointerup', function(e){
     if (ch.length){ var o = ch[0].object; while (o && o.userData.chair === undefined) o = o.parent; if (o) trySit(o.userData.chair); }
   } else if (curId === 'hill'){
     var sh = rc.intersectObject(snowGroup, true);
-    if (sh.length){ var so = sh[0].object; while (so && so.userData.snowId === undefined) so = so.parent; if (so) openSnowName(so.userData.snowId); }
+    if (sh.length){ var so = sh[0].object; while (so && so.userData.snowId === undefined) so = so.parent; if (so){ if (myFire) fireTap(so.userData.snowId); else openSnowName(so.userData.snowId); } }
   } else if (bagGroup && curId === 'secret'){
     if (ruleSheet && rc.intersectObject(ruleSheet).length){ tapRules(); return; }
     var bh = rc.intersectObject(bagGroup, true);

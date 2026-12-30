@@ -5674,7 +5674,7 @@ function applyQuality(l){   // 화면이 버벅이면 화질을 한 단계씩 �
   sg.setDrawRange(0, l >= 3 ? 0 : (l >= 2 ? Math.floor(N / 2) : N));
   cullD2 = l >= 3 ? 900 : (l >= 2 ? 2500 : 1e9);   // 버벅일 때만 먼 캐릭터를 숨겨요
 }
-var clock = new THREE.Clock(), facing = 0, walk = 0, SPEED = 6, sendT = 0, lastSent = '';
+var clock = new THREE.Clock(), facing = 0, walk = 0, SPEED = 12, sendT = 0, lastSent = '';
 player.position.set(SPAWN.x, 0, SPAWN.z); facing = player.rotation.y = Math.PI;   // 이름 짓는 첫 화면도 스폰 장소에서 트리를 보고 서요
 var camD = 10, camLook = 1.6, nearOn = false;
 var DRESS_SPIN = .15;   // 꾸미기 중 카메라가 도는 속도 (값이 작을수록 천천히. 예전엔 0.5)

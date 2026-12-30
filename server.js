@@ -281,7 +281,7 @@ class GameRoom extends Room {
       if (!p || (p.ready && !p.resync)) return;
       const first = !p.ready, re = !!p.resync; // re: 끊겼다가 돌아온 연결
       p.ready = true; p.resync = false;
-      const others = [...this.players.values()].filter((q) => q.ready && q.id !== p.id).map((q) => ({ ...pub(q), ghost: !!q.ghost }));
+      const others = [...this.players.values()].filter((q) => q.ready && q.id !== p.id).map((q) => ({ ...pub(q), ghost: q.ghost || 0, cam: q.cam }));
       client.send("init", { id: p.id, tok: p.tok, me: pub(p), re: re ? 1 : 0, room: this.roomName, players: others, booth: this.roomName === "plaza" ? boothPhotos : undefined, rank: this.roomName === "hill" ? this.top() : undefined, snow: this.roomName === "hill" ? this.allSnow(p) : undefined, chat: (chatCache[this.roomName] || []).filter((c) => Date.now() - c[2] < CHAT_SHOW_MS), now: Date.now() });
       if (first) this.broadcast("join", pub(p), { except: client }); // 재접속은 다른 사람에게 다시 알리지 않아요
       if (re && p.rolling) p.dirtyBall = true; // 굴리던 눈덩이 크기를 다시 보내요
@@ -326,12 +326,17 @@ class GameRoom extends Room {
       } catch (e) { console.error("로그인 확인 실패:", e.message || e); }
     });
 
-    // 자유시점 촬영 중인 사람은 다른 화면에서 숨겨요
+    // 자유시점 촬영 중인 사람: 0 = 보통, 1 = 투명, 2 = 카메라 모양 (c: [x, y, z, yaw, pitch])
     this.onMessage("ghost", (client, m) => {
       const p = this.players.get(client.sessionId);
-      if (!p || !p.ready || !!p.ghost === !!m) return;
-      p.ghost = !!m;
-      this.broadcast("ghost", { i: p.i, on: p.ghost }, { except: client });
+      if (!p || !p.ready || !m) return;
+      const mode = m.m === 1 || m.m === 2 ? m.m : 0;
+      const cam = mode === 2 && Array.isArray(m.c) && m.c.length === 5 && m.c.every(Number.isFinite)
+        ? m.c.map((v) => Math.max(-500, Math.min(500, v))) : undefined;
+      const now = Date.now(), changed = (p.ghost || 0) !== mode;
+      if (!changed && (String(p.cam) === String(cam) || now - (p.camAt || 0) < 80)) return;
+      p.ghost = mode; p.cam = cam; p.camAt = now;
+      this.broadcast("ghost", { i: p.i, m: mode, c: cam }, { except: client });
     });
     this.onMessage("move", (client, m) => {
       const p = this.players.get(client.sessionId);
@@ -652,7 +657,9 @@ app.use(express.static(path.join(__dirname, "public"), {
 }));
 app.get("/api/rooms", (req, res) => {
   res.setHeader("Cache-Control", "no-store");
-  res.json(ROOMS.map((r) => ({ id: r.id, name: r.name, count: counts[r.id], max: MAX })));
+  // 만연 마을 인원수에는 마을 속 집 안에 있는 사람도 더해요 (full은 마을 방 자체의 정원 기준)
+  const inHouses = HOUSES.reduce((sum, h) => sum + counts[h.id], 0);
+  res.json(ROOMS.map((r) => ({ id: r.id, name: r.name, count: counts[r.id] + (r.id === "post" ? inHouses : 0), max: MAX, full: counts[r.id] >= MAX })));
 });
 
 app.post("/api/cocoa",

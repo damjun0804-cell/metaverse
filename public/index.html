@@ -3454,7 +3454,7 @@ var others = {}, idMap = {};   // idMap: 서버가 위치를 보낼 때 쓰는 �
 function addOther(p){
   if (others[p.id]) return;
   var g = makeAvatar(p.l, p.n); g.position.set(p.x,0,p.z); g.rotation.y = p.r;
-  others[p.id] = {id:p.id, g:g, look:p.l, seat:p.s, drink:null, dkey:'', n:p.n, i:p.i, tx:p.x, tz:p.z, tr:p.r, ty:p.y || 0, jy:p.y || 0, by:0, bs:{m:null, r:.5}, bR:p.b || 0, ghost:p.ghost || 0, cam:p.cam, ride:p.ride >= 0 ? p.ride : -1, rk:p.rk}; idMap[p.i] = p.id;
+  others[p.id] = {id:p.id, g:g, look:p.l, seat:p.s, drink:null, dkey:'', n:p.n, i:p.i, tx:p.x, tz:p.z, tr:p.r, ty:p.y || 0, jy:p.y || 0, by:0, bs:{m:null, r:.5}, bR:p.b || 0, ghost:p.ghost || 0, cam:p.cam, pk:p.pk, ride:p.ride >= 0 ? p.ride : -1, rk:p.rk}; idMap[p.i] = p.id;
   g.userData.fire = !!p.fr;
   if (p.s >= 0){ g.userData.sitTarget = 1; g.userData.sitS = 1; g.userData.sitY = chairs[p.s] ? chairs[p.s].sy : .47; }
   if (p.d) setOtherDrink(others[p.id], p.d);
@@ -3567,7 +3567,7 @@ function setMover(){
   if (jumpBtn) jumpBtn.style.display = runBtn.style.display = canMove ? '' : 'none';
   if (canMove && !noticeBtn){
     noticeBtn = h('button', 'pill', '📢 공지');
-    noticeBtn.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(108px + env(safe-area-inset-top,0px));z-index:6';
+    noticeBtn.style.cssText = 'position:fixed;right:14px;bottom:calc(318px + env(safe-area-inset-bottom,0px));z-index:6';
     noticeBtn.addEventListener('click', function(){ noticeBtn.blur(); openNotice(); });
     document.body.appendChild(noticeBtn);
   }
@@ -3769,7 +3769,7 @@ function enter(id){
     throw e;
   }).then(function(r){
     var old = room; room = r; curId = id; busy = false; joined = true; lostGen++; reconnKick = null;
-    if (old) old.leave();
+    if (old){ try { old.send('moved', {to: id}); } catch (x) {} old.leave(); }
     $('start').style.display = 'none'; $('roomBtn').style.display = ''; $('chatBtn').style.display = ''; $('dressBtn').style.display = ''; $('letterBtn').style.display = '';
     var hm = /^house(\d)$/.exec(id), wasIn = inHouse >= 0; inHouse = hm ? +hm[1] - 1 : -1;   // 집 방(house1~5)이면 몇 번째 집인지
     if (id !== 'post') pendingSpawn = null;
@@ -3842,6 +3842,7 @@ function bindRoom(r){
     }
   });
   r.onMessage('ride', function(m){ if (room !== r) return; var o = others[idMap[m.i]]; if (o){ o.ride = m.t; o.rk = m.k; } });
+  r.onMessage('moved', function(m){ if (room === r) targetMoved(m); });
   r.onMessage('notice', function(m){ if (room===r) showNotice(m.t); });
   r.onMessage('sbpw', function(m){ if (room===r) onSbPw(m); });
   r.onMessage('admin', function(){ if (room===r) setAdmin(true); });
@@ -5628,6 +5629,24 @@ function attachRiders(){   // 모두의 위치를 정한 뒤에 붙여야 늦게
   if (room && (rideRoom !== room || rideSent !== key)){ rideRoom = room; rideSent = key; room.send('ride', {t: n, k: k}); }
 }
 
+// ---- 상대가 방을 옮기거나 집에 드나들면 같이 가요 ----
+var pend = null;
+function targetMoved(m){
+  var o = tail && others[tail.id]; if (!o || o.i !== m.i || !o.pk) return;
+  pend = {pk: o.pk, piggy: tail.piggy, to: m.to, tried: false, until: Date.now() + 30000};
+  stopTail();
+}
+setInterval(function(){
+  if (!pend) return;
+  if (Date.now() > pend.until){ pend = null; return; }
+  if (curId !== pend.to){
+    if (!pend.tried && !busy){ pend.tried = true; enter(pend.to); }
+    return;
+  }
+  if (!canMove || loadLock || freeOn) return;   // 비밀번호 확인·맵 불러오기가 끝날 때까지 기다려요
+  for (var id in others) if (others[id].pk === pend.pk){ var piggy = pend.piggy; pend = null; startTail(id, piggy); return; }
+}, 200);
+
 // ---- 만연 마을 전체 인원 (마을 + 집 안) ----
 var villageN = 0;
 function inVillage(){ return curId === 'post' || inHouse >= 0; }
@@ -5734,6 +5753,7 @@ function loop(){
   var len = Math.hypot(ix,iy); if (len>1){ ix/=len; iy/=len; len=1; }
   if (seat && len > .35) standUp();
   if (tail && len > .35) stopTail();
+  if (pend && len > .35) pend = null;
   if (seat){   // 앉아 있는 동안: 의자 자리로 부드럽게 이동
     var ks = Math.min(1, dt * 10); skateV.x = skateV.z = 0;
     var spot = seatSpot(seat);

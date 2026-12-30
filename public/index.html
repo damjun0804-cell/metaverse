@@ -2376,12 +2376,12 @@ function loadGlb(cfg){
 // ---------- 2. 우체통 ----------
 function bench(x, z, rot){
   var g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot;
-  bx(2.2, .14, .7, 0x9b6a3a, 0, .55, 0, g); bx(2.2, .5, .1, 0x9b6a3a, 0, .95, -.3, g);
-  bx(.12, .55, .6, 0x3a3a3a, -.9, .27, 0, g); bx(.12, .55, .6, 0x3a3a3a, .9, .27, 0, g);
+  bx(2.7, .14, .7, 0x9b6a3a, 0, .55, 0, g); bx(2.7, .5, .1, 0x9b6a3a, 0, .95, -.3, g);
+  bx(.12, .55, .6, 0x3a3a3a, -1.15, .27, 0, g); bx(.12, .55, .6, 0x3a3a3a, 1.15, .27, 0, g);
   world.add(g); giftCols.push({x: x, z: z, r: 1.3});
   return g;
 }
-function benchSeat(x, z, rot){   // 앉을 수 있는 벤치 (벤치 하나에 한 명)
+function benchSeat(x, z, rot){   // 앉을 수 있는 벤치 (벤치 하나에 두 명: 자리 번호 i 와 i + 벤치 수)
   var idx = chairs.length, g = bench(x, z, rot);
   g.userData.chair = idx; chairGroup.add(g);
   chairs.push({x: x, z: z, th: rot, sy: .55, out: 1.6});   // out: 일어날 때 벤치 앞으로 나오는 거리
@@ -2527,6 +2527,19 @@ function buildGaps(leafM){   // 집과 집 사이: 나무 3그루 + 가로등 + 
     lamp(l.x, l.z); lampGlow(l.x, l.z); giftCols.push({x: l.x, z: l.z, r: .5});
     benchSeat(b.x, b.z, Math.atan2(MAIL_POS.x - b.x, MAIL_POS.z - b.z));
   }
+  addBenchPartners();
+}
+function addBenchPartners(){   // 벤치의 두 번째 자리. side: 둘이 앉았을 때 비키는 방향
+  var n = chairs.length;
+  for (var i = 0; i < n; i++){
+    var c = chairs[i]; c.side = -1; c.mate = i + n;
+    chairs.push({x: c.x, z: c.z, th: c.th, sy: c.sy, out: c.out, side: 1, mate: i});
+  }
+}
+function seatTaken(idx){ for (var id in others) if (others[id].seat === idx) return true; return false; }
+function seatSpot(s){   // 혼자면 가운데, 옆자리에 누가 있으면 옆으로 비켜 앉아요
+  var c = chairs[s.idx], off = c && c.side && seatTaken(c.mate) ? c.side * .62 : 0;
+  return {x: s.x + Math.cos(s.th) * off, z: s.z - Math.sin(s.th) * off};
 }
 function nearGap(x, z){   // 사이 공간에는 랜덤 나무·눈더미를 안 심어요
   var n = POST_HOUSES.length;
@@ -3441,12 +3454,12 @@ var others = {}, idMap = {};   // idMap: 서버가 위치를 보낼 때 쓰는 �
 function addOther(p){
   if (others[p.id]) return;
   var g = makeAvatar(p.l, p.n); g.position.set(p.x,0,p.z); g.rotation.y = p.r;
-  others[p.id] = {id:p.id, g:g, look:p.l, seat:p.s, drink:null, dkey:'', n:p.n, i:p.i, tx:p.x, tz:p.z, tr:p.r, ty:p.y || 0, jy:p.y || 0, by:0, bs:{m:null, r:.5}, bR:p.b || 0, ghost:!!p.ghost}; idMap[p.i] = p.id;
+  others[p.id] = {id:p.id, g:g, look:p.l, seat:p.s, drink:null, dkey:'', n:p.n, i:p.i, tx:p.x, tz:p.z, tr:p.r, ty:p.y || 0, jy:p.y || 0, by:0, bs:{m:null, r:.5}, bR:p.b || 0, ghost:p.ghost || 0, cam:p.cam}; idMap[p.i] = p.id;
   g.userData.fire = !!p.fr;
   if (p.s >= 0){ g.userData.sitTarget = 1; g.userData.sitS = 1; g.userData.sitY = chairs[p.s] ? chairs[p.s].sy : .47; }
   if (p.d) setOtherDrink(others[p.id], p.d);
 }
-function removeOther(id){ var o = others[id]; if (!o) return; if (o.bs && o.bs.m) scene.remove(o.bs.m); freeDrink(o.drink); scene.remove(o.g); delete idMap[o.i]; delete others[id]; }
+function removeOther(id){ var o = others[id]; if (!o) return; dropCam(o); if (o.bs && o.bs.m) scene.remove(o.bs.m); freeDrink(o.drink); scene.remove(o.g); delete idMap[o.i]; delete others[id]; }
 function clearOthers(){ for (var id in others) removeOther(id); idMap = {}; }
 
 // ---- 눈 ----
@@ -3625,7 +3638,7 @@ var panelTimer = null;
 function renderPanel(list){
   var p = $('panel'); p.innerHTML = '';
   list.forEach(function(r){
-    var b = document.createElement('button'), full = r.count >= r.max, here = r.id === curId;
+    var b = document.createElement('button'), full = r.full !== undefined ? r.full : r.count >= r.max, here = r.id === curId;
     var a = document.createElement('span'), c = document.createElement('span');
     a.textContent = (THEMES[r.id] && THEMES[r.id].name) || r.name; c.textContent = here ? '현재' : (full ? '가득 참' : r.count + '/' + r.max);
     b.appendChild(a); b.appendChild(c); b.disabled = here || full;
@@ -3709,7 +3722,7 @@ $('done').addEventListener('click', closeDress);
 var hud = $('hud'), room = null, curId = null, myName = '', client = null, busy = false;
 function updateHud(){
   if (!room) return;
-  hud.textContent = (inHouse >= 0 ? '🏠 ' + houseName(inHouse) + ' 안' : THEMES[curId].name) + ' · ' + (Object.keys(others).length + 1) + '명' + (rtt ? ' · ' + rtt + 'ms' : '') + (touch ? '' : ' · WASD 이동 / 휠 확대·축소 / Enter 채팅');
+  hud.textContent = (inHouse >= 0 ? '🏠 ' + houseName(inHouse) + ' 안' : THEMES[curId].name) + ' · ' + (Object.keys(others).length + 1) + '명' + (inVillage() && villageN ? ' · 만연 마을 전체 ' + villageN + '명' : '') + (rtt ? ' · ' + rtt + 'ms' : '') + (touch ? '' : ' · WASD 이동 / 휠 확대·축소 / Enter 채팅');
 }
 function enter(id){
   if (busy) return; busy = true;
@@ -3743,7 +3756,7 @@ window.addEventListener('pagehide', function(e){ if (e.persisted || !room) retur
 function bindRoom(r){
   lastPong = Date.now(); pongSeen = false;
   r.onMessage('booth', function(m){ startBooth(m, r); });
-  r.onMessage('ghost', function(m){ var o = others[idMap[m.i]]; if (o) o.ghost = m.on; });
+  r.onMessage('ghost', function(m){ var o = others[idMap[m.i]]; if (o){ o.ghost = m.m; o.cam = m.c; } });
   r.onMessage('boothdel', function(path){ if (room === r) removeBoothPhoto(path); });
   r.onMessage('boothno', function(t){ if (room === r) toast(t); });
   r.onMessage('boothadd', function(path){ if (room !== r || boothList.indexOf(path) >= 0) return; boothList.unshift(path); drawBoothWall(); });
@@ -5324,6 +5337,10 @@ function startBooth(m, r){
 function trySit(idx){
   if (!room || seat || (curId !== 'cafe' && curId !== 'post')) return;
   var c = chairs[idx]; if (!c) return;
+  if (c.mate !== undefined && seatTaken(idx)){
+    if (seatTaken(c.mate)){ toast('벤치가 꽉 찼어요 🪑'); return; }
+    idx = c.mate;
+  }
   if (Math.hypot(player.position.x - c.x, player.position.z - c.z) > 10){ toast('의자 가까이 가서 눌러 주세요 🪑'); return; }
   seatPending = idx; room.send('sit', {c: idx});
 }
@@ -5337,7 +5354,8 @@ function standUp(){
   if (myDrink && player.userData.limbs){ player.userData.limbs.aL.rotation.z = 0; player.userData.limbs.aR.rotation.z = 0; }
   var s = seat; seat = null; if (room) room.send('stand');
   var d = s.out || -1.0;   // 카페 의자는 뒤로, 벤치는 앞으로 일어나요
-  player.position.x = s.x + Math.sin(s.th) * d; player.position.z = s.z + Math.cos(s.th) * d;
+  var from = curId === 'post' ? player.position : s;   // 벤치는 내가 앉아 있던 쪽 앞으로
+  player.position.x = from.x + Math.sin(s.th) * d; player.position.z = from.z + Math.cos(s.th) * d;
 }
 
 // ---- 눈사람 랭킹 (눈사람 각 층 눈덩이 크기의 합) ----
@@ -5422,6 +5440,7 @@ canvas.addEventListener('pointerup', function(e){
   if (Math.hypot(e.clientX - s0.x, e.clientY - s0.y) > 8 || performance.now() - s0.t > 400) return;
   var rc = new THREE.Raycaster();
   rc.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
+  if (canMove && !freeOn){ var av = avatarAt(rc); if (av){ tapAvatar(av); return; } }
   if (curId === 'cafe' && !seat && rc.intersectObjects(drinkHits).length){ openDrink(); return; }
   if (curId === 'cafe' && !seat && rc.intersectObjects(cakeHits).length){ openCake(); return; }
   if (curId === 'cafe' && !seat && rc.intersectObjects(coffeeHits).length){ openCoffee(); return; }
@@ -5460,6 +5479,102 @@ canvas.addEventListener('pointerup', function(e){
   }
 });
 
+// ---- 자유시점인 사람을 카메라 모양으로 보여주기 ----
+function camProp(){
+  var g = new THREE.Group();
+  bx(.6, .5, .8, 0x2b2f38, 0, 0, 0, g);
+  cyl(.19, .23, .35, 0x111318, 0, 0, .55, g).rotation.x = Math.PI / 2;
+  cyl(.13, .13, .03, 0x7ec8ff, 0, 0, .74, g).rotation.x = Math.PI / 2;
+  [-.19, .2].forEach(function(z){ cyl(.19, .19, .14, 0x444a57, 0, .43, z, g).rotation.z = Math.PI / 2; });
+  sph(.06, 0xff3b30, .2, .22, .41, g, true);
+  scene.add(g); return g;
+}
+function dropCam(o){
+  if (!o.camG) return;
+  scene.remove(o.camG);
+  o.camG.traverse(function(m){ if (m.isMesh) m.geometry.dispose(); }); o.camG = null;
+}
+function stepCam(o, k){
+  if (o.ghost !== 2 || !o.cam){ dropCam(o); return; }
+  var c = o.cam, fresh = !o.camG;
+  if (fresh) o.camG = camProp();
+  var p = o.camG.position;
+  var to = new THREE.Vector3(c[0], c[1] + Math.sin(performance.now() / 500 + o.i) * .08, c[2]);   // 살짝 둥실둥실
+  if (fresh) p.copy(to); else p.lerp(to, k);
+  var cp = Math.cos(c[4]);
+  o.camG.lookAt(p.x - Math.sin(c[3]) * cp, p.y - Math.sin(c[4]), p.z - Math.cos(c[3]) * cp);
+}
+
+// ---- '스비컴' 전용(비밀번호 확인 후): 2번 누르면 따라가기, 3번 누르면 업히기 ----
+var tail = null, tailBtn = null, avTap = {id: null, n: 0, timer: 0}, PIGGY_Y = 1.25;
+function avatarAt(rc){
+  var list = [], id;
+  for (id in others) if (others[id].g.visible) list.push(others[id].g);
+  var hit = rc.intersectObjects(list, true)[0];
+  if (!hit) return null;
+  for (var o = hit.object; o; o = o.parent) for (id in others) if (others[id].g === o) return id;
+  return null;
+}
+function tapAvatar(id){
+  clearTimeout(avTap.timer);
+  avTap.n = avTap.id === id ? avTap.n + 1 : 1; avTap.id = id;
+  avTap.timer = setTimeout(function(){
+    var n = avTap.n; avTap.id = null; avTap.n = 0;
+    if (n >= 2 && others[id]) startTail(id, n >= 3);
+  }, 400);
+}
+function startTail(id, piggy){
+  if (seat) standUp();
+  tail = {id: id, piggy: piggy};
+  if (!tailBtn){
+    tailBtn = h('button', 'pill'); tailBtn.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));z-index:6';
+    tailBtn.addEventListener('click', function(){ tailBtn.blur(); stopTail(); });
+    document.body.appendChild(tailBtn);
+  }
+  tailBtn.textContent = others[id].n + (piggy ? '님에게서 내리기' : '님 따라가기 그만');
+  tailBtn.style.display = '';
+}
+function stopTail(){
+  if (!tail) return;
+  tail = null; tailBtn.style.display = 'none';
+  if (inHouse >= 0 && houseM) houseSetLevel(houseLift > (houseM.sh.floor2Y - houseM.sh.floorY) * houseM.s / 2 ? 2 : 1);
+}
+function stepTail(dt){   // 상대 바로 뒤(업히면 등 위)로 따라 움직여요. 움직였으면 true
+  var o = others[tail.id];
+  if (!o || o.ghost || !canMove || freeOn){ stopTail(); return false; }
+  var g = o.g, back = tail.piggy ? .45 : 1.3;
+  var x = g.position.x - Math.sin(g.rotation.y) * back, z = g.position.z - Math.cos(g.rotation.y) * back;
+  var dx = x - player.position.x, dz = z - player.position.z, d = Math.hypot(dx, dz);
+  var k = d > 8 ? 1 : 1 - Math.exp(-dt * (tail.piggy ? 14 : 6));
+  player.position.x += dx * k; player.position.z += dz * k;
+  facing = angleLerp(facing, g.rotation.y, Math.min(1, dt * 12)); player.rotation.y = facing;
+  houseLift = inHouse >= 0 ? o.jy : 0;
+  jy = (inHouse >= 0 ? 0 : o.jy) + (tail.piggy ? PIGGY_Y : 0); jv = 0;
+  player.position.y = houseLift + jy + boothLift(player.position);
+  skateV.x = skateV.z = 0;
+  return !tail.piggy && d > .08;
+}
+function leanIfCarried(g){   // 누군가의 등 바로 위에 있으면 앞으로 기대어 업힌 모습으로
+  var list = [player], id, on = false;
+  for (id in others) list.push(others[id].g);
+  for (var i = 0; i < list.length; i++){
+    var b = list[i], dy = g.position.y - b.position.y;
+    if (b !== g && b.visible && dy > .9 && dy < 1.7 && Math.hypot(g.position.x - b.position.x, g.position.z - b.position.z) < .75){ on = true; break; }
+  }
+  if (on) g.userData.rig.rotation.x = .35; else if (g.userData.leaned) g.userData.rig.rotation.x = 0;
+  g.userData.leaned = on;
+}
+
+// ---- 만연 마을 전체 인원 (마을 + 집 안) ----
+var villageN = 0;
+function inVillage(){ return curId === 'post' || inHouse >= 0; }
+setInterval(function(){
+  if (!joined || !inVillage()) return;
+  fetch('/api/rooms').then(function(r){ return r.json(); }).then(function(list){
+    list.forEach(function(r){ if (r.id === 'post') villageN = r.count; }); updateHud();
+  }).catch(function(){});
+}, 4000);
+
 buildRoom('plaza');
 
 // ---- 메인 루프 ----
@@ -5479,7 +5594,7 @@ var camD = 10, camLook = 1.6, nearOn = false;
 var DRESS_SPIN = .15;   // 꾸미기 중 카메라가 도는 속도 (값이 작을수록 천천히. 예전엔 0.5)
 function angleLerp(a,b,t){ var d = ((b-a+Math.PI*3)%(Math.PI*2))-Math.PI; return a+d*t; }
 // ---- 자유시점 촬영 (주소 뒤에 ?free=1 을 붙였을 때만) ----
-var ghostSent = false, ghostRoom = null, ghostAt = 0;
+var ghostSent = '', ghostRoom = null, ghostAt = 0, ghostMode = 1;   // ghostMode 1: 투명, 2: 카메라 모양
 var FREE = /[?&]free=1/.test(location.search), freeOn = false, freePos = new THREE.Vector3(), freeSpd = 9, freeUp = 0, freeShot = false, freeRec = null, freeBar = null;
 if (FREE){
   var st = document.createElement('style');
@@ -5490,6 +5605,7 @@ if (FREE){
   freeBar = document.createElement('div'); freeBar.id = 'freeBar'; document.body.appendChild(freeBar);
   var fb = function(label, fn){ var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (fn) b.onclick = function(){ fn(b); b.blur(); }; freeBar.appendChild(b); return b; };
   fb('🎥 자유시점 (F)', freeToggle);
+  fb('남에게: 👻 투명', function(b){ ghostMode = ghostMode === 1 ? 2 : 1; b.textContent = ghostMode === 1 ? '남에게: 👻 투명' : '남에게: 📷 카메라'; });
   [['▲ 위', 1], ['▼ 아래', -1]].forEach(function(d){
     var b = fb(d[0]); b.onpointerdown = function(){ freeUp = d[1]; };
     b.onpointerup = b.onpointercancel = b.onpointerleave = function(){ freeUp = 0; };
@@ -5554,9 +5670,11 @@ function loop(){
   var iy = moving ? (keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joyVec.y : 0;
   var len = Math.hypot(ix,iy); if (len>1){ ix/=len; iy/=len; len=1; }
   if (seat && len > .35) standUp();
+  if (tail && len > .35) stopTail();
   if (seat){   // 앉아 있는 동안: 의자 자리로 부드럽게 이동
     var ks = Math.min(1, dt * 10); skateV.x = skateV.z = 0;
-    player.position.x += (seat.x - player.position.x) * ks; player.position.z += (seat.z - player.position.z) * ks; player.position.y = 0; bobY = 0;
+    var spot = seatSpot(seat);
+    player.position.x += (spot.x - player.position.x) * ks; player.position.z += (spot.z - player.position.z) * ks; player.position.y = 0; bobY = 0;
     facing = angleLerp(facing, seat.th, ks); player.rotation.y = facing;
   } else if (onRink(player.position) && !boothRun){   // 얼음 위: 천천히 붙는 속도, 손을 떼도 미끄러져요
     var run = canMove && (keys.ShiftLeft || keys.ShiftRight || runOn) ? 1.8 : 1;
@@ -5594,15 +5712,21 @@ function loop(){
     player.position.y += jy;
   } else { jy = 0; jv = 0; }
 
+  if (tail && joined && !loadLock && stepTail(dt)){ len = 1; walk += dt*10; }
   animSit(player, !!seat, seat ? seat.sy : player.userData.sitY, dt);
   setSkates(player, !seat && onRink(player.position));
   animLimbs(player, walk, (!seat && len > .05) ? len : 0, rolling, dt);
+  leanIfCarried(player);
   stepBall(myBallS, player.position.x, player.position.z, facing, rolling ? myR : 0, dt);
   stepBag(dt);
   sendT += dt;
-  if (FREE && room && joined && (ghostSent !== freeOn || ghostRoom !== room || performance.now() - ghostAt > 2000)){
-    ghostSent = freeOn; ghostRoom = room; ghostAt = performance.now(); room.send('ghost', freeOn);
+  if (FREE && room && joined){
+    var gm = {m: freeOn ? ghostMode : 0};
+    if (gm.m === 2) gm.c = [camera.position.x, camera.position.y, camera.position.z, yaw, pitch].map(function(v){ return +v.toFixed(2); });
+    var gk = JSON.stringify(gm), gdt = performance.now() - ghostAt;
+    if (ghostRoom !== room || gdt > 2000 || (gk !== ghostSent && gdt > 100)){ ghostSent = gk; ghostRoom = room; ghostAt = performance.now(); room.send('ghost', gm); }
   }
+  if (player.userData.bub) player.userData.bub.visible = !freeOn;   // 자유시점에서는 채팅을 왼쪽 채팅창에서만 봐요
   if (room && sendT >= .1){
     sendT = 0;
     var m = {x:+player.position.x.toFixed(2), z:+player.position.z.toFixed(2), r:+facing.toFixed(2), y:+(jy + houseLift).toFixed(2)};   // y: 점프 높이 + 2층 높이 (다른 사람 화면에도 같은 층으로 보이게)
@@ -5623,6 +5747,8 @@ function loop(){
     g.visible = !o.ghost && (freeOn || (cdx*cdx + cdz*cdz) < cullD2);   // 아주 먼 캐릭터는 그리지 않아요
     animSit(g, !!g.userData.sitTarget, g.userData.sitY, dt);
     animLimbs(g, t*10 + o.i*1.7, sp > .02 ? 1 : 0, (o.bR || 0) > 0, dt);
+    leanIfCarried(g); stepCam(o, k);
+    if (g.userData.bub) g.userData.bub.visible = !freeOn;
     stepBall(o.bs, g.position.x, g.position.z, g.rotation.y, o.ghost ? 0 : o.bR || 0, dt);
     if (o.drink){ placeDrink(o.drink, g, o.seat >= 0 ? chairs[o.seat] : null); o.drink.visible = g.visible; }
     if (o.bs.m) o.bs.m.visible = g.visible;

@@ -191,7 +191,7 @@ function spawn(room) {
   if (room === "cafe") return { x: (Math.random() - 0.5) * 6, z: 13.8 + Math.random() * 1.8 };
   return { x: (Math.random() - 0.5) * 8, z: 4 + Math.random() * 4 };
 }
-const pub = (p) => ({ id: p.id, i: p.i, x: p.x, z: p.z, y: p.y, r: p.r, n: p.n, l: p.l, s: p.sit, d: p.drink || undefined, fr: p.fire ? 1 : 0, b: p.rolling ? +ballR(p.dist).toFixed(2) : 0 });
+const pub = (p) => ({ pk: p.cid ? crypto.createHash("sha1").update(p.cid).digest("hex").slice(0, 12) : undefined, id: p.id, i: p.i, x: p.x, z: p.z, y: p.y, r: p.r, n: p.n, l: p.l, s: p.sit, d: p.drink || undefined, fr: p.fire ? 1 : 0, b: p.rolling ? +ballR(p.dist).toFixed(2) : 0 });
 
 // ---- 카페 음료: 손에 들거나 테이블에 올린 음료를 다른 사람도 볼 수 있게 ----
 // 커피는 메뉴 정보만, 코코아는 꾸민 모양(3D)을 따로 올려 받아 메모리에만 잠깐 보관해요
@@ -541,6 +541,13 @@ class GameRoom extends Room {
       if ((p.ride ?? -1) === t && p.rk === k) return;
       p.ride = t; p.rk = k;
       this.broadcast("ride", { i: p.i, t, k }, { except: client });
+    });
+
+    // 방 이동 알림: 나를 따라오거나 업힌 사람이 같은 방으로 올 수 있게 해요
+    this.onMessage("moved", (client, m) => {
+      const p = this.players.get(client.sessionId);
+      if (!p || !p.ready || !m || !/^[a-z0-9]{1,16}$/i.test(String(m.to))) return;
+      this.broadcast("moved", { i: p.i, to: String(m.to) }, { except: client });
     });
 
     // 공지: 비밀번호를 확인한 '스비컴'만. 모든 방(집 안 포함)에 보내요

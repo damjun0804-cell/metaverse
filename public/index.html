@@ -3770,9 +3770,11 @@ function enter(id){
   }).then(function(r){
     var old = room; room = r; curId = id; busy = false; joined = true; lostGen++; reconnKick = null;
     if (old){ try { old.send('moved', {to: id}); } catch (x) {} old.leave(); }
+    sbOk = false; setMover();   // 새 방에서 비밀번호를 다시 확인받기 전까지는 따라붙지 않아요 (먼저 붙으면 확인 중에 풀려요)
     $('start').style.display = 'none'; $('roomBtn').style.display = ''; $('chatBtn').style.display = ''; $('dressBtn').style.display = ''; $('letterBtn').style.display = '';
     var hm = /^house(\d)$/.exec(id), wasIn = inHouse >= 0; inHouse = hm ? +hm[1] - 1 : -1;   // 집 방(house1~5)이면 몇 번째 집인지
     if (id !== 'post') pendingSpawn = null;
+    var hd = inHouse >= 0 && houseDoor(inHouse); if (hd) houseReturn = {x: hd.x, z: hd.z, rot: hd.rot};   // 따라 들어간 경우에도 나올 때는 그 집 현관 앞
     updateHouseUI();
     clearOthers(); buildRoom(id); resetRoomState();
     if (id === 'hill') showNote('눈사람은 마을 전체에 200개까지 저장되며\n오래된 눈사람은 녹아 없어질 수 있습니다', 10000);
@@ -5632,6 +5634,8 @@ function attachRiders(){   // 모두의 위치를 정한 뒤에 붙여야 늦게
 // ---- 상대가 방을 옮기거나 집에 드나들면 같이 가요 ----
 var pend = null;
 function targetMoved(m){
+  var w = !tail && pend && others[idMap[m.i]];   // 아직 따라가는 중에 상대가 또 옮기면 목적지만 바꿔요
+  if (w && w.pk === pend.pk){ pend.to = m.to; pend.tried = false; pend.until = Date.now() + 30000; return; }
   var o = tail && others[tail.id]; if (!o || o.i !== m.i || !o.pk) return;
   pend = {pk: o.pk, piggy: tail.piggy, to: m.to, tried: false, until: Date.now() + 30000};
   stopTail();

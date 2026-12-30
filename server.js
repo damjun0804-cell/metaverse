@@ -23,6 +23,7 @@ const LIMIT = 90; // 이동 가능한 최대 반지름(방별 세부 경계는 �
 const HILL_LIMIT = 474; // 눈사람 마을만 10배 넓이 (index.html의 roomBounds와 같은 값)
 const MAX = 40; // 방 하나당 최대 인원
 const RECONNECT_SEC = 20; // 연결이 끊겨도 이 시간 안에 돌아오면 같은 자리에서 이어서 해요
+const liveRooms = new Set(); // 만들어진 방 전부
 const NCH = 128; // 카페 의자 개수 상한 (화면의 카페 의자 66개 이상을 담을 수 있어야 해요)
 const PALETTE = ["#4a90e2", "#e24a6f", "#4ae29a", "#e2b84a", "#9b4ae2", "#e27a4a", "#4ac8e2", "#7ae24a", "#f2f2f2", "#2b2f3a", "#ff8fb1", "#2f7d4f"];
 const MAX_IDX = { h: 6, f: 5, a: 6 };
@@ -272,6 +273,7 @@ class GameRoom extends Room {
   onCreate() {
     this.players = new Map();
     this.nextIdx = 1; // 위치 전송 때 긴 ID 대신 쓰는 짧은 번호
+    liveRooms.add(this); // 공지를 모든 방에 보낼 때 써요
     this.seats = new Map(); // 카페: 의자 번호 -> 앉은 사람
     this.board = new Map(); // 언덕: 눈덩이 기록
     this.boardDirty = false;
@@ -528,6 +530,16 @@ class GameRoom extends Room {
       }
       boothPhotos = boothPhotos.filter((x) => x !== m.path);
       this.broadcast("boothdel", m.path);
+    });
+
+    // 공지: 비밀번호를 확인한 '스비컴'만. 모든 방(집 안 포함)에 보내요
+    this.onMessage("notice", (client, m) => {
+      const p = this.players.get(client.sessionId);
+      if (!p || !p.ready || !isSbicom(p) || !m) return;
+      const t = String(m.t || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 80);
+      if (!t || Date.now() - (p.lastNotice || 0) < 3000) return;
+      p.lastNotice = Date.now();
+      liveRooms.forEach((r) => r.broadcast("notice", { t }));
     });
 
     // 카페 의자·만연 마을 벤치: 앉기 / 일어나기 (한 자리에는 한 명만)

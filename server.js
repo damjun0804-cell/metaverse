@@ -354,7 +354,7 @@ class GameRoom extends Room {
       if (d > max) { x = (x / d) * max; z = (z / d) * max; }
       if (p.rolling) { // 눈덩이는 "굴린 거리"만큼 커져요 (한 번에 너무 멀리 간 이동은 계산하지 않아요)
         const dd = Math.hypot(x - p.x, z - p.z);
-        if (dd < 2) { p.dist += dd; p.dirtyBall = true; }
+        if (dd < 4) { p.dist += dd / 2; p.dirtyBall = true; } // 이동속도가 2배라서 거리는 절반만 반영 (커지는 속도는 전과 동일)
       }
       if (x !== p.x || z !== p.z || r !== p.r || y !== p.y) p.dirty = true;
       p.x = x; p.z = z; p.r = r; p.y = y;

@@ -5542,7 +5542,7 @@ function stepCam(o, k){
 }
 
 // ---- '스비컴' 전용(비밀번호 확인 후): 2번 누르면 따라가기, 3번 누르면 업히기 ----
-var tail = null, tailBtn = null, avTap = {id: null, n: 0, timer: 0}, PIGGY_Y = 1.25;
+var tail = null, tailBtn = null, avTap = {id: null, n: 0, timer: 0}, PIGGY_Y = .6, PIGGY_BACK = .85;   // 업힐 때 높이 / 뒤로 떨어진 거리(m)
 function avatarAt(rc){
   var list = [], id;
   for (id in others) if (others[id].g.visible) list.push(others[id].g);
@@ -5578,7 +5578,7 @@ function stopTail(){
 function stepTail(dt){   // 상대 바로 뒤(업히면 등 위)로 따라 움직여요. 움직였으면 true
   var o = others[tail.id];
   if (!o || o.ghost || !canMove || freeOn){ stopTail(); return false; }
-  var g = o.g, back = tail.piggy ? .45 : FOLLOW_BACK;
+  var g = o.g, back = tail.piggy ? PIGGY_BACK : FOLLOW_BACK;
   var x = g.position.x - Math.sin(g.rotation.y) * back, z = g.position.z - Math.cos(g.rotation.y) * back;
   var dx = x - player.position.x, dz = z - player.position.z, d = Math.hypot(dx, dz);
   var k = d > 8 ? 1 : 1 - Math.exp(-dt * (tail.piggy ? 14 : 6));
@@ -5592,16 +5592,26 @@ function stepTail(dt){   // 상대 바로 뒤(업히면 등 위)로 따라 움�
 }
 var rideSent = '', rideRoom = null, FOLLOW_BACK = .9;   // FOLLOW_BACK: 따라갈 때 앞사람과의 간격(m)
 function attach(g, c, k){   // 붙은 캐릭터(g)를 상대(c) 바로 뒤(k 1)나 등 위(k 2)에 고정해요. c가 없으면 자세만 되돌려요
-  var piggy = !!c && k === 2;
+  var piggy = !!c && k === 2, L = g.userData.limbs;
   if (c){
-    var r = c.rotation.y, back = piggy ? .45 : FOLLOW_BACK, last = g.userData.lead;
+    var r = c.rotation.y, back = piggy ? PIGGY_BACK : FOLLOW_BACK, last = g.userData.lead;
     var moved = !!last && Math.hypot(c.position.x - last.x, c.position.z - last.z) > .005;
     g.userData.lead = {x: c.position.x, z: c.position.z};
     g.position.set(c.position.x - Math.sin(r) * back, c.position.y + (piggy ? PIGGY_Y : 0), c.position.z - Math.cos(r) * back);
     g.rotation.y = r;
     animLimbs(g, performance.now() / 100, !piggy && moved ? 1 : 0, false, 0);   // 따라갈 때는 같이 걸어요
   } else g.userData.lead = null;
-  if (piggy) g.userData.rig.rotation.x = .35; else if (g.userData.leaned) g.userData.rig.rotation.x = 0;
+  if (piggy){   // 업힌 자세: 살짝 기대고, 두 팔은 어깨를 감싸고, 두 다리는 허리 옆으로
+    g.userData.rig.rotation.x = .08;
+    if (L){
+      L.aL.rotation.set(-1.45, 0, .12); L.aR.rotation.set(-1.45, 0, -.12);
+      [[L.lL, -1], [L.lR, 1]].forEach(function(a){ var u = a[0].userData; a[0].rotation.set(-1.2, 0, a[1] * .5); u.kn.rotation.x = .9; u.shin.visible = u.kb.visible = true; u.shin.scale.y = .6; u.ft.position.y = -.24; });
+    }
+  } else if (g.userData.leaned){   // 내리면 원래 자세로
+    g.userData.rig.rotation.x = 0;
+    if (L) [L.aL, L.aR, L.lL, L.lR].forEach(function(p){ p.rotation.z = 0; });
+    if (L) [L.lL, L.lR].forEach(function(l){ var u = l.userData; u.kn.rotation.x = 0; u.shin.visible = u.kb.visible = false; u.ft.position.y = .1; });
+  }
   g.userData.leaned = piggy;
 }
 function attachRiders(){   // 모두의 위치를 정한 뒤에 붙여야 늦게 따라오지 않아요

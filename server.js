@@ -283,7 +283,7 @@ class GameRoom extends Room {
       if (!p || (p.ready && !p.resync)) return;
       const first = !p.ready, re = !!p.resync; // re: 끊겼다가 돌아온 연결
       p.ready = true; p.resync = false;
-      const others = [...this.players.values()].filter((q) => q.ready && q.id !== p.id).map((q) => ({ ...pub(q), ghost: q.ghost || 0, cam: q.cam }));
+      const others = [...this.players.values()].filter((q) => q.ready && q.id !== p.id).map((q) => ({ ...pub(q), ghost: q.ghost || 0, cam: q.cam, ride: q.ride, rk: q.rk }));
       client.send("init", { id: p.id, tok: p.tok, me: pub(p), re: re ? 1 : 0, room: this.roomName, players: others, booth: this.roomName === "plaza" ? boothPhotos : undefined, rank: this.roomName === "hill" ? this.top() : undefined, snow: this.roomName === "hill" ? this.allSnow(p) : undefined, chat: (chatCache[this.roomName] || []).filter((c) => Date.now() - c[2] < CHAT_SHOW_MS), now: Date.now() });
       if (first) this.broadcast("join", pub(p), { except: client }); // 재접속은 다른 사람에게 다시 알리지 않아요
       if (re && p.rolling) p.dirtyBall = true; // 굴리던 눈덩이 크기를 다시 보내요
@@ -530,6 +530,17 @@ class GameRoom extends Room {
       }
       boothPhotos = boothPhotos.filter((x) => x !== m.path);
       this.broadcast("boothdel", m.path);
+    });
+
+    // 따라가기·업히기: 누가 누구에게 붙었는지 알려 줘서 각 화면에서 딱 붙여 그려요 (t: 상대 번호, -1: 그만 / k: 1 따라가기, 2 업히기)
+    this.onMessage("ride", (client, m) => {
+      const p = this.players.get(client.sessionId);
+      if (!p || !p.ready || !m || !Number.isInteger(m.t)) return;
+      const t = m.t >= 0 && m.t !== p.i && isSbicom(p) ? m.t : -1;
+      const k = m.k === 2 ? 2 : 1;
+      if ((p.ride ?? -1) === t && p.rk === k) return;
+      p.ride = t; p.rk = k;
+      this.broadcast("ride", { i: p.i, t, k }, { except: client });
     });
 
     // 공지: 비밀번호를 확인한 '스비컴'만. 모든 방(집 안 포함)에 보내요

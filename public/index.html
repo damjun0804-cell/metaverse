@@ -2256,6 +2256,30 @@ function dequantize(geo){   // 정수(normalized) 좌표를 실수 좌표로 풀
   geo.setAttribute('position', new THREE.BufferAttribute(out, 3));
   geo.boundingBox = null; geo.boundingSphere = null;
 }
+var GLB_TEX_MAX = 1024;   // 휴대폰·태블릿에서 GLB 그림의 최대 크기 (그래도 튕기면 512)
+function shrinkTextures(root){   // 큰 그림을 줄여서 메모리를 아껴요 (PC는 원본 그대로)
+  var done = new Map(), old = [];
+  root.traverse(function(o){
+    [].concat(o.material || []).forEach(function(m){
+      ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap'].forEach(function(k){
+        var t = m[k], img = t && t.image;
+        if (!img || !img.width) return;
+        var r = GLB_TEX_MAX / Math.max(img.width, img.height);
+        if (r >= 1) return;
+        var cv = done.get(img);
+        if (!cv){
+          cv = document.createElement('canvas');   // 가로·세로를 2의 거듭제곱으로 맞춰요
+          cv.width = THREE.MathUtils.floorPowerOfTwo(Math.max(1, Math.round(img.width * r)));
+          cv.height = THREE.MathUtils.floorPowerOfTwo(Math.max(1, Math.round(img.height * r)));
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          done.set(img, cv); old.push(img);
+        }
+        t.image = cv; t.needsUpdate = true;
+      });
+    });
+  });
+  old.forEach(function(img){ if (img.close) img.close(); });   // 원본 그림 메모리 바로 반납
+}
 function glbFetch(cfg, cb){   // 이미 불러와 둔 게 있으면 바로, 없으면 불러와서 가공한 뒤 돌려줘요
   var key = glbKey(cfg), e = glbCache[key];
   if (e){ if (e.ready) cb(e); else e.waiters.push(cb); return; }
@@ -2268,6 +2292,7 @@ function glbFetch(cfg, cb){   // 이미 불러와 둔 게 있으면 바로, 없�
   }
   gl.load(encodeURI(cfg.file), function(gltf){   // 파일 이름에 공백·한글·괄호가 있어도 불러와지게 인코딩
     var obj = gltf.scene;
+    if (touch) shrinkTextures(obj);
     obj.traverse(function(o){
       if (o.isLight) o.visible = false;                  // 파일 안 라이트는 끄고 사이트 조명만 써요
       if (o.isMesh && o.material){
@@ -2531,21 +2556,30 @@ function buildPost(leafM){
   function oneDone(){   // 집 하나 도착(또는 실패). 전부 끝나면 로딩 화면을 닫고 이동·버튼이 다시 움직여요
     if (g0 !== buildGen) return;
     done++;
+    if (touch && done < need){   // 하나씩 불러오므로: 멈춤 감시 시간을 새로 재고 다음 집을 시작해요
+      clearTimeout(loadTimer);
+      loadTimer = setTimeout(function(){ if (loadLock){ hideLoading(); toast('일부 건물을 불러오지 못했어요'); } }, 45000);
+      setTimeout(nextHouse, 100);
+    }
     if (done === 2) $('loadTxt').textContent = nextPostMsg();   // 집 2개가 로딩되면 한 번 바꿔요
       if (done < need) return;
         setTimeout(function(){ if (g0 === buildGen) hideLoading(); }, 350);   // 첫 화면이 그려질 시간을 잠깐 줘요
   }
   if (need) showLoading(postMsg || nextPostMsg()); else hideLoading();
+  var queue = [];   // 휴대폰·태블릿은 여기에 담아 두고 하나씩 불러와요
+  function nextHouse(){ if (g0 === buildGen && queue.length) queue.shift()(); }
   POST_HOUSES.forEach(function(hs, i){   // 집 + 계단 옆 작은 우편함
     var sp = postHouseSpot(i);
-    var wait = 0;   // 로딩 화면이 가려 주니까 한꺼번에 불러와요
-    if (hs.file) setTimeout(function(){ if (g0 !== buildGen) return; try { loadGlb({file: hs.file, spots: [[sp.x, sp.z]], rot: sp.rot, h: (hs.h || POST_HOUSE_H) * POST_HOUSE_SCALE, dy: (hs.dy || 0) * POST_HOUSE_SCALE, precise: true, env: true, bulbs: false,
+    if (!hs.file) return;
+    var start = function(){ if (g0 !== buildGen) return; try { loadGlb({file: hs.file, spots: [[sp.x, sp.z]], rot: sp.rot, h: (hs.h || POST_HOUSE_H) * POST_HOUSE_SCALE, dy: (hs.dy || 0) * POST_HOUSE_SCALE, precise: true, env: true, bulbs: false,
       tag: i, onLoad: function(g, info){ houseInfo[i] = {g: g, x: sp.x, z: sp.z, rot: sp.rot, hw: info.size.x * info.s / 2, hd: info.size.z * info.s / 2}; houseGroups.push(g); mailboxByStairs(g, info, hs); stonePath(g, info, i); lightWindows(g, winMat);
         g.traverse(function(o){ [].concat(o.material || []).forEach(function(m){ if (m.envMap) m.envMapIntensity = .28; }); });   // 밤: 집에 비치는 하늘빛 줄이기
         var door = houseDoor(i), pm = softMat('255,190,95', .55), pool = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), pm);   // 현관 앞 노란 불빛
         pool.rotation.x = -Math.PI / 2; pool.position.set(door.x, .1, door.z); pool.userData.keep = true; world.add(pool);
-        oneDone(); }, onError: oneDone}); } catch(e){ console.error(hs.file, e); oneDone(); } }, wait);
+        oneDone(); }, onError: oneDone}); } catch(e){ console.error(hs.file, e); oneDone(); } };
+    if (touch) queue.push(start); else setTimeout(start, 0);   // PC는 예전처럼 한꺼번에
   });
+  nextHouse();
   buildGaps(leafM);
   snowForest();
   var rnd = seeded(31);

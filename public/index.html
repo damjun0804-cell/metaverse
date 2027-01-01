@@ -69,7 +69,7 @@ button.pill{cursor:pointer;font:inherit;font-size:13px}
 .sw{width:40px;height:40px;border-radius:50%;border:3px solid transparent;cursor:pointer;box-shadow:0 0 0 1px rgba(128,128,128,.5) inset}
 .sw.on{border-color:var(--accent)}
 #done{font:inherit;font-size:15px;padding:10px;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer}
-body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress #letterBtn,body.dress #treeNear,body.dress #rollBtn,body.dress #nameBtn,body.dress #rank,body.dress #fireBtn,body.dress #snowUndoBtn{display:none !important}
+body.dress #log,body.dress #chatBtn,body.dress #joy,body.dress #panel,body.dress #letterBtn,body.dress #treeNear,body.dress #rollBtn,body.dress #nameBtn,body.dress #rank,body.dress #fireBtn,body.dress #snowUndoBtn,body.dress #carryBtn,body.dress #carryCancel{display:none !important}
 #letterBtn{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 94px)}
 #lbadge{background:var(--accent);color:#fff;border-radius:999px;padding:0 6px;margin-left:6px;font-size:11px;display:none}
 #loadOv{position:fixed;inset:0;z-index:55;background:var(--bg);color:var(--fg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-size:16px;font-weight:600;text-align:center;padding:24px}
@@ -3415,7 +3415,7 @@ function animLimbs(g, phase, move, pose, dt){
   var u = g.userData, L = u.limbs; if (!L) return;
   var kk = Math.min(1, dt*10);
   u.amp = (u.amp||0) + (move - (u.amp||0))*kk;
-  u.ap = (u.ap||0) + (((pose || u.hold || u.fire) ? 1 : 0) - (u.ap||0))*kk;
+  u.ap = (u.ap||0) + (((pose || u.hold || u.fire || u.carry) ? 1 : 0) - (u.ap||0))*kk;
   var sit = u.sitS || 0, sw = Math.sin(phase)*u.amp*(1-sit), ap = u.ap;
   var cane = u.cane; u.cp = (u.cp||0) + ((cane ? 1 : 0) - (u.cp||0))*kk; var cpw = u.cp*(1-ap);   // 사탕 들기 자세 비율
   L.lL.rotation.x = sw*.75 - 1.45*sit; L.lR.rotation.x = -sw*.75 - 1.45*sit;
@@ -3520,6 +3520,70 @@ function setAdmin(on){
     document.body.appendChild(ub);
   }
   if (ub) ub.style.display = canFire() ? '' : 'none';
+  layoutPowers();
+}
+// ---- 눈사람 옮기기 ('스비컴' 전용): 불 초능력 버튼 바로 아래 ----
+var carryOn = false, carryBtn = null, carryCancel = null, snowHeld = {};   // snowHeld: 들려 있는 눈사람 id -> 든 사람 번호
+function myHeld(){ for (var id in snowHeld) if (snowHeld[id] === myIdx) return id; return null; }
+function carryUI(){
+  if (canMove && !carryBtn){
+    carryBtn = h('button', 'pill'); carryBtn.id = 'carryBtn';
+    carryCancel = h('button', 'pill', '↩ 제자리에'); carryCancel.id = 'carryCancel';
+    [carryBtn, carryCancel].forEach(function(b){ b.style.cssText = 'position:fixed;right:14px;bottom:calc(262px + env(safe-area-inset-bottom,0px));z-index:6'; document.body.appendChild(b); });
+    carryBtn.addEventListener('click', function(){
+      carryBtn.blur();
+      if (curId !== 'hill' || !room){ toast('눈사람 언덕에서 눌러 주세요', 2000); return; }
+      if (myHeld()){ room.send('snowplace', {}); return; }
+      carryOn = !carryOn; carryUI();
+      if (carryOn) toast('옮길 눈사람을 눌러 주세요 ⛄', 3000);
+    });
+    carryCancel.addEventListener('click', function(){ carryCancel.blur(); if (room) room.send('snowplace', {cancel: true}); });
+  }
+  if (!carryBtn) return;
+  if (!canMove) carryOn = false;
+  var holding = !!myHeld();
+  carryBtn.textContent = holding ? '⬇️ 여기에 내려놓기' : carryOn ? '✖ 옮기기 끝내기' : '🤲 눈사람 옮기기';
+  carryBtn.setAttribute('aria-pressed', carryOn);
+  carryBtn.style.display = canMove ? '' : 'none';
+  carryCancel.style.display = canMove && holding ? '' : 'none';
+  if (holding) carryCancel.style.right = (carryBtn.offsetWidth + 22) + 'px';
+}
+// 오른쪽 아래 초능력 버튼들의 자리. 화면이 낮으면(가로로 든 휴대폰) 위쪽 버튼은 옆줄로 보내요
+function layoutPowers(){
+  var mv = canMove && carryBtn, low = innerHeight < 520;
+  function put(el, y, side){ if (!el) return; el.style.bottom = 'calc(' + y + 'px + env(safe-area-inset-bottom,0px))'; el.style.right = side ? '180px' : '14px'; }
+  var ub = $('snowUndoBtn');
+  put(fireBtn, mv ? 318 : 262);
+  if (mv && low){ put(noticeBtn, 206, true); put(ub, 318, true); }
+  else { put(noticeBtn, mv ? 374 : 318); put(ub, mv ? 430 : 374); }
+}
+addEventListener('resize', layoutPowers);
+// 누가 눈사람을 들었거나 놓았을 때
+function onSnowHeld(m){
+  var was = snowHeld[m.id];
+  if (m.i >= 0) snowHeld[m.id] = m.i;
+  else {
+    delete snowHeld[m.id];
+    var sm = snowmen[m.id]; if (sm){ sm.g.position.set(sm.d.x, 0, sm.d.z); sm.g.rotation.y = sm.d.a; }
+  }
+  if (was === myIdx || m.i === myIdx){
+    player.userData.carry = m.i === myIdx;
+    toast(m.i === myIdx ? '눈사람을 들었어요! 옮긴 뒤 내려놓기를 눌러 주세요' : '눈사람을 놓았어요 ⛄', 2500);
+  }
+  var holder = others[idMap[m.i >= 0 ? m.i : was]];
+  if (holder) holder.g.userData.carry = m.i >= 0;
+  refreshSnowCols(); carryUI();
+}
+// 들려 있는 눈사람은 든 사람 앞에 살짝 띄워서 따라다녀요
+function stepHeld(){
+  for (var id in snowHeld){
+    var sm = snowmen[id], i = snowHeld[id], o = others[idMap[i]], g = i === myIdx ? player : o && o.g;
+    if (!sm || !g) continue;
+    var a = i === myIdx ? facing : g.rotation.y, dist = sm.d.b[0] / 100 + .8;
+    g.userData.carry = true;
+    sm.g.position.set(g.position.x + Math.sin(a) * dist, g.position.y + 1, g.position.z + Math.cos(a) * dist);
+    sm.g.rotation.y = a + Math.PI;
+  }
 }
 function setFire(on){
   myFire = player.userData.fire = !!on;
@@ -3572,6 +3636,7 @@ function setMover(){
     document.body.appendChild(noticeBtn);
   }
   if (noticeBtn) noticeBtn.style.display = canMove ? '' : 'none';
+  carryUI(); layoutPowers();
 }
 addEventListener('keydown', function(e){
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'){ if (e.target.id === 'chatIn'){ if (e.key==='Enter') sendChat(); if (e.key==='Escape') closeChat(); } return; }
@@ -3818,6 +3883,8 @@ function bindRoom(r){
     (d.chat || []).forEach(function(c){ chatHist.push({n: c[0], t: c[1], ts: c[2], at: c[2] + skew}); }); pruneHist();   // 최근 30초 채팅만
     if (!d.re) chatHist.slice(-4).forEach(function(c){ addLog(c.n + ': ' + c.t, true); });
     myIdx = d.me.i; if (curId === 'hill'){ updateRank(d.rank || []); clearSnow(); (d.snow || []).forEach(upsertSnow); }
+    if (d.re){ for (var oid in others) others[oid].g.userData.carry = false; }
+    snowHeld = {}; (d.held || []).forEach(function(e){ snowHeld[e[0]] = e[1]; }); player.userData.carry = false; refreshSnowCols(); carryUI();
     if (d.re) addLog('다시 연결됐어요 ✅', true); else addLog(THEMES[curId].name + '에 입장했어요', true);
   });
   r.onMessage('join', function(p){ if (room!==r) return; addOther(p); updateHud(); addLog(p.n + '님이 입장했어요', true); });
@@ -3834,6 +3901,7 @@ function bindRoom(r){
   r.onMessage('snowall', function(a){ if (room!==r) return; clearSnow(); (a || []).forEach(upsertSnow); });
     r.onMessage('snowtrash', function(a){ if (room===r) openSnowTrash(a); });
     r.onMessage('snowundone', function(d){ toast(d.msg, 2000); });
+  r.onMessage('snowheld', function(m){ if (room===r) onSnowHeld(m); });
   r.onMessage('snowdel', function(m){ if (room!==r) return; removeSnow(m.id); });
   r.onMessage('balls', function(a){
     if (room!==r) return;
@@ -4652,13 +4720,13 @@ function snowDeco(g, k, r, ys){
   }
 }
 function refreshSnowCols(){
-  snowCols = []; for (var id in snowmen){ var d = snowmen[id].d; snowCols.push({x: d.x, z: d.z, r: d.b[0] / 100}); }
+  snowCols = []; for (var id in snowmen){ if (id in snowHeld) continue; var d = snowmen[id].d; snowCols.push({x: d.x, z: d.z, r: d.b[0] / 100}); }
 }
 function removeSnowObj(sm){
   sm.g.children.forEach(function(c){ var t = c.userData.sign; if (t){ t.material.map.dispose(); t.material.dispose(); } });
   snowGroup.remove(sm.g);
 }
-function removeSnow(id){ var sm = snowmen[id]; if (!sm) return; removeSnowObj(sm); delete snowmen[id]; refreshSnowCols(); renderMine(); }
+function removeSnow(id){ var sm = snowmen[id]; if (!sm) return; removeSnowObj(sm); delete snowmen[id]; if (snowHeld[id] === myIdx) player.userData.carry = false; delete snowHeld[id]; carryUI(); refreshSnowCols(); renderMine(); }
 function clearSnow(){ for (var id in snowmen) removeSnowObj(snowmen[id]); snowmen = {}; snowCols = []; renderMine(); }
 function snowLabel(d){ return d.n || (d.o && d.b.length >= 2 ? d.o + '의 눈사람' : ''); }
 function upsertSnow(d){
@@ -4689,7 +4757,7 @@ function upsertSnow(d){
 function stackTarget(){
   var R = myR, dx = player.position.x + Math.sin(facing) * (R + .8), dz = player.position.z + Math.cos(facing) * (R + .8), best = null, bd = 1e9;
   for (var id in snowmen){
-    var d = snowmen[id].d; if (!d.m || d.b.length >= 8) continue;
+    var d = snowmen[id].d; if (!d.m || d.b.length >= 8 || id in snowHeld) continue;
     var dd = Math.hypot(dx - d.x, dz - d.z);
     if (dd < d.b[0] / 100 + R + 2 && dd < bd){ bd = dd; best = d; }
   }
@@ -4730,7 +4798,7 @@ function snowBlocked(){
     mine = snowSpace(player.position.x + Math.sin(facing) * (myR + .8), player.position.z + Math.cos(facing) * (myR + .8), facing + Math.PI, myR);
   }
   for (var id in snowmen){
-    var d = snowmen[id].d; if (t && d.id === t.id) continue;
+    var d = snowmen[id].d; if ((t && d.id === t.id) || id in snowHeld) continue;
     var other = snowSpace(d.x, d.z, d.a, d.b[0] / 100, snowLabel(d));
     if (mine.some(function(p){ return other.some(function(q){ return Math.hypot(p[0] - q[0], p[1] - q[1]) < p[2] + q[2] + .1; }); })) return true;
   }
@@ -4740,7 +4808,7 @@ function snowBlocked(){
 function nameCandidate(){
   var best = null, bd = 1e9;
   for (var id in snowmen){
-    var d = snowmen[id].d; if (!d.m || d.b.length < 2) continue;
+    var d = snowmen[id].d; if (!d.m || d.b.length < 2 || id in snowHeld) continue;
     var dd = Math.hypot(player.position.x - d.x, player.position.z - d.z);
     if (dd < d.b[0] / 100 + 4 && dd < bd){ bd = dd; best = d; }
   }
@@ -5441,7 +5509,7 @@ function roomUI(){
   if (!hill){ nameTarget = null; $('nameBtn').style.display = 'none'; }
 }
 function resetRoomState(){
-  seat = null; seatPending = -1; rolling = false; myR = .5; stackHint = false; nameTarget = null; clearSnow();
+  seat = null; seatPending = -1; rolling = false; myR = .5; stackHint = false; nameTarget = null; clearSnow(); snowHeld = {}; carryOn = false; player.userData.carry = false; carryUI();
   if (myBallS.m){ scene.remove(myBallS.m); myBallS.m = null; }
   player.userData.sitS = 0; player.userData.rig.position.y = 0;
   nearOn = false; $('treeNear').style.display = 'none';
@@ -5450,6 +5518,7 @@ function resetRoomState(){
 $('rollBtn').addEventListener('click', function(){
   if (!room || curId !== 'hill') return;
   if (rolling){ room.send('drop'); return; }   // 내려놓기: 서버가 그 자리에 놓거나 내 눈사람 위에 쌓아요 (끝나면 'roll' 메시지로 굴리기가 꺼져요)
+  if (myHeld()){ toast('눈사람을 먼저 내려놓아 주세요', 2000); return; }
   rolling = true; room.send('roll', {on: true}); roomUI();
   toast('걸어 다니면 눈덩이가 점점 커져요! 내려놓기를 누르면 그 자리에 놓여요 ⛄', 4000);
 });
@@ -5509,7 +5578,15 @@ canvas.addEventListener('pointerup', function(e){
     if (ch.length){ var o = ch[0].object; while (o && o.userData.chair === undefined) o = o.parent; if (o) trySit(o.userData.chair); }
   } else if (curId === 'hill'){
     var sh = rc.intersectObject(snowGroup, true);
-    if (sh.length){ var so = sh[0].object; while (so && so.userData.snowId === undefined) so = so.parent; if (so){ if (myFire) fireTap(so.userData.snowId); else openSnowName(so.userData.snowId); } }
+    if (sh.length){ var so = sh[0].object; while (so && so.userData.snowId === undefined) so = so.parent; if (so){
+      var sid = so.userData.snowId;
+      if (sid in snowHeld) return;   // 누가 들고 있는 눈사람은 누를 수 없어요
+      if (carryOn){
+        if (myHeld()) toast('지금 든 눈사람을 먼저 내려놓아 주세요', 2000);
+        else if (rolling) toast('눈덩이를 먼저 내려놓아 주세요', 2000);
+        else room.send('snowgrab', {id: sid});
+      } else if (myFire) fireTap(sid); else openSnowName(sid);
+    } }
   } else if (bagGroup && curId === 'secret'){
     if (ruleSheet && rc.intersectObject(ruleSheet).length){ tapRules(); return; }
     if (helpWall && rc.intersectObject(helpWall).length){ openHelpPoster(); return; }
@@ -5841,6 +5918,7 @@ function loop(){
   }
 
   attachRiders();
+  stepHeld();
   var spec = (joined && !uiOpen && !dress && !loadLock) ? interactSpec() : null;
   var nearNow = !!spec && Math.hypot(player.position.x - spec.x, player.position.z - spec.z) < spec.r;
   if (nearNow !== nearOn || (nearNow && curSpec !== spec.label)){

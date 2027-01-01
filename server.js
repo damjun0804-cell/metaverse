@@ -255,6 +255,12 @@ class GameRoom extends Room {
 
   top() { return topSnow(); }
   keyOf(p) { return p.uid || p.id; } // 눈사람 주인 구분: 로그인한 사람은 계정, 아니면 접속 ID
+  // 들고 있던 눈사람을 손에서 놓아요. 위치를 바꾸지 않고 부르면 원래 자리로 돌아가요
+  releaseSnow(p) {
+    if (!p || !p.holding) return;
+    const id = p.holding; p.holding = null; this.held.delete(id);
+    this.broadcast("snowheld", { id, i: -1 });
+  }
   sendSnow(type, s) { // 받는 사람마다 "내 것인지"가 달라서 한 명씩 보내요
     this.clients.forEach((c) => { const q = this.players.get(c.sessionId); if (q && q.ready) c.send(type, snowPub(s, this.keyOf(q))); });
   }
@@ -275,6 +281,7 @@ class GameRoom extends Room {
     this.nextIdx = 1; // 위치 전송 때 긴 ID 대신 쓰는 짧은 번호
     liveRooms.add(this); // 공지를 모든 방에 보낼 때 써요
     this.seats = new Map(); // 카페: 의자 번호 -> 앉은 사람
+    this.held = new Map(); // 언덕: 들고 있는 눈사람 id -> 든 사람 번호
     this.board = new Map(); // 언덕: 눈덩이 기록
     this.boardDirty = false;
 
@@ -284,7 +291,7 @@ class GameRoom extends Room {
       const first = !p.ready, re = !!p.resync; // re: 끊겼다가 돌아온 연결
       p.ready = true; p.resync = false;
       const others = [...this.players.values()].filter((q) => q.ready && q.id !== p.id).map((q) => ({ ...pub(q), ghost: q.ghost || 0, cam: q.cam, ride: q.ride, rk: q.rk }));
-      client.send("init", { id: p.id, tok: p.tok, me: pub(p), re: re ? 1 : 0, room: this.roomName, players: others, booth: this.roomName === "plaza" ? boothPhotos : undefined, rank: this.roomName === "hill" ? this.top() : undefined, snow: this.roomName === "hill" ? this.allSnow(p) : undefined, chat: (chatCache[this.roomName] || []).filter((c) => Date.now() - c[2] < CHAT_SHOW_MS), now: Date.now() });
+      client.send("init", { held: [...this.held], id: p.id, tok: p.tok, me: pub(p), re: re ? 1 : 0, room: this.roomName, players: others, booth: this.roomName === "plaza" ? boothPhotos : undefined, rank: this.roomName === "hill" ? this.top() : undefined, snow: this.roomName === "hill" ? this.allSnow(p) : undefined, chat: (chatCache[this.roomName] || []).filter((c) => Date.now() - c[2] < CHAT_SHOW_MS), now: Date.now() });
       if (first) this.broadcast("join", pub(p), { except: client }); // 재접속은 다른 사람에게 다시 알리지 않아요
       if (re && p.rolling) p.dirtyBall = true; // 굴리던 눈덩이 크기를 다시 보내요
     });
@@ -389,6 +396,7 @@ class GameRoom extends Room {
       const p = this.players.get(client.sessionId);
       if (!p || !p.ready || this.roomName !== "hill") return;
       const on = !!(m && m.on);
+      if (on && p.holding) return; // 눈사람을 들고 있을 때는 눈을 굴릴 수 없어요
       if (on && !p.rolling) p.dist = 0; // 새 눈덩이는 작게 시작
       if (!on && p.rolling) this.note(p); // 취소해도 최고 기록은 남겨요
       p.rolling = on;
@@ -413,7 +421,7 @@ class GameRoom extends Room {
       // 가까이 있는 "내" 눈사람에 쌓기
       let tgt = null, best = Infinity;
       snowmen.forEach((s) => {
-        if (s.owner !== key || s.b.length >= STACK_MAX) return;
+        if (s.owner !== key || s.b.length >= STACK_MAX || this.held.has(s.id)) return; // 누가 들고 있는 눈사람에는 쌓지 않아요
         const d = Math.hypot(dx - s.x, dz - s.z);
         if (d < s.b[0] + R + 2 && d < best) { best = d; tgt = s; }
       });
@@ -484,10 +492,35 @@ class GameRoom extends Room {
       const p = this.players.get(client.sessionId);
       if (!p || !p.ready || this.roomName !== "hill" || !m) return;
       const s = snowmen.get(String(m.id));
-      if (!s || (s.owner !== this.keyOf(p) && !(p.fire && (p.uid === ADMIN_UID || canUseFire(p))))) return; // 주인, 또는 불 초능력 상태의 관리자 계정·'스비컴'
+      if (!s || this.held.has(s.id) || (s.owner !== this.keyOf(p) && !(p.fire && (p.uid === ADMIN_UID || canUseFire(p))))) return; // 주인, 또는 불 초능력 상태의 관리자 계정·'스비컴'
       if (p.fire && (p.uid === ADMIN_UID || canUseFire(p))) trashSnow(s); // 불로 녹인 건 보관해 둬요
       snowmen.delete(s.id); snowGone.add(s.id);
       this.broadcast("snowdel", { id: s.id });
+    });
+
+    // 눈사람 옮기기: 비밀번호를 확인한 '스비컴'만. 누구의 눈사람이든 들어서 원하는 곳에 놓을 수 있어요
+    this.onMessage("snowgrab", (client, m) => {
+      const p = this.players.get(client.sessionId);
+      if (!p || !p.ready || this.roomName !== "hill" || !isSbicom(p) || p.holding || p.rolling || !m) return;
+      const id = String(m.id);
+      if (!snowmen.has(id) || this.held.has(id)) return;
+      p.holding = id; this.held.set(id, p.i);
+      this.broadcast("snowheld", { id, i: p.i });
+    });
+    // cancel이면 원래 자리에 두고, 아니면 서버가 알고 있는 내 위치 앞에 내려놓아요
+    this.onMessage("snowplace", (client, m) => {
+      const p = this.players.get(client.sessionId);
+      if (!p || !p.ready || !p.holding) return;
+      const s = snowmen.get(p.holding);
+      if (s && !(m && m.cancel) && isSbicom(p)) {
+        const R = s.b[0];
+        let x = p.x + Math.sin(p.r) * (R + 0.8), z = p.z + Math.cos(p.r) * (R + 0.8);
+        const lim = Math.max(0, HILL_LIMIT - R), d = Math.hypot(x, z);
+        if (d > lim && d > 0) { x *= lim / d; z *= lim / d; }
+        s.x = x; s.z = z; s.a = p.r + Math.PI; s.dirty = true;
+        this.sendSnow("snow", s);
+      }
+      this.releaseSnow(p);
     });
 
     // 네컷 부스: 부스 안에 있는 사람(최대 20명)이 함께 촬영하고, 시작한 사람이 사진을 올려요
@@ -647,6 +680,7 @@ class GameRoom extends Room {
 
   async onLeave(client, consented) {
     const p = this.players.get(client.sessionId);
+    this.releaseSnow(p); // 나가거나 끊기면 들고 있던 눈사람은 원래 자리로
     // 일부러 나간 게 아니라 네트워크가 끊긴 거라면, 잠시 자리를 비워 두고 돌아오길 기다려요
     if (p && p.ready && !consented && !shuttingDown) {
       p.dirty = false;

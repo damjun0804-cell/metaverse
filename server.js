@@ -20,7 +20,7 @@ const db = createClient && SB_URL && SB_KEY ? createClient(SB_URL, SB_KEY, { aut
 console.log(db ? "저장소 연결됨: 눈덩이 기록과 채팅을 저장해요" : "저장소 없음: 눈덩이 기록과 채팅이 서버를 다시 켜면 초기화돼요 (SUPABASE_URL, SUPABASE_SECRET_KEY 설정 필요)");
 
 const LIMIT = 90; // 이동 가능한 최대 반지름(방별 세부 경계는 화면에서 처리)
-const HILL_LIMIT = 474; // 눈사람 마을만 10배 넓이 (index.html의 roomBounds와 같은 값)
+const HILL_LIMIT = 670; // 눈사람 마을 반지름 (면적을 기존 474의 2배로, index.html의 roomBounds와 같은 값)
 const MAX = 40; // 방 하나당 최대 인원
 const RECONNECT_SEC = 20; // 연결이 끊겨도 이 시간 안에 돌아오면 같은 자리에서 이어서 해요
 const liveRooms = new Set(); // 만들어진 방 전부
